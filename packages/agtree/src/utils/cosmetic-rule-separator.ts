@@ -31,6 +31,33 @@ const TOKEN_CAPACITY = 1024;
 const tokenizer = new Tokenizer(TOKEN_CAPACITY);
 const ctx = createParserContext(TOKEN_CAPACITY, 0, 0, 0);
 
+/**
+ * Splits a rule into tokens and calls a function that reads them from the shared
+ * context.
+ *
+ * @param rule Rule text.
+ * @param callback Function that gets the number of tokens.
+ *
+ * @returns Result of the function.
+ */
+function read<T>(rule: string, callback: (tokenCount: number) => T): T {
+    try {
+        // The parser rejects a rule with more tokens, but the search does not.
+        // A rule never has more tokens than characters.
+        if (rule.length > MAX_TOKEN_CAPACITY) {
+            tokenizer.growCapacity(rule.length);
+        }
+
+        const tokenCount = tokenizer.tokenizeRange(rule);
+        initParserContext(ctx, rule, tokenizer);
+        return callback(tokenCount);
+    } finally {
+        // Do not keep the rule or the buffers of a long rule
+        tokenizer.reset();
+        resetCtxData(ctx, 0, 0, 0, tokenizer);
+    }
+}
+
 export interface CosmeticRuleSeparatorFinderResult {
     /**
      * Separator type.
@@ -92,7 +119,7 @@ export class CosmeticRuleSeparatorUtils {
      * @returns The separator and its position, or `null` if the rule has none.
      */
     public static find(rule: string): CosmeticRuleSeparatorFinderResult | null {
-        return CosmeticRuleSeparatorUtils.read(rule, (tokenCount) => {
+        return read(rule, (tokenCount) => {
             const packed = findRuleSeparator(ctx, skipWs(ctx, 0, tokenCount), tokenCount);
             if (packed === -1) {
                 return null;
@@ -117,7 +144,7 @@ export class CosmeticRuleSeparatorUtils {
      * not start with a modifier list or the list is not closed.
      */
     public static findModifierListEnd(rule: string): number {
-        return CosmeticRuleSeparatorUtils.read(rule, (tokenCount) => {
+        return read(rule, (tokenCount) => {
             const startTi = skipWs(ctx, 0, tokenCount);
             if (!hasAdgModifierList(ctx, startTi, tokenCount)) {
                 return -1;
@@ -126,32 +153,5 @@ export class CosmeticRuleSeparatorUtils {
             const endTi = findAdgModifierListEnd(ctx, startTi + 2, tokenCount);
             return endTi === -1 ? -1 : tokenStart(ctx, endTi);
         });
-    }
-
-    /**
-     * Splits a rule into tokens and calls a function that reads them from the shared
-     * context.
-     *
-     * @param rule Rule text.
-     * @param callback Function that gets the number of tokens.
-     *
-     * @returns Result of the function.
-     */
-    private static read<T>(rule: string, callback: (tokenCount: number) => T): T {
-        try {
-            // The parser rejects a rule with more tokens, but the search does not.
-            // A rule never has more tokens than characters.
-            if (rule.length > MAX_TOKEN_CAPACITY) {
-                tokenizer.growCapacity(rule.length);
-            }
-
-            const tokenCount = tokenizer.tokenizeRange(rule);
-            initParserContext(ctx, rule, tokenizer);
-            return callback(tokenCount);
-        } finally {
-            // Do not keep the rule or the buffers of a long rule
-            tokenizer.reset();
-            resetCtxData(ctx, 0, 0, 0, tokenizer);
-        }
     }
 }
