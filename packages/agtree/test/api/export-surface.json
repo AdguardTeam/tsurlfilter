@@ -529,6 +529,7 @@
             "RawRuleConverter": {
                 "kind": "class",
                 "static": [
+                    "convert",
                     "convertToAbp",
                     "convertToAdg",
                     "convertToUbo"
@@ -903,9 +904,7 @@
                     "2",
                     "3",
                     "4",
-                    "5",
                     "Agent",
-                    "Config",
                     "Hint",
                     "Metadata",
                     "Preprocessor",
@@ -1316,6 +1315,7 @@
             "RawRuleConverter": {
                 "kind": "class",
                 "static": [
+                    "convert",
                     "convertToAbp",
                     "convertToAdg",
                     "convertToUbo"

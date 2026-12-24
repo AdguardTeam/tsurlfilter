@@ -4,10 +4,10 @@
  */
 
 import { type Modifier } from '../nodes';
+import { UNESCAPED_COMMA } from '../utils/unescaped-comma';
 import { VALIDATION_ERROR_PREFIX } from '../validator/constants';
 
 import { type Platform, PlatformType, ProductCode } from './platform';
-import { UNESCAPED_COMMA } from './validators/unescaped-comma';
 
 /**
  * Problem of a modifier.

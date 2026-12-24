@@ -326,6 +326,12 @@
             "issue": "v6-architecture"
         },
         {
+            "current": "src/compatibility-tables/modifier-checks.ts",
+            "target": "src/compatibility-tables/modifier-checks.ts",
+            "action": "keep",
+            "issue": "v6-architecture"
+        },
+        {
             "current": "src/compatibility-tables/modifiers-compatibility-table-data.ts",
             "target": "src/compatibility-tables/modifiers-compatibility-table-data.ts",
             "action": "keep",
@@ -448,6 +454,12 @@
         {
             "current": "src/compatibility-tables/utils/resource-type-helpers.ts",
             "target": "src/compatibility-tables/utils/resource-type-helpers.ts",
+            "action": "keep",
+            "issue": "v6-architecture"
+        },
+        {
+            "current": "src/compatibility-tables/utils/resource-type-modifiers.ts",
+            "target": "src/compatibility-tables/utils/resource-type-modifiers.ts",
             "action": "keep",
             "issue": "v6-architecture"
         },
@@ -1094,6 +1106,12 @@
             "issue": "v6-architecture"
         },
         {
+            "current": "src/parser/comment/agent-version.ts",
+            "target": "src/structural/comment/agent-version.ts",
+            "action": "rename",
+            "issue": "v6-architecture"
+        },
+        {
             "current": "src/parser/comment/agent.ts",
             "target": "src/structural/comment/agent.ts",
             "action": "rename",
@@ -1580,6 +1598,12 @@
             "issue": "v6-architecture"
         },
         {
+            "current": "src/utils/parameter-quotes.ts",
+            "target": "src/shared/parameter-quotes.ts",
+            "action": "move",
+            "issue": "v6-architecture"
+        },
+        {
             "current": "src/utils/position-provider.ts",
             "target": "src/shared/position-provider.ts",
             "action": "move",
@@ -1616,6 +1640,12 @@
             "issue": "v6-architecture"
         },
         {
+            "current": "src/utils/special-attributes.ts",
+            "target": "src/vocabulary/special-attributes.ts",
+            "action": "move",
+            "issue": "v6-architecture"
+        },
+        {
             "current": "src/utils/special-pseudo-classes.ts",
             "target": "src/vocabulary/css-pseudo-classes.ts",
             "action": "merge",
@@ -1642,6 +1672,12 @@
         {
             "current": "src/utils/types.ts",
             "target": "src/shared/types.ts",
+            "action": "move",
+            "issue": "v6-architecture"
+        },
+        {
+            "current": "src/utils/unescaped-comma.ts",
+            "target": "src/shared/unescaped-comma.ts",
             "action": "move",
             "issue": "v6-architecture"
         },
