@@ -1556,9 +1556,13 @@ export class NetworkRule implements IRule {
             const count = reader.modifierCount;
             if (count > 0) {
                 loadModifiers = (): void => {
+                    let domainValue: string | undefined;
+
                     for (let i = 0; i < count; i += 1) {
                         const value = reader.getModifierValue(i) ?? EMPTY_STRING;
-                        this.loadOption(reader.getModifierName(i), value, reader.isModifierNegated(i));
+                        const name = reader.getModifierName(i);
+                        domainValue = NetworkRule.checkDomainValue(name, value, domainValue);
+                        this.loadOption(name, value, reader.isModifierNegated(i));
                     }
                     this.validateOptions();
                 };
@@ -1651,6 +1655,8 @@ export class NetworkRule implements IRule {
      * @throws An error if there is an unsupported modifier.
      */
     private loadOptions(modifiers: ModifierList): void {
+        let domainValue: string | undefined;
+
         for (const option of modifiers.children) {
             let value = EMPTY_STRING;
 
@@ -1658,10 +1664,39 @@ export class NetworkRule implements IRule {
                 value = option.value.value;
             }
 
+            domainValue = NetworkRule.checkDomainValue(option.name.value, value, domainValue);
             this.loadOption(option.name.value, value, option.exception);
         }
 
         this.validateOptions();
+    }
+
+    /**
+     * Checks that a rule has no two different `$domain` lists, because only one
+     * of them could apply.
+     *
+     * @param optionName Name of the current modifier.
+     * @param optionValue Value of the current modifier.
+     * @param domainValue `$domain` list found before the current modifier.
+     *
+     * @returns `$domain` list found so far.
+     *
+     * @throws An error if the current modifier is a different `$domain` list.
+     */
+    private static checkDomainValue(
+        optionName: string,
+        optionValue: string,
+        domainValue: string | undefined,
+    ): string | undefined {
+        if (optionName !== NetworkRule.OPTIONS.DOMAIN) {
+            return domainValue;
+        }
+
+        if (domainValue !== undefined && domainValue !== optionValue) {
+            throw new SyntaxError('Rule has more than one $domain modifier');
+        }
+
+        return optionValue;
     }
 
     /**

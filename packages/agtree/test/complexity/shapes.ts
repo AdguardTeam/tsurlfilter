@@ -162,6 +162,10 @@ export const COMPLEXITY_SHAPES: readonly ComplexityShape[] = [
         generate: (n) => `${repeat('/a##b/,', n)}b.com##.x`,
     },
     {
+        id: 'cosmetic-regex-domains-with-flags',
+        generate: (n) => `${repeat('/a##b/i ,', n)}b.com##.x`,
+    },
+    {
         id: 'network-dollar-in-pattern',
         generate: (n) => `||example.com/\\$${repeat('a', n)}\\$`,
     },
