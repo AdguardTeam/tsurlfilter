@@ -122,6 +122,9 @@ export class MediaQueryConverter {
      * before one condition in brackets, so only a query without a media type can
      * be negated in all browsers.
      *
+     * If a browser does not know a media feature, both the condition and its
+     * negation are false, so the converted rule does not apply there.
+     *
      * @param query Media query list.
      *
      * @returns Media query that matches if the given one does not.

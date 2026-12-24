@@ -1,6 +1,7 @@
 import { splitHostRule } from '@adguard/agtree';
 import {
     collectRegexValueRegions,
+    CosmeticRuleSeparatorUtils,
     findNetworkRuleSeparatorIndex,
     isModifierListStart,
     type RegexValueRegion,
@@ -291,6 +292,23 @@ const encodeSeparator = (offset: number, length: number, type: CosmeticRuleType,
 };
 
 /**
+ * Returns the type of the rules with a cosmetic separator.
+ *
+ * @param separator Cosmetic separator.
+ *
+ * @returns Type of the rule.
+ */
+const getCosmeticRuleType = (separator: string): CosmeticRuleType => {
+    if (separator.includes('%')) {
+        return CosmeticRuleType.JsInjectionRule;
+    }
+    if (!separator.startsWith('#')) {
+        return CosmeticRuleType.HtmlFilteringRule;
+    }
+    return separator.includes('$') ? CosmeticRuleType.CssInjectionRule : CosmeticRuleType.ElementHidingRule;
+};
+
+/**
  * Extracts the offset position from an encoded cosmetic separator value.
  *
  * @param v The encoded separator value.
@@ -395,6 +413,41 @@ const findHashmarkBasedCosmeticSeparator = (rule: string): number | null => {
     }
 
     return null;
+};
+
+/**
+ * Checks a cosmetic separator with the search of the parser.
+ *
+ * Separator characters can also be a part of a modifier value or of a regexp
+ * domain, e.g. in `[$path=/a|b##c/]example.com##.ad` or `/a##b/##.ad`. This is
+ * possible only if a `/` stands before them or the rule starts with a modifier
+ * list, so the slower search does not run for other rules.
+ *
+ * @param rule Rule text.
+ * @param realStart Start of the rule.
+ * @param encoded Encoded separator that the fast search found.
+ *
+ * @returns Encoded separator, or `null` if the rule has none.
+ */
+const checkCosmeticSeparator = (rule: string, realStart: number, encoded: number): number | null => {
+    const offset = decodeSeparatorOffset(encoded);
+    if (rule[realStart] !== OPEN_SQUARE && rule.lastIndexOf(REGEX_MARKER, offset) === -1) {
+        return encoded;
+    }
+
+    const found = CosmeticRuleSeparatorUtils.find(rule);
+    if (found === null) {
+        return null;
+    }
+
+    return found.start === offset
+        ? encoded
+        : encodeSeparator(
+            found.start,
+            found.separator.length,
+            getCosmeticRuleType(found.separator),
+            CosmeticRuleSeparatorUtils.isException(found.separator),
+        );
 };
 
 /**
@@ -630,6 +683,9 @@ export function getRuleParts(rule: string, ignoreCosmetics = false, ignoreHosts 
 
     // Try to find a hash-based cosmetic separator
     let cosmeticSeparator = findHashmarkBasedCosmeticSeparator(rule);
+    if (cosmeticSeparator !== null) {
+        cosmeticSeparator = checkCosmeticSeparator(rule, realStart, cosmeticSeparator);
+    }
 
     if (cosmeticSeparator !== null) {
         if (ignoreCosmetics) {
@@ -658,10 +714,8 @@ export function getRuleParts(rule: string, ignoreCosmetics = false, ignoreHosts 
 
         // An escaped `$` is part of a regex value or the pattern, never a
         // cosmetic separator: in `$removeparam=/^id\$$/` the `\$` plus the
-        // regex anchor form a `$$` that is not the HTML filtering separator
-        // (F-003). An unescaped `$$`/`$@$` is still read as the separator so
-        // this splitter keeps agreeing with the structural parser until
-        // F-019 (D-18) unifies the two.
+        // regex anchor form a `$$` that is not the HTML filtering separator.
+        // An unescaped one is checked below.
         if (i > realStart && rule[i - 1] === ESCAPE) {
             continue;
         }
@@ -675,6 +729,10 @@ export function getRuleParts(rule: string, ignoreCosmetics = false, ignoreHosts 
             // $@$
             cosmeticSeparator = encodeSeparator(i, 3, CosmeticRuleType.HtmlFilteringRule, true);
         }
+    }
+
+    if (cosmeticSeparator !== null) {
+        cosmeticSeparator = checkCosmeticSeparator(rule, realStart, cosmeticSeparator);
     }
 
     if (cosmeticSeparator !== null) {

@@ -213,11 +213,26 @@ describe('RegExpUtils', () => {
             }
         });
 
-        test.each(['a', '^a$'])('%s is the same after the negation is removed', (pattern) => {
+        test.each([
+            'a', '^a$', '(a)', '(?:a|b)(?:c)', '[)]', '[(]$',
+            String.raw`\)`, String.raw`\($`, '((?<c>a)b)$', String.raw`a\\`,
+        ])('%s is the same after the negation is removed', (pattern) => {
             const negated = RegExpUtils.negateRegexPattern(pattern);
 
             expect(RegExpUtils.isNegatedRegexPattern(negated)).toBe(true);
             expect(RegExpUtils.removeNegationFromRegexPattern(negated)).toBe(pattern);
+        });
+
+        test.each([
+            '^(?!.*(?:a|b)(?:c))',
+            String.raw`^(?!.*(?:\/a\/)|(?:\/b\/))`,
+            String.raw`^(?!.*(?:a))\/x(?!.*(?:b))`,
+            '^((?!a).)*x((?!b).)*$',
+            String.raw`^(?!.*(?:a\))`,
+            '^(?!.*(?:[a))',
+        ])('%s is not the negation of another pattern', (pattern) => {
+            expect(RegExpUtils.isNegatedRegexPattern(pattern)).toBe(false);
+            expect(RegExpUtils.removeNegationFromRegexPattern(pattern)).toBe(pattern);
         });
     });
 

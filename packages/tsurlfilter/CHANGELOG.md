@@ -34,6 +34,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   an AdGuard equivalent, e.g. `example.com##+js(rpnt, …)`, are not loaded and are
   listed in the conversion errors of the filter list. So are rules with an unknown
   redirect resource, `:others()` or `:watch-attr()`.
+- **BREAKING:** `RuleFactory.createRule()` returns `null` for uBlock Origin and
+  Adblock Plus scriptlet, HTML filtering and CSS rules, e.g. `##^div`. Convert
+  such a rule to AdGuard syntax first.
 - A rule with different `$domain` lists, e.g.
   `||example.com^$domain=example.org,domain=example.net`, is listed in the
   conversion errors of the filter list.
@@ -56,9 +59,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Engine` finds rules without a pattern whose `$domain` has a regular expression
   with a `,` or `|`, white space around the `|`, or capital letters, e.g.
   `$script,domain=/^[a-z]{1,2}\.com$/` or `$script,domain=example.org | example.com`.
+- `Engine` loads rules with a cosmetic separator in a regular expression, e.g.
+  `||example.com^$removeparam=/^id$$/` or `[$path=/a|b##c/]example.com##.ad`.
 - uBlock Origin rules with `$from` are loaded as rules with `$domain`.
 - uBlock Origin rules with `:matches-path()`, e.g.
   `example.com##.ad:matches-path(/a,b)`, apply to the right pages.
+- Rules with the path `/`, e.g. `example.org/##.ad`, are loaded.
+- A rule whose pattern is one capital letter, e.g. `[$path=A]##.ad`, applies.
+- `RuleSyntaxUtils.isRuleForUrl()` and `RuleSyntaxUtils.isRuleForDomain()` also
+  find uBlock Origin rules with `$from`, `:matches-path()` or `:matches-media()`.
 
 ### Security
 

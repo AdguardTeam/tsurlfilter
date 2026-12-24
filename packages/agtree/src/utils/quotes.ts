@@ -198,14 +198,14 @@ export class QuoteUtils {
      * @param string Input string.
      * @param quoteType Quote type.
      *
-     * @returns String in quotes.
+     * @returns String in quotes, or the same string if the quote type is unknown.
      *
      * @note `removeQuotesAndUnescape()` gives the same string again, unless an odd
      * number of backslashes stands before a quote of this type or at the end.
      * Quotes cannot enclose such a string without changing it.
      */
     public static quoteAndEscape(string: string, quoteType: QuoteType): string {
-        const quote = QUOTE_BY_TYPE[quoteType];
+        const quote = QUOTE_BY_TYPE[quoteType] ?? EMPTY;
 
         return quote + QuoteUtils.escapeUnescapedOccurrences(string, quote) + quote;
     }
@@ -408,11 +408,13 @@ export class QuoteUtils {
 
             const closingChar = nestingBlockStack[nestingBlockStack.length - 1];
             const isClosing = char === closingChar;
+            // An apostrophe in a raw argument, e.g. in `:contains(it's)`
+            const isInWord = closingChar === CLOSE_PARENTHESIS && QUOTE_SET.has(char) && /\w/.test(selector[i - 1]);
 
             // The closing character comes first, because a quote is also an
             // opening character. In quotes, no other character opens anything
             if (
-                (isClosing || (nestingBlockPairs.has(char) && !QUOTE_SET.has(closingChar)))
+                (isClosing || (nestingBlockPairs.has(char) && !QUOTE_SET.has(closingChar) && !isInWord))
                 && countBackslashesBefore(selector, i, 0) % 2 === 0
             ) {
                 if (isClosing) {

@@ -5,9 +5,13 @@
 import { type CssInjectionRuleBody, NodeType } from '../nodes';
 
 import { CSS_IMPORTANT, EMPTY } from './constants';
-import { isRemovalDeclaration, splitCssDeclaration, splitCssDeclarations } from './css-text';
+import {
+    isDebugDeclaration,
+    isRemovalDeclaration,
+    splitCssDeclaration,
+    splitCssDeclarations,
+} from './css-text';
 
-const DEBUG_PROPERTY = 'debug';
 const TRUE_VALUE = 'true';
 const GLOBAL_VALUE = 'global';
 
@@ -58,9 +62,8 @@ export function getCssInjectionMarkers(body: CssInjectionRuleBody): CssInjection
             // Extended CSS compares the value with `true` and `global`, so any
             // other text in it counts, also a comment. The first declaration is
             // used.
-            const [name, value] = splitCssDeclaration(text);
-            if (name === DEBUG_PROPERTY) {
-                debug ??= hasCommentInValue ? EMPTY : value;
+            if (isDebugDeclaration(text)) {
+                debug ??= hasCommentInValue ? EMPTY : splitCssDeclaration(text)[1];
             }
         }
     }

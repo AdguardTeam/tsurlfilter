@@ -58,6 +58,32 @@ describe('ParameterGenerator', () => {
         }
     });
 
+    test('writes a parameter with an unknown quote type without quotes', () => {
+        expect(ParameterGenerator.generate({ type: NodeType.Parameter, value: "a'b" } as Parameter)).toBe("a'b");
+    });
+
+    test('the arguments of a generated rule have the same values for every short text', () => {
+        const getArguments = (text: string): (string | undefined)[] => {
+            const rule = parseAst(text);
+            if (rule.type !== CosmeticRuleType.ScriptletInjectionRule) {
+                throw new Error('Not a scriptlet rule');
+            }
+            return rule.body.children[0].children.map((parameter) => parameter?.value);
+        };
+
+        let texts = [''];
+        const changed: string[] = [];
+        for (let length = 1; length <= 5; length += 1) {
+            texts = texts.flatMap((text) => ['a', '\\', "'", '"', ' ', ','].map((char) => text + char));
+            changed.push(...texts.map((text) => `##+js(set, ${text})`).filter((text) => (
+                getArguments(text).join('\n') !== getArguments(generateRule(parseAst(text))).join('\n')
+            )));
+        }
+
+        expect(changed).toEqual([]);
+        expect(generateRule(parseAst('##+js(set, a\\ , b)'))).toBe('##+js(set, a\\ , b)');
+    });
+
     test('does not escape a different quote character', () => {
         expect(ParameterGenerator.generate(makeParam('a\'b', QuoteType.Double))).toBe('"a\'b"');
     });

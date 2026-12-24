@@ -54,6 +54,7 @@ describe('SimpleRegex.patternToRegexp', () => {
 
     it('treats bare delimiters as basic patterns', () => {
         expect(SimpleRegex.patternToRegexp('/')).toEqual('\\/');
+        expect(SimpleRegex.patternToRegexp('A')).toEqual('A');
         expect(SimpleRegex.patternToRegexp('//')).toEqual('\\/\\/');
 
         expect(new RegExp(SimpleRegex.patternToRegexp('/')).test('/')).toBe(true);
