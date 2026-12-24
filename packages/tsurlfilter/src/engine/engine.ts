@@ -9,7 +9,7 @@ import { ScannerType } from '../filterlist/scanner/scanner-type';
 import { Request } from '../request';
 import { RequestType } from '../request-type';
 import { type CosmeticRule } from '../rules/cosmetic-rule';
-import { type NetworkRule, NetworkRuleOption, type WrittenRuleTextResolver } from '../rules/network-rule';
+import { NetworkRule, NetworkRuleOption, type WrittenRuleTextResolver } from '../rules/network-rule';
 import { NETWORK_RULE_OPTIONS } from '../rules/network-rule-options';
 import {
     type IndexedStorageCosmeticRuleParts,
@@ -24,6 +24,22 @@ import { type CosmeticResult } from './cosmetic-engine/cosmetic-result';
 import { type CosmeticOption } from './cosmetic-option';
 import { MatchingResult } from './matching-result';
 import { NetworkEngine } from './network-engine';
+
+/**
+ * Document-level frame rule with optional hidden document-wide allowlist rules.
+ */
+export type FrameRule = NetworkRule & {
+    /**
+     * Document-wide allowlist rules hidden by the frame rule that drives
+     * cosmetic options and `$content` behavior. A hidden `$urlblock` rule
+     * disables the blocking rules it outranks and the `$cookie`,
+     * `$removeparam`, `$removeheader` and `$urltransform` rules; a hidden
+     * `$genericblock` rule disables only the generic blocking rules it
+     * outranks. Other modifiers, e.g. `$csp` and `$permissions`, are not
+     * affected.
+     */
+    hiddenAllowlistRules?: NetworkRule[];
+};
 
 /**
  * Filter list for engine factory.
@@ -363,7 +379,9 @@ export class Engine {
      *
      * @returns Matching result.
      */
-    public matchRequest(request: Request, frameRule: NetworkRule | null = null): MatchingResult {
+    public matchRequest(request: Request, frameRule: FrameRule | null = null): MatchingResult {
+        const frameDocumentAllowlistRules = frameRule?.hiddenAllowlistRules ?? [];
+
         let cacheKey = `${request.url}#${request.sourceHostname}#${request.requestType}`;
 
         if (request.method) {
@@ -375,7 +393,13 @@ export class Engine {
          * because allowlist rules are not stored in the engine. AG-12694.
          */
         if (frameRule) {
-            cacheKey += `#${frameRule.getIndex()}`;
+            cacheKey += `#${frameRule.getFilterListId()}:${frameRule.getIndex()}`;
+        }
+
+        if (frameDocumentAllowlistRules.length > 0) {
+            cacheKey += `#${frameDocumentAllowlistRules.map(
+                (rule) => `${rule.getFilterListId()}:${rule.getIndex()}`,
+            ).join('-')}`;
         }
 
         const res = this.resultCache.get(cacheKey);
@@ -384,7 +408,12 @@ export class Engine {
         }
 
         const networkRules = this.networkEngine.matchAll(request);
-        const result = new MatchingResult(networkRules, frameRule, this.resolveWrittenText);
+        const result = new MatchingResult(
+            networkRules,
+            frameRule,
+            this.resolveWrittenText,
+            frameDocumentAllowlistRules,
+        );
         this.resultCache.set(cacheKey, result);
         return result;
     }
@@ -392,25 +421,77 @@ export class Engine {
     /**
      * Matches current frame and returns document-level allowlist rule if found.
      *
+     * The returned rule drives the frame's cosmetic options and `$content`
+     * behavior. When a higher-priority or cosmetic document-level allowlist
+     * hides a document-wide allowlist (`$urlblock`, including `$document`),
+     * the returned rule keeps the hidden allowlist for `matchRequest()`.
+     * A hidden `$urlblock` rule disables the blocking rules it outranks and
+     * the `$cookie`, `$removeparam`, `$removeheader` and `$urltransform`
+     * rules for the frame's sub-requests; a hidden `$genericblock` rule
+     * disables only the generic blocking rules it outranks. Other modifiers,
+     * e.g. `$csp` and `$permissions`, are not affected.
+     *
      * @param frameUrl The URL of the frame to match.
      *
      * @returns Document-level allowlist rule if found, otherwise null.
      */
     // TODO: Find a better name for this method
-    public matchFrame(frameUrl: string): NetworkRule | null {
+    public matchFrame(frameUrl: string): FrameRule | null {
         const sourceRequest = new Request(frameUrl, '', RequestType.Document);
         let sourceRules = this.networkEngine.matchAll(sourceRequest);
 
         sourceRules = MatchingResult.removeBadfilterRules(sourceRules, this.resolveWrittenText);
 
         let result: NetworkRule | null = null;
-        sourceRules.forEach((r) => {
-            if (r.isDocumentLevelAllowlistRule()) {
-                if (!result || r.isHigherPriority(result)) {
-                    result = r;
-                }
+        let urlblockResult: NetworkRule | null = null;
+        let genericblockResult: NetworkRule | null = null;
+        for (const r of sourceRules) {
+            if (!r.isDocumentLevelAllowlistRule()) {
+                continue;
             }
-        });
+
+            const isEqualWithCosmeticOption = result
+                && !result.isHigherPriority(r)
+                && !result.hasCosmeticOption()
+                && r.hasCosmeticOption();
+            if (!result || r.isHigherPriority(result) || isEqualWithCosmeticOption) {
+                result = r;
+            }
+
+            if (r.isOptionEnabled(NetworkRuleOption.Urlblock)
+                && (!urlblockResult || r.isHigherPriority(urlblockResult))) {
+                urlblockResult = r;
+            }
+
+            if (r.isOptionEnabled(NetworkRuleOption.Genericblock)
+                && (!genericblockResult || r.isHigherPriority(genericblockResult))) {
+                genericblockResult = r;
+            }
+        }
+
+        if (!result) {
+            return null;
+        }
+
+        const hiddenAllowlistRules: NetworkRule[] = [];
+        if (!result.isOptionEnabled(NetworkRuleOption.Urlblock)) {
+            if (urlblockResult) {
+                hiddenAllowlistRules.push(urlblockResult);
+            }
+            if (genericblockResult
+                && !result.isOptionEnabled(NetworkRuleOption.Genericblock)) {
+                hiddenAllowlistRules.push(genericblockResult);
+            }
+        }
+
+        if (hiddenAllowlistRules.length > 0) {
+            const frameRule = Object.assign(
+                Object.create(NetworkRule.prototype) as NetworkRule,
+                result,
+                { hiddenAllowlistRules },
+            ) as FrameRule;
+            return frameRule;
+        }
 
         return result;
     }

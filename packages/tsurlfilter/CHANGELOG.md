@@ -174,6 +174,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   rewritten on an allowlisted site. A `$urltransform` rule with `$important`
   still applies.
 
+- A document-wide allowlist rule, e.g. `@@||example.org^$document` or
+  `@@||example.org^$urlblock`, now disables all `$cookie` rules on the page,
+  even when a higher-priority rule such as `@@||example.org^$important` or
+  `@@||example.org^$content,important` also matches.
+
+- A document-wide allowlist rule, e.g. `@@||example.org^$document` or
+  `@@||example.org^$urlblock`, now also disables the blocking rules it
+  outranks on the page and in its frames when a higher-priority rule such as
+  `@@||example.org^$content,important` also matches.
+
+- A `$genericblock` exception now keeps the generic blocking rules it
+  outranks disabled when a `$content` exception also matches the page.
+
 - Fixed `$replace` and `$urltransform` rules with an escaped comma: `\,` is now
   a literal comma in the regexp and in the replacement, e.g.
   `||example.org^$replace=/Example Domain/Example\, Domain/` inserts

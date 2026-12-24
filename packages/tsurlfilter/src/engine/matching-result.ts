@@ -134,6 +134,13 @@ export class MatchingResult {
     private urlblockAllowlistRule: NetworkRule | null;
 
     /**
+     * Highest-priority document-wide allowlist rule that skipped a blocking rule
+     * it outranks. Reported by `getBasicResult()` when the frame rule alone does
+     * not explain why the request was allowed.
+     */
+    private skippedByAllowlistRule: NetworkRule | null;
+
+    /**
      * Creates an instance of the MatchingResult struct and fills it with the rules.
      *
      * @param rules A list of network rules that match the request.
@@ -141,11 +148,19 @@ export class MatchingResult {
      * of the request, i.e. document-level exclusions.
      * @param resolveText Resolves the text of a rule as written in the filter list,
      * since indexed rules do not keep it.
+     * @param sourceDocumentAllowlistRules Optional document-wide allowlist rules
+     * that a higher-priority or cosmetic frame rule hides. A `$urlblock` rule
+     * among them disables the blocking rules it outranks and the `$cookie`,
+     * `$removeparam`, `$removeheader` and `$urltransform` rules; a
+     * `$genericblock` rule disables only the generic blocking rules it
+     * outranks. Other modifiers, e.g. `$csp` and `$permissions`, are not
+     * affected.
      */
     constructor(
         rules: NetworkRule[],
         sourceRule: NetworkRule | null,
         resolveText: WrittenRuleTextResolver = resolveOwnWrittenText,
+        sourceDocumentAllowlistRules: NetworkRule[] = [],
     ) {
         this.basicRule = null;
         this.documentRule = null;
@@ -162,6 +177,7 @@ export class MatchingResult {
         this.popupRule = null;
         this.cosmeticExceptionRule = null;
         this.urlblockAllowlistRule = null;
+        this.skippedByAllowlistRule = null;
 
         // eslint-disable-next-line no-param-reassign
         rules = MatchingResult.removeBadfilterRules(rules, resolveText);
@@ -174,18 +190,17 @@ export class MatchingResult {
             this.urlblockAllowlistRule = sourceRule;
         }
 
-        // Second - check if blocking rules (generic or all of them) are allowed
-        // generic blocking rules are allowed by default
-        let genericAllowed = true;
-        // basic blocking rules are allowed by default
-        let basicAllowed = true;
-        if (this.documentRule) {
-            if (this.documentRule.isOptionEnabled(NetworkRuleOption.Urlblock)) {
-                basicAllowed = false;
-            } else if (this.documentRule.isOptionEnabled(NetworkRuleOption.Genericblock)) {
-                genericAllowed = false;
+        sourceDocumentAllowlistRules.forEach((rule) => {
+            if (MatchingResult.isUrlblockAllowlistRule(rule)) {
+                this.urlblockAllowlistRule = MatchingResult.pickWithHigherPriority(
+                    this.urlblockAllowlistRule,
+                    rule,
+                );
             }
-        }
+        });
+
+        const documentAllowlistRules = [this.documentRule, ...sourceDocumentAllowlistRules]
+            .filter((rule): rule is NetworkRule => !!rule);
 
         // Iterate through the list of rules and fill the MatchingResult
         for (const rule of rules) {
@@ -268,13 +283,15 @@ export class MatchingResult {
             }
 
             // Check blocking rules against $genericblock / $urlblock
-            if (!rule.isAllowlist() && this.documentRule?.isHigherPriority(rule)) {
-                if (!basicAllowed) {
-                    continue;
-                }
-                if (!genericAllowed && rule.isGeneric()) {
-                    continue;
-                }
+            const blockingAllowlistRule = !rule.isAllowlist()
+                ? MatchingResult.findBlockingDocumentAllowlist(rule, documentAllowlistRules)
+                : null;
+            if (blockingAllowlistRule) {
+                this.skippedByAllowlistRule = MatchingResult.pickWithHigherPriority(
+                    this.skippedByAllowlistRule,
+                    blockingAllowlistRule,
+                );
+                continue;
             }
 
             this.basicRule = MatchingResult.pickWithHigherPriority(this.basicRule, rule);
@@ -284,9 +301,10 @@ export class MatchingResult {
     /**
      * Picks the rule to keep in a single-rule slot.
      *
-     * Four slots keep exactly one rule and therefore compare priorities on
-     * insert: `basicRule`, `cosmeticExceptionRule`, `popupRule` and
-     * `urlblockAllowlistRule`. Without the comparison the winner would be the
+     * Five slots keep exactly one rule and therefore compare priorities on
+     * insert: `basicRule`, `cosmeticExceptionRule`, `popupRule`,
+     * `urlblockAllowlistRule` and `skippedByAllowlistRule`. Without the
+     * comparison the winner would be the
      * last matched rule, i.e. the result would depend on the order of rules in
      * the filter lists. Slots that keep an array select their rules in the
      * getters.
@@ -376,6 +394,13 @@ export class MatchingResult {
             return redirectRule;
         }
 
+        // When no blocking rule decided the request, report the hidden
+        // document-wide allowlist that skipped it, so the filtering log shows
+        // the rule that actually allowed the request.
+        if (!this.basicRule && this.skippedByAllowlistRule) {
+            basic = this.skippedByAllowlistRule;
+        }
+
         if (!basic) {
             basic = this.popupRule;
         }
@@ -388,8 +413,8 @@ export class MatchingResult {
         // log keeps showing it.
         //
         // A document-level allowlist (`$document`, `$urlblock`, `$genericblock`,
-        // `$content`) stays the basic result: `isFilteringDisabled()` and
-        // `getCookieRules()` of the frame's sub-requests depend on it.
+        // `$content`) stays the basic result: `isFilteringDisabled()` of the
+        // frame's sub-requests depends on it.
         if (this.cosmeticExceptionRule
             && (!basic
                 || (basic.isAllowlist()
@@ -583,7 +608,6 @@ export class MatchingResult {
             MatchingResult.excludeOutrankedByDocumentAllowlist(
                 this.urlTransformRules,
                 this.urlblockAllowlistRule,
-                this.documentRule,
             ),
             (rule) => ((x): boolean => x.getAdvancedModifierValue() === rule.getAdvancedModifierValue()),
         );
@@ -821,6 +845,9 @@ export class MatchingResult {
     /**
      * Returns an array of cookie rules.
      *
+     * A document-wide allowlist rule (`$urlblock` or `$document`) disables all
+     * cookie rules, including `$important` cookie rules.
+     *
      * @returns An array of cookie rules.
      */
     public getCookieRules(): NetworkRule[] {
@@ -828,8 +855,7 @@ export class MatchingResult {
             return [];
         }
 
-        const basic = this.getBasicResult();
-        if (basic?.isAllowlist() && basic.isOptionEnabled(NetworkRuleOption.Urlblock)) {
+        if (this.urlblockAllowlistRule) {
             return [];
         }
 
@@ -871,6 +897,37 @@ export class MatchingResult {
     }
 
     /**
+     * Finds the highest-priority document-wide allowlist rule that disables
+     * the blocking rule.
+     *
+     * @param rule Blocking rule to check.
+     * @param documentAllowlistRules Document-wide allowlist rules of the match.
+     *
+     * @returns The allowlist rule that skips the blocking rule, or null.
+     */
+    private static findBlockingDocumentAllowlist(
+        rule: NetworkRule,
+        documentAllowlistRules: NetworkRule[],
+    ): NetworkRule | null {
+        let result: NetworkRule | null = null;
+
+        for (const allowlistRule of documentAllowlistRules) {
+            if (!allowlistRule.isHigherPriority(rule)) {
+                continue;
+            }
+
+            const blocks = allowlistRule.isOptionEnabled(NetworkRuleOption.Urlblock)
+                || (allowlistRule.isOptionEnabled(NetworkRuleOption.Genericblock)
+                    && rule.isGeneric());
+            if (blocks) {
+                result = MatchingResult.pickWithHigherPriority(result, allowlistRule);
+            }
+        }
+
+        return result;
+    }
+
+    /**
      * Checks if the rule is an allowlist rule with `$urlblock`, which disables
      * network filtering for the whole document while cosmetic filtering stays
      * on.
@@ -890,32 +947,20 @@ export class MatchingResult {
      * with `$important` that outranks the allowlist still applies.
      *
      * @param rules Rules to filter.
-     * @param allowlistCandidate Allowlist candidate of the matching result. Pass
-     * the highest-priority document-wide allowlist here, not necessarily the
-     * basic rule: a higher-priority allowlist without `$urlblock` can occupy
-     * the basic rule slot and hide the document-wide allowlist.
-     * @param documentRule Document rule of the matching result. It may also be
-     * a document-wide allowlist, for example when it is passed as a frame
-     * rule.
+     * @param allowlistCandidate Highest-priority `$urlblock` allowlist rule
+     * of the matching result, not necessarily the basic rule.
      *
-     * @returns Rules that are not outranked by a document-wide allowlist rule.
+     * @returns Rules that are not outranked by the document-wide allowlist rule.
      */
     private static excludeOutrankedByDocumentAllowlist(
         rules: NetworkRule[],
         allowlistCandidate: NetworkRule | null,
-        documentRule: NetworkRule | null,
     ): NetworkRule[] {
-        const allowlistRules = [allowlistCandidate, documentRule].filter(
-            MatchingResult.isUrlblockAllowlistRule,
-        );
-
-        if (allowlistRules.length === 0) {
+        if (!allowlistCandidate) {
             return rules;
         }
 
-        return rules.filter((rule) => !allowlistRules.some(
-            (allowlistRule) => allowlistRule.isHigherPriority(rule),
-        ));
+        return rules.filter((rule) => !allowlistCandidate.isHigherPriority(rule));
     }
 
     /**
@@ -931,8 +976,7 @@ export class MatchingResult {
         return MatchingResult.filterAdvancedModifierRules(
             MatchingResult.excludeOutrankedByDocumentAllowlist(
                 this.removeParamRules,
-                this.basicRule,
-                this.documentRule,
+                this.urlblockAllowlistRule,
             ),
             // eslint-disable-next-line arrow-body-style
             (rule) => ((x): boolean => {
@@ -954,8 +998,7 @@ export class MatchingResult {
         return MatchingResult.filterAdvancedModifierRules(
             MatchingResult.excludeOutrankedByDocumentAllowlist(
                 this.removeHeaderRules,
-                this.basicRule,
-                this.documentRule,
+                this.urlblockAllowlistRule,
             ),
             (rule) => ((x): boolean => x.getAdvancedModifierValue() === rule.getAdvancedModifierValue()),
         );

@@ -324,6 +324,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   [@adguard/tsurlfilter]). A `$urltransform` rule with `$important` still
   applies.
 
+- A document-wide allowlist, e.g. `@@||example.org^$document`, now also
+  disables the `$cookie` rules on the page, even when a higher-priority rule
+  such as `@@||example.org^$important` or `@@||example.org^$content,important`
+  also matches, so cookies are no longer blocked or modified on an allowlisted
+  site (via [@adguard/tsurlfilter]).
+
+- In MV2, a document-wide allowlist, e.g. `@@||example.org^$document`, now
+  also disables the blocking rules it outranks on the page and in its frames
+  when a higher-priority rule such as `@@||example.org^$content,important`
+  also matches. As a result, the browser no longer blocks those requests (via
+  [@adguard/tsurlfilter]).
+
+- In MV2, a `$genericblock` exception now keeps the generic blocking rules it
+  outranks disabled when a `$content` exception also matches the page (via
+  [@adguard/tsurlfilter]).
+
 - The context of a completed document or subframe request is now removed even
   when the frame has no cosmetic result. In MV3, the context of a request that
   failed for a reason other than blocking, e.g. `net::ERR_ABORTED`, is now
