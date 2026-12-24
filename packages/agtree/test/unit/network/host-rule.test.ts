@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { NetworkRuleType, RuleCategory } from '../../../src/nodes';
+import { RuleParserPipeline } from '../../../src/ast-builder/rule-parser';
+import { CosmeticRuleSeparator, NetworkRuleType, RuleCategory } from '../../../src/nodes';
 import {
     generateRule,
     listSourceRanges,
     parseAst,
     parseList,
 } from '../../helpers/parse';
+import { createTokenizedContext } from '../structural/tokenized-context';
 
 describe('host rule', () => {
     it.each<[string, string, string[], string | undefined]>([
@@ -23,6 +25,8 @@ describe('host rule', () => {
         ['fe80::1%lo0 localhost', 'fe80::1%lo0', ['localhost'], undefined],
         ['0.0.0.0 Example.com _dmarc.example.org', '0.0.0.0', ['Example.com', '_dmarc.example.org'], undefined],
         ['127.0.0.1\texample.com', '127.0.0.1', ['example.com'], undefined],
+        ['0.0.0.0 пример.рф', '0.0.0.0', ['пример.рф'], undefined],
+        ['0.0.0.0 ПРИМЕР.РФ', '0.0.0.0', ['ПРИМЕР.РФ'], undefined],
         // The text after the first `#` is a comment, whatever it contains.
         ['0.0.0.0 example.com ## x', '0.0.0.0', ['example.com'], '# x'],
         ['0.0.0.0 example.com # a$$b', '0.0.0.0', ['example.com'], 'a$$b'],
@@ -30,6 +34,9 @@ describe('host rule', () => {
         ['0.0.0.0 example.com#comment', '0.0.0.0', ['example.com'], 'comment'],
         ['0.0.0.0 example.com##.ad', '0.0.0.0', ['example.com'], '#.ad'],
         ['example.com # $script,a b', '0.0.0.0', ['example.com'], '$script,a b'],
+        ['example.com #comment$script, image', '0.0.0.0', ['example.com'], 'comment$script, image'],
+        ['example.com #foo##bar', '0.0.0.0', ['example.com'], 'foo##bar'],
+        ['example.com #', '0.0.0.0', ['example.com'], ''],
     ])('splits %s into its parts', (input, ip, hostnames, comment) => {
         const rule = parseAst(input, { hostRules: true });
         if (rule.type !== NetworkRuleType.HostRule) {
@@ -71,6 +78,7 @@ describe('host rule', () => {
         'example.com example.org',
         '0.0.0.0 example..com',
         'example.com#ad',
+        'пример.рф',
     ])('reads %s as a network rule', (input) => {
         expect(parseAst(input, { hostRules: true })).toMatchObject({
             type: NetworkRuleType.NetworkRule,
@@ -78,7 +86,14 @@ describe('host rule', () => {
         });
     });
 
-    it.each(['##.ad', 'example.com##.ad', 'example.com#@#.ad', '# comment', '! comment'])(
+    it.each([
+        '##.ad',
+        'example.com##.ad',
+        'example.com#@#.ad',
+        ...Object.values(CosmeticRuleSeparator).map((separator) => `example.com ${separator}div`),
+        '# comment',
+        '! comment',
+    ].filter((input) => !/#@?\$\??#/.test(input)))(
         'reads %s in the same way with and without host rules',
         (input) => {
             expect(parseAst(input, { hostRules: true })).toEqual(parseAst(input));
@@ -101,12 +116,38 @@ describe('host rule', () => {
             '0.0.0.0 example.com ## x',
             '0.0.0.0 example.com#x',
             'localhost # $script,a b',
+            'example.com #foo##bar',
+            'example.com #comment$script, image',
             'fe80::1%lo0 localhost',
         ]) {
             const [rule] = parseList(input, { hostRules: true }).children;
 
             expect(rule).toEqual(parseAst(input, { hostRules: true }));
         }
+    });
+
+    it.each([
+        '0.0.0.0 example.com',
+        '0.0.0.0 example.com#comment',
+        'example.com # comment',
+        'example.com #foo##bar',
+        'localhost',
+        'example.com#ad',
+        'example.com ##.ad',
+        '||example.com^$script',
+    ])('reads %s in the same way from a range of tokens', (input) => {
+        const before = '||example.org^$script';
+        const source = `${before}\n${input}`;
+        const ctx = createTokenizedContext(source);
+        const startTi = createTokenizedContext(`${before}\n`).tokenCount;
+        const options = { parseHostRules: true };
+
+        expect(new RuleParserPipeline().parseRange(ctx, startTi, ctx.tokenCount, 0, options))
+            .toEqual(new RuleParserPipeline().parse(input, options));
+
+        const located = new RuleParserPipeline()
+            .parseRange(ctx, startTi, ctx.tokenCount, 0, { ...options, isLocIncluded: true });
+        expect([located.start, located.end]).toEqual([before.length + 1, source.length]);
     });
 
     it.each(['127.0.0.1 example.com', 'example.org'])('reads %s as a network rule by default', (input) => {
