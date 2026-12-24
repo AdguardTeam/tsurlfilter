@@ -9,11 +9,33 @@ common:
   value_format: pipe_separated_stealth_options
 
 adg_os_any:
+  conflicts:
+    - cookie
+    - replace
+    - urltransform
+    - redirect
+    - redirect-rule
+    - removeparam
+    - removeheader
+    - hls
+    - permissions
+    - referrerpolicy
+    - popup
+    - popunder
+    - csp
+    - jsonprune
+    - xmlprune
+    - elemhide
+    - generichide
+    - specifichide
+    - content
+    - jsinject
+    - extension
+    - urlblock
+    - genericblock
 
-adg_ext_chrome:
+adg_ext_chrome|adg_ext_opera|adg_ext_edge|adg_ext_firefox|adg_ext_firefox_mv3:
 
-adg_ext_firefox:
-
-adg_ext_opera:
-
-adg_ext_edge:
+adg_ext_chrome_mv3|adg_ext_opera_mv3|adg_ext_edge_mv3:
+  version_added: '5.6'
+  description: Disables fingerprinting protection on matching pages. Other options have limited effect on Chromium MV3.

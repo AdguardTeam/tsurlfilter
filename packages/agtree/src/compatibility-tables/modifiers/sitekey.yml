@@ -1,0 +1,9 @@
+abp_any|~abp_ext_firefox_mv3:
+  name: sitekey
+  description: |-
+    The rule applies only to pages which provide one of the specified public keys with a valid signature.
+    To add multiple keys to one rule, use the `|` character as a separator.
+  docs: https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Behavior-options
+  assignable: true
+  negatable: false
+  value_format: ^[A-Za-z0-9+\/=]+(?:\|[A-Za-z0-9+\/=]+)*$

@@ -307,10 +307,7 @@
         "validator": "ok"
       },
       "reason": "Concrete Adding headers to a request or response example.",
-      "review": "reviewed",
-      "known": {
-        "validator": "library-defect"
-      }
+      "review": "reviewed"
     },
     {
       "id": "ABP:34804fff32",
@@ -489,10 +486,7 @@
         "validator": "ok"
       },
       "reason": "Concrete Header matching example.",
-      "review": "reviewed",
-      "known": {
-        "validator": "library-defect"
-      }
+      "review": "reviewed"
     },
     {
       "id": "ABP:63fc16e733",
@@ -803,10 +797,7 @@
         "validator": "ok"
       },
       "reason": "Concrete Header matching example.",
-      "review": "reviewed",
-      "known": {
-        "validator": "library-defect"
-      }
+      "review": "reviewed"
     },
     {
       "id": "ABP:9fb8df2a23",
@@ -835,10 +826,7 @@
         "validator": "ok"
       },
       "reason": "Concrete Header matching example.",
-      "review": "reviewed",
-      "known": {
-        "validator": "library-defect"
-      }
+      "review": "reviewed"
     },
     {
       "id": "ABP:a684452c7c",
@@ -1275,10 +1263,7 @@
         "validator": "ok"
       },
       "reason": "Concrete Header matching example.",
-      "review": "reviewed",
-      "known": {
-        "validator": "library-defect"
-      }
+      "review": "reviewed"
     },
     {
       "id": "ABP:fc64f9eadc",
@@ -1658,14 +1643,12 @@
       "source": "KB",
       "anchor": "hls-modifier",
       "text": "||example.org^$hls=/regexp/options",
-      "role": "rule",
+      "role": "template",
       "expect": {
         "parse": "ok",
-        "type": "NetworkRule",
-        "roundTrip": "exact",
-        "validator": "ok"
+        "type": "NetworkRule"
       },
-      "reason": "Concrete $hls example.",
+      "reason": "The value is a placeholder.",
       "review": "reviewed"
     },
     {
@@ -1928,10 +1911,7 @@
         "validator": "ok"
       },
       "reason": "Concrete $urltransform example.",
-      "review": "reviewed",
-      "known": {
-        "validator": "library-defect"
-      }
+      "review": "reviewed"
     },
     {
       "id": "KB:05d0d23503",
@@ -2003,10 +1983,7 @@
         "validator": "ok"
       },
       "reason": "Concrete $reason example.",
-      "review": "reviewed",
-      "known": {
-        "validator": "library-defect"
-      }
+      "review": "reviewed"
     },
     {
       "id": "KB:07f5398560",
@@ -2167,10 +2144,7 @@
         "validator": "ok"
       },
       "reason": "Concrete $reason example.",
-      "review": "reviewed",
-      "known": {
-        "validator": "library-defect"
-      }
+      "review": "reviewed"
     },
     {
       "id": "KB:0b84a9e751",
@@ -3323,10 +3297,7 @@
         "validator": "ok"
       },
       "reason": "Concrete $strict-third-party example.",
-      "review": "reviewed",
-      "known": {
-        "validator": "library-defect"
-      }
+      "review": "reviewed"
     },
     {
       "id": "KB:2a819a1f79",
@@ -4326,10 +4297,7 @@
         "validator": "ok"
       },
       "reason": "Concrete $extension example.",
-      "review": "reviewed",
-      "known": {
-        "validator": "library-defect"
-      }
+      "review": "reviewed"
     },
     {
       "id": "KB:43d5afd4f2",
@@ -5505,10 +5473,7 @@
         "validator": "ok"
       },
       "reason": "Concrete $extension example.",
-      "review": "reviewed",
-      "known": {
-        "validator": "library-defect"
-      }
+      "review": "reviewed"
     },
     {
       "id": "KB:689907a423",
@@ -5567,10 +5532,7 @@
         "validator": "ok"
       },
       "reason": "Concrete $extension example.",
-      "review": "reviewed",
-      "known": {
-        "validator": "library-defect"
-      }
+      "review": "reviewed"
     },
     {
       "id": "KB:6a825646a5",
@@ -5746,10 +5708,7 @@
         "validator": "ok"
       },
       "reason": "Concrete $extension example.",
-      "review": "reviewed",
-      "known": {
-        "validator": "library-defect"
-      }
+      "review": "reviewed"
     },
     {
       "id": "KB:6d7dd63af3",
@@ -6175,10 +6134,7 @@
         "validator": "ok"
       },
       "reason": "Concrete $extension example.",
-      "review": "reviewed",
-      "known": {
-        "validator": "library-defect"
-      }
+      "review": "reviewed"
     },
     {
       "id": "KB:773c393593",
@@ -6943,10 +6899,7 @@
         "validator": "ok"
       },
       "reason": "Concrete $xmlprune example.",
-      "review": "reviewed",
-      "known": {
-        "validator": "library-defect"
-      }
+      "review": "reviewed"
     },
     {
       "id": "KB:8c30dbe2a3",
@@ -7219,10 +7172,7 @@
         "validator": "ok"
       },
       "reason": "Concrete $extension example.",
-      "review": "reviewed",
-      "known": {
-        "validator": "library-defect"
-      }
+      "review": "reviewed"
     },
     {
       "id": "KB:93263e7601",
@@ -7825,10 +7775,7 @@
         "validator": "ok"
       },
       "reason": "Concrete $reason example.",
-      "review": "reviewed",
-      "known": {
-        "validator": "library-defect"
-      }
+      "review": "reviewed"
     },
     {
       "id": "KB:a557e85264",
@@ -8039,10 +7986,7 @@
         "validator": "ok"
       },
       "reason": "Concrete $xmlprune example.",
-      "review": "reviewed",
-      "known": {
-        "validator": "library-defect"
-      }
+      "review": "reviewed"
     },
     {
       "id": "KB:a8c1532dc9",
@@ -8329,10 +8273,7 @@
         "validator": "ok"
       },
       "reason": "Concrete $xmlprune example.",
-      "review": "reviewed",
-      "known": {
-        "validator": "library-defect"
-      }
+      "review": "reviewed"
     },
     {
       "id": "KB:b187bc10d9",
@@ -8815,10 +8756,7 @@
         "validator": "ok"
       },
       "reason": "Concrete $reason example.",
-      "review": "reviewed",
-      "known": {
-        "validator": "library-defect"
-      }
+      "review": "reviewed"
     },
     {
       "id": "KB:c1ff5b8d96",
@@ -9495,10 +9433,7 @@
         "validator": "ok"
       },
       "reason": "Concrete $reason example.",
-      "review": "reviewed",
-      "known": {
-        "validator": "library-defect"
-      }
+      "review": "reviewed"
     },
     {
       "id": "KB:d607a30cbc",
@@ -9615,14 +9550,12 @@
       "source": "KB",
       "anchor": "removeparam-modifier",
       "text": "$removeparam=/regexp/[options]",
-      "role": "rule",
+      "role": "template",
       "expect": {
         "parse": "ok",
-        "type": "NetworkRule",
-        "roundTrip": "exact",
-        "validator": "ok"
+        "type": "NetworkRule"
       },
-      "reason": "Concrete $removeparam example.",
+      "reason": "The value is a placeholder.",
       "review": "reviewed"
     },
     {
@@ -9682,10 +9615,7 @@
         "validator": "ok"
       },
       "reason": "Concrete $reason example.",
-      "review": "reviewed",
-      "known": {
-        "validator": "library-defect"
-      }
+      "review": "reviewed"
     },
     {
       "id": "KB:dae5d9e0b7",
@@ -9785,10 +9715,7 @@
         "validator": "ok"
       },
       "reason": "Concrete $xmlprune example.",
-      "review": "reviewed",
-      "known": {
-        "validator": "library-defect"
-      }
+      "review": "reviewed"
     },
     {
       "id": "KB:dcfd792830",
@@ -11668,10 +11595,7 @@
         "validator": "ok"
       },
       "reason": "Concrete click2load.html example.",
-      "review": "reviewed",
-      "known": {
-        "validator": "library-defect"
-      }
+      "review": "reviewed"
     },
     {
       "id": "RED:3dff4eecc1",
@@ -23007,10 +22931,7 @@
         "validator": "ok"
       },
       "reason": "Concrete redirect example.",
-      "review": "reviewed",
-      "known": {
-        "validator": "library-defect"
-      }
+      "review": "reviewed"
     },
     {
       "id": "UBO:14eb2d7af7",
@@ -23273,10 +23194,7 @@
         "validator": "ok"
       },
       "reason": "Concrete permissions example.",
-      "review": "reviewed",
-      "known": {
-        "validator": "library-defect"
-      }
+      "review": "reviewed"
     },
     {
       "id": "UBO:38869b7876",
@@ -23391,10 +23309,7 @@
         "validator": "ok"
       },
       "reason": "Concrete urlskip example.",
-      "review": "reviewed",
-      "known": {
-        "validator": "library-defect"
-      }
+      "review": "reviewed"
     },
     {
       "id": "UBO:4abd3ee391",
@@ -23737,10 +23652,7 @@
         "validator": "ok"
       },
       "reason": "Concrete urlskip example.",
-      "review": "reviewed",
-      "known": {
-        "validator": "library-defect"
-      }
+      "review": "reviewed"
     },
     {
       "id": "UBO:7d39572016",
@@ -24181,10 +24093,7 @@
         "validator": "ok"
       },
       "reason": "Concrete urlskip example.",
-      "review": "reviewed",
-      "known": {
-        "validator": "library-defect"
-      }
+      "review": "reviewed"
     },
     {
       "id": "UBO:be77d2d59c",
@@ -24228,10 +24137,7 @@
         "validator": "ok"
       },
       "reason": "Concrete removeparam example.",
-      "review": "reviewed",
-      "known": {
-        "validator": "library-defect"
-      }
+      "review": "reviewed"
     },
     {
       "id": "UBO:c3c4fb763b",
@@ -24301,10 +24207,7 @@
         "validator": "ok"
       },
       "reason": "Concrete urlskip example.",
-      "review": "reviewed",
-      "known": {
-        "validator": "library-defect"
-      }
+      "review": "reviewed"
     },
     {
       "id": "UBO:cb8169e801",

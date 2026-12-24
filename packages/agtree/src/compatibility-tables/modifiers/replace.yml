@@ -3,46 +3,105 @@ common:
   description: |-
     This modifier completely changes the rule behavior.
     If it is applied, the rule will not block the request. The response is going to be modified instead.
-  conflicts:
-    - app
-    - domain
-    - document
-    - subdocument
-    - script
-    - stylesheet
-    - other
-    - xmlhttprequest
-    - first-party
-    - third-party
-    - important
-    - badfilter
-  inverse_conflicts: true
   assignable: true
   negatable: false
-  value_format: |-
-    (?xi)
-      ^
-        \/
-          # the regexp to match by
-          (.+)
-        # separator
-        \/
-          # replacement
-          (.+)?
-        \/
-          # flags
-          ([gimuy]*)?
-      $
+  value_optional: true
+  value_optional_exception_only: true
 
 adg_os_any:
   docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#replace-modifier
-  value_optional: true
-  value_optional_exception_only: true
+  conflicts:
+    - cookie
+    - urltransform
+    - redirect
+    - redirect-rule
+    - removeparam
+    - removeheader
+    - stealth
+    - hls
+    - permissions
+    - referrerpolicy
+    - popup
+    - popunder
+    - csp
+    - jsonprune
+    - xmlprune
+    - elemhide
+    - generichide
+    - specifichide
+    - content
+    - jsinject
+    - extension
+    - urlblock
+    - genericblock
+    - image
+    - ping
+    - media
+    - websocket
+    - font
+  value_format: |-
+    (?x)
+      ^
+        \/
+          # the regexp to match by
+          .+
+        # separator
+        \/
+          # replacement
+          .*
+        \/
+          # flags
+          (?:i?s?|si)
+      $
 
 adg_ext_firefox:
   docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#replace-modifier
-  value_optional: true
-  value_optional_exception_only: true
+  value_format: |-
+    (?x)
+      ^
+        \/
+          # the regexp to match by
+          .+
+        # separator
+        \/
+          # replacement
+          .*
+        \/
+          # flags
+          [dgimsuvy]*
+      $
 
 ubo_ext_firefox:
   docs: https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#replace
+  conflicts:
+    - cname
+    - csp
+    - permissions
+    - empty
+    - mp4
+    - redirect
+    - redirect-rule
+    - removeparam
+    - urlskip
+    - uritransform
+    - elemhide
+    - generichide
+    - specifichide
+    - popup
+    - popunder
+    - ping
+    - websocket
+  value_format: |-
+    (?x)
+      ^
+        # the value may be quoted
+        (["'`]?)
+          (?:
+            # regexp, replacement and flags
+            \/.+\/.*\/[dgimsuvy]*
+            |
+            # JSONPath expression for JSON or JSON Lines responses
+            jsonl?:.+
+          )
+        \1
+      $

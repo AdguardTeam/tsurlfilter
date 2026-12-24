@@ -171,7 +171,12 @@ This table is generated from the compatibility data.
         >
       </td>
       <td></td>
-      <td></td>
+      <td>
+        <a
+          href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#content-modifier"
+          >content</a
+        >
+      </td>
       <td></td>
       <td></td>
       <td></td>
@@ -240,13 +245,13 @@ This table is generated from the compatibility data.
       </td>
       <td>
         <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#content-security-policies"
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Behavior-options"
           >csp</a
         >
       </td>
       <td>
         <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#content-security-policies"
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Behavior-options"
           >csp</a
         >
       </td>
@@ -298,6 +303,28 @@ This table is generated from the compatibility data.
           href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#document-modifier"
           >document</a
         >
+        (doc)
+      </td>
+      <td>
+        <a
+          href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#document-modifier"
+          >document</a
+        >
+        (doc)
+      </td>
+      <td>
+        <a
+          href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#document-modifier"
+          >document</a
+        >
+        (doc)
+      </td>
+      <td>
+        <a
+          href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#document-modifier"
+          >document</a
+        >
+        (doc)
       </td>
       <td>
         <a
@@ -305,19 +332,6 @@ This table is generated from the compatibility data.
           >document</a
         >
       </td>
-      <td>
-        <a
-          href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#document-modifier"
-          >document</a
-        >
-      </td>
-      <td>
-        <a
-          href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#document-modifier"
-          >document</a
-        >
-      </td>
-      <td></td>
       <td>
         <a
           href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#document"
@@ -334,13 +348,13 @@ This table is generated from the compatibility data.
       </td>
       <td>
         <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#allowlist"
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Exception-only-options"
           >document</a
         >
       </td>
       <td>
         <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#allowlist"
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Exception-only-options"
           >document</a
         >
       </td>
@@ -358,7 +372,12 @@ This table is generated from the compatibility data.
           href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#domain-modifier"
           >domain</a
         >
-        (from)
+      </td>
+      <td>
+        <a
+          href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#domain-modifier"
+          >domain</a
+        >
       </td>
       <td>
         <a
@@ -372,14 +391,6 @@ This table is generated from the compatibility data.
           href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#domain-modifier"
           >domain</a
         >
-        (from)
-      </td>
-      <td>
-        <a
-          href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#domain-modifier"
-          >domain</a
-        >
-        (from)
       </td>
       <td>
         <a
@@ -397,13 +408,13 @@ This table is generated from the compatibility data.
       </td>
       <td>
         <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#domain-restrictions"
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Behavior-options"
           >domain</a
         >
       </td>
       <td>
         <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#domain-restrictions"
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Behavior-options"
           >domain</a
         >
       </td>
@@ -442,7 +453,6 @@ This table is generated from the compatibility data.
           href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#elemhide-modifier"
           >elemhide</a
         >
-        (ehide)
       </td>
       <td>
         <a
@@ -460,17 +470,15 @@ This table is generated from the compatibility data.
       </td>
       <td>
         <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#type-options"
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Exception-only-options"
           >elemhide</a
         >
-        (ehide)
       </td>
       <td>
         <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#type-options"
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Exception-only-options"
           >elemhide</a
         >
-        (ehide)
       </td>
     </tr>
     <tr>
@@ -554,13 +562,7 @@ This table is generated from the compatibility data.
         >
         (1p, ~third-party)
       </td>
-      <td>
-        <a
-          href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#third-party-modifier"
-          >first-party</a
-        >
-        (1p, ~third-party)
-      </td>
+      <td></td>
       <td>
         <a href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#1p"
           >first-party</a
@@ -608,26 +610,24 @@ This table is generated from the compatibility data.
         >
       </td>
       <td>
-        <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293#options"
+        <a href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax"
+          >font</a
+        >
+      </td>
+      <td>
+        <a href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax"
           >font</a
         >
       </td>
       <td>
         <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293#options"
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Filter-options"
           >font</a
         >
       </td>
       <td>
         <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293#options"
-          >font</a
-        >
-      </td>
-      <td>
-        <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293#options"
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Filter-options"
           >font</a
         >
       </td>
@@ -662,13 +662,13 @@ This table is generated from the compatibility data.
       <td></td>
       <td>
         <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#type-options"
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Exception-only-options"
           >genericblock</a
         >
       </td>
       <td>
         <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#type-options"
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Exception-only-options"
           >genericblock</a
         >
       </td>
@@ -707,7 +707,6 @@ This table is generated from the compatibility data.
           href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#generichide-modifier"
           >generichide</a
         >
-        (ghide)
       </td>
       <td>
         <a
@@ -725,13 +724,13 @@ This table is generated from the compatibility data.
       </td>
       <td>
         <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#type-options"
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Exception-only-options"
           >generichide</a
         >
       </td>
       <td>
         <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#type-options"
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Exception-only-options"
           >generichide</a
         >
       </td>
@@ -762,15 +761,22 @@ This table is generated from the compatibility data.
           href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#header"
           >header</a
         >
+        (responseheader)
       </td>
       <td>
         <a
           href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#header"
           >header</a
         >
+        (responseheader)
       </td>
       <td></td>
-      <td></td>
+      <td>
+        <a
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Header-matching"
+          >header</a
+        >
+      </td>
     </tr>
     <tr>
       <td>
@@ -820,28 +826,28 @@ This table is generated from the compatibility data.
         >
       </td>
       <td>
-        <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293#options"
+        <a href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax"
+          >image</a
+        >
+      </td>
+      <td>
+        <a href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax"
           >image</a
         >
       </td>
       <td>
         <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293#options"
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Filter-options"
           >image</a
         >
+        (background)
       </td>
       <td>
         <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293#options"
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Filter-options"
           >image</a
         >
-      </td>
-      <td>
-        <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293#options"
-          >image</a
-        >
+        (background)
       </td>
     </tr>
     <tr>
@@ -869,12 +875,7 @@ This table is generated from the compatibility data.
           >important</a
         >
       </td>
-      <td>
-        <a
-          href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#important-modifier"
-          >important</a
-        >
-      </td>
+      <td></td>
       <td>
         <a
           href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#important"
@@ -1054,13 +1055,13 @@ This table is generated from the compatibility data.
       </td>
       <td>
         <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#type-options"
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Behavior-options"
           >match-case</a
         >
       </td>
       <td>
         <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#type-options"
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Behavior-options"
           >match-case</a
         >
       </td>
@@ -1097,26 +1098,24 @@ This table is generated from the compatibility data.
         >
       </td>
       <td>
-        <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293#options"
+        <a href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax"
+          >media</a
+        >
+      </td>
+      <td>
+        <a href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax"
           >media</a
         >
       </td>
       <td>
         <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293#options"
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Filter-options"
           >media</a
         >
       </td>
       <td>
         <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293#options"
-          >media</a
-        >
-      </td>
-      <td>
-        <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293#options"
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Filter-options"
           >media</a
         >
       </td>
@@ -1140,7 +1139,12 @@ This table is generated from the compatibility data.
           >method</a
         >
       </td>
-      <td></td>
+      <td>
+        <a
+          href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#method-modifier"
+          >method</a
+        >
+      </td>
       <td></td>
       <td>
         <a
@@ -1228,6 +1232,7 @@ This table is generated from the compatibility data.
           >object</a
         >
       </td>
+      <td></td>
       <td>
         <a
           href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#object-modifier"
@@ -1235,32 +1240,26 @@ This table is generated from the compatibility data.
         >
       </td>
       <td>
+        <a href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax"
+          >object</a
+        >
+        (object-subrequest)
+      </td>
+      <td>
+        <a href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax"
+          >object</a
+        >
+        (object-subrequest)
+      </td>
+      <td>
         <a
-          href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#object-modifier"
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Filter-options"
           >object</a
         >
       </td>
       <td>
         <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#type-options"
-          >object</a
-        >
-      </td>
-      <td>
-        <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#type-options"
-          >object</a
-        >
-      </td>
-      <td>
-        <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#type-options"
-          >object</a
-        >
-      </td>
-      <td>
-        <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#type-options"
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Filter-options"
           >object</a
         >
       </td>
@@ -1296,10 +1295,30 @@ This table is generated from the compatibility data.
           >object-subrequest</a
         >
       </td>
-      <td></td>
-      <td></td>
-      <td></td>
-      <td></td>
+      <td>
+        <a href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax"
+          >object</a
+        >
+        (object-subrequest)
+      </td>
+      <td>
+        <a href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax"
+          >object</a
+        >
+        (object-subrequest)
+      </td>
+      <td>
+        <a
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Filter-options"
+          >object</a
+        >
+      </td>
+      <td>
+        <a
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Filter-options"
+          >object</a
+        >
+      </td>
     </tr>
     <tr>
       <td>
@@ -1326,35 +1345,30 @@ This table is generated from the compatibility data.
           >other</a
         >
       </td>
+      <td></td>
       <td>
-        <a
-          href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#other-modifier"
+        <a href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax"
+          >other</a
+        >
+      </td>
+      <td>
+        <a href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax"
           >other</a
         >
       </td>
       <td>
         <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#type-options"
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Filter-options"
           >other</a
         >
+        (xbl, dtd)
       </td>
       <td>
         <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#type-options"
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Filter-options"
           >other</a
         >
-      </td>
-      <td>
-        <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#type-options"
-          >other</a
-        >
-      </td>
-      <td>
-        <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#type-options"
-          >other</a
-        >
+        (xbl, dtd)
       </td>
     </tr>
     <tr>
@@ -1364,12 +1378,32 @@ This table is generated from the compatibility data.
           >permissions</a
         >
       </td>
+      <td>
+        <a
+          href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#permissions-modifier"
+          >permissions</a
+        >
+      </td>
+      <td>
+        <a
+          href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#permissions-modifier"
+          >permissions</a
+        >
+      </td>
       <td></td>
       <td></td>
-      <td></td>
-      <td></td>
-      <td></td>
-      <td></td>
+      <td>
+        <a
+          href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#permissions"
+          >permissions</a
+        >
+      </td>
+      <td>
+        <a
+          href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#permissions"
+          >permissions</a
+        >
+      </td>
       <td></td>
       <td></td>
     </tr>
@@ -1406,28 +1440,56 @@ This table is generated from the compatibility data.
       </td>
       <td>
         <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#type-options"
+          href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#ping"
+          >ping</a
+        >
+        (beacon)
+      </td>
+      <td>
+        <a
+          href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#ping"
+          >ping</a
+        >
+        (beacon)
+      </td>
+      <td>
+        <a
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Filter-options"
           >ping</a
         >
       </td>
       <td>
         <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#type-options"
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Filter-options"
           >ping</a
+        >
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <a
+          href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#popup-modifier"
+          >popunder</a
+        >
+      </td>
+      <td></td>
+      <td></td>
+      <td></td>
+      <td></td>
+      <td>
+        <a
+          href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#popunder"
+          >popunder</a
         >
       </td>
       <td>
         <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#type-options"
-          >ping</a
+          href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#popunder"
+          >popunder</a
         >
       </td>
-      <td>
-        <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#type-options"
-          >ping</a
-        >
-      </td>
+      <td></td>
+      <td></td>
     </tr>
     <tr>
       <td>
@@ -1454,36 +1516,53 @@ This table is generated from the compatibility data.
           >popup</a
         >
       </td>
+      <td></td>
       <td>
-        <a
-          href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#popup-modifier"
+        <a href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax"
+          >popup</a
+        >
+      </td>
+      <td>
+        <a href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax"
           >popup</a
         >
       </td>
       <td>
         <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#type-options"
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Filter-options"
           >popup</a
         >
       </td>
       <td>
         <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#type-options"
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Filter-options"
           >popup</a
+        >
+      </td>
+    </tr>
+    <tr>
+      <td>
+        <a
+          href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#reason-modifier"
+          >reason</a
+        >
+      </td>
+      <td></td>
+      <td></td>
+      <td></td>
+      <td></td>
+      <td>
+        <a href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax"
+          >reason</a
         >
       </td>
       <td>
-        <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#type-options"
-          >popup</a
+        <a href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax"
+          >reason</a
         >
       </td>
-      <td>
-        <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#type-options"
-          >popup</a
-        >
-      </td>
+      <td></td>
+      <td></td>
     </tr>
     <tr>
       <td>
@@ -1511,12 +1590,14 @@ This table is generated from the compatibility data.
           href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#redirect"
           >redirect</a
         >
+        (rewrite)
       </td>
       <td>
         <a
           href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#redirect"
           >redirect</a
         >
+        (rewrite)
       </td>
       <td>
         <a
@@ -1615,18 +1696,21 @@ This table is generated from the compatibility data.
           href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#removeparam-modifier"
           >removeparam</a
         >
+        (queryprune)
       </td>
       <td>
         <a
           href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#removeparam-modifier"
           >removeparam</a
         >
+        (queryprune)
       </td>
       <td>
         <a
           href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#removeparam-modifier"
           >removeparam</a
         >
+        (queryprune)
       </td>
       <td></td>
       <td></td>
@@ -1635,12 +1719,14 @@ This table is generated from the compatibility data.
           href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#removeparam"
           >removeparam</a
         >
+        (queryprune)
       </td>
       <td>
         <a
           href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#removeparam"
           >removeparam</a
         >
+        (queryprune)
       </td>
       <td></td>
       <td></td>
@@ -1703,26 +1789,24 @@ This table is generated from the compatibility data.
         >
       </td>
       <td>
-        <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293#options"
+        <a href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax"
+          >script</a
+        >
+      </td>
+      <td>
+        <a href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax"
           >script</a
         >
       </td>
       <td>
         <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293#options"
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Filter-options"
           >script</a
         >
       </td>
       <td>
         <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#type-options"
-          >script</a
-        >
-      </td>
-      <td>
-        <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#type-options"
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Filter-options"
           >script</a
         >
       </td>
@@ -1756,13 +1840,7 @@ This table is generated from the compatibility data.
         >
         (shide)
       </td>
-      <td>
-        <a
-          href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#specifichide-modifier"
-          >specifichide</a
-        >
-        (shide)
-      </td>
+      <td></td>
       <td>
         <a
           href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#specifichide"
@@ -1809,27 +1887,89 @@ This table is generated from the compatibility data.
     <tr>
       <td>
         <a
+          href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#strict-first-party-modifier"
+          >strict-first-party</a
+        >
+        (strict1p)
+      </td>
+      <td></td>
+      <td></td>
+      <td></td>
+      <td></td>
+      <td>
+        <a
+          href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#strict1p"
+          >strict1p</a
+        >
+        (strict-first-party)
+      </td>
+      <td>
+        <a
+          href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#strict1p"
+          >strict1p</a
+        >
+        (strict-first-party)
+      </td>
+      <td></td>
+      <td></td>
+    </tr>
+    <tr>
+      <td>
+        <a
+          href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#strict-third-party-modifier"
+          >strict-third-party</a
+        >
+        (strict3p)
+      </td>
+      <td></td>
+      <td></td>
+      <td></td>
+      <td></td>
+      <td>
+        <a
+          href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#strict3p"
+          >strict3p</a
+        >
+        (strict-third-party)
+      </td>
+      <td>
+        <a
+          href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#strict3p"
+          >strict3p</a
+        >
+        (strict-third-party)
+      </td>
+      <td></td>
+      <td></td>
+    </tr>
+    <tr>
+      <td>
+        <a
           href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#stylesheet-modifier"
           >stylesheet</a
         >
+        (css)
       </td>
       <td>
         <a
           href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#stylesheet-modifier"
           >stylesheet</a
         >
+        (css)
       </td>
       <td>
         <a
           href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#stylesheet-modifier"
           >stylesheet</a
         >
+        (css)
       </td>
       <td>
         <a
           href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#stylesheet-modifier"
           >stylesheet</a
         >
+        (css)
       </td>
       <td>
         <a
@@ -1853,13 +1993,13 @@ This table is generated from the compatibility data.
       </td>
       <td>
         <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#type-options"
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Filter-options"
           >stylesheet</a
         >
       </td>
       <td>
         <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#type-options"
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Filter-options"
           >stylesheet</a
         >
       </td>
@@ -1870,31 +2010,30 @@ This table is generated from the compatibility data.
           href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#subdocument-modifier"
           >subdocument</a
         >
+        (frame)
       </td>
       <td>
         <a
           href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#subdocument-modifier"
           >subdocument</a
         >
+        (frame)
       </td>
       <td>
         <a
           href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#subdocument-modifier"
           >subdocument</a
         >
+        (frame)
       </td>
       <td>
         <a
           href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#subdocument-modifier"
           >subdocument</a
         >
+        (frame)
       </td>
-      <td>
-        <a
-          href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#subdocument-modifier"
-          >subdocument</a
-        >
-      </td>
+      <td></td>
       <td>
         <a
           href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#frame"
@@ -1911,13 +2050,13 @@ This table is generated from the compatibility data.
       </td>
       <td>
         <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#type-options"
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Filter-options"
           >subdocument</a
         >
       </td>
       <td>
         <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#type-options"
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Filter-options"
           >subdocument</a
         >
       </td>
@@ -1956,7 +2095,6 @@ This table is generated from the compatibility data.
           href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#third-party-modifier"
           >third-party</a
         >
-        (3p)
       </td>
       <td>
         <a href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#3p"
@@ -1972,13 +2110,13 @@ This table is generated from the compatibility data.
       </td>
       <td>
         <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293#party-requests"
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Behavior-options"
           >third-party</a
         >
       </td>
       <td>
         <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293#party-requests"
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Behavior-options"
           >third-party</a
         >
       </td>
@@ -2042,12 +2180,7 @@ This table is generated from the compatibility data.
           >urlblock</a
         >
       </td>
-      <td>
-        <a
-          href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#urlblock-modifier"
-          >urlblock</a
-        >
-      </td>
+      <td></td>
       <td></td>
       <td></td>
       <td></td>
@@ -2122,13 +2255,13 @@ This table is generated from the compatibility data.
       </td>
       <td>
         <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#type-options"
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Filter-options"
           >webrtc</a
         >
       </td>
       <td>
         <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#type-options"
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Filter-options"
           >webrtc</a
         >
       </td>
@@ -2160,26 +2293,24 @@ This table is generated from the compatibility data.
       </td>
       <td></td>
       <td>
-        <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#type-options"
+        <a href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax"
+          >websocket</a
+        >
+      </td>
+      <td>
+        <a href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax"
           >websocket</a
         >
       </td>
       <td>
         <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#type-options"
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Filter-options"
           >websocket</a
         >
       </td>
       <td>
         <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#type-options"
-          >websocket</a
-        >
-      </td>
-      <td>
-        <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#type-options"
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Filter-options"
           >websocket</a
         >
       </td>
@@ -2218,7 +2349,6 @@ This table is generated from the compatibility data.
           href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#xmlhttprequest-modifier"
           >xmlhttprequest</a
         >
-        (xhr)
       </td>
       <td>
         <a
@@ -2236,16 +2366,32 @@ This table is generated from the compatibility data.
       </td>
       <td>
         <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#type-options"
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Filter-options"
           >xmlhttprequest</a
         >
       </td>
       <td>
         <a
-          href="https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#type-options"
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Filter-options"
           >xmlhttprequest</a
         >
       </td>
+    </tr>
+    <tr>
+      <td>
+        <a
+          href="https://adguard.app/kb/general/ad-filtering/create-own-filters/#xmlprune-modifier"
+          >xmlprune</a
+        >
+      </td>
+      <td></td>
+      <td></td>
+      <td></td>
+      <td></td>
+      <td></td>
+      <td></td>
+      <td></td>
+      <td></td>
     </tr>
     <tr>
       <td></td>
@@ -2253,12 +2399,7 @@ This table is generated from the compatibility data.
       <td></td>
       <td></td>
       <td></td>
-      <td>
-        <a
-          href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#cname"
-          >cname</a
-        >
-      </td>
+      <td></td>
       <td>
         <a
           href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#cname"
@@ -2296,36 +2437,13 @@ This table is generated from the compatibility data.
       <td></td>
       <td></td>
       <td>
-        <a
-          href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#popunder"
-          >popunder</a
+        <a href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax"
+          >requestheader</a
         >
       </td>
       <td>
-        <a
-          href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#popunder"
-          >popunder</a
-        >
-      </td>
-      <td></td>
-      <td></td>
-    </tr>
-    <tr>
-      <td></td>
-      <td></td>
-      <td></td>
-      <td></td>
-      <td></td>
-      <td>
-        <a
-          href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#strict1p"
-          >strict1p</a
-        >
-      </td>
-      <td>
-        <a
-          href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#strict1p"
-          >strict1p</a
+        <a href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax"
+          >requestheader</a
         >
       </td>
       <td></td>
@@ -2339,14 +2457,35 @@ This table is generated from the compatibility data.
       <td></td>
       <td>
         <a
-          href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#strict3p"
-          >strict3p</a
+          href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#top"
+          >top</a
         >
       </td>
       <td>
         <a
-          href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#strict3p"
-          >strict3p</a
+          href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#top"
+          >top</a
+        >
+      </td>
+      <td></td>
+      <td></td>
+    </tr>
+    <tr>
+      <td></td>
+      <td></td>
+      <td></td>
+      <td></td>
+      <td></td>
+      <td>
+        <a
+          href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#uritransform"
+          >uritransform</a
+        >
+      </td>
+      <td>
+        <a
+          href="https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#uritransform"
+          >uritransform</a
         >
       </td>
       <td></td>
@@ -2371,6 +2510,64 @@ This table is generated from the compatibility data.
         >
       </td>
       <td></td>
+      <td></td>
+    </tr>
+    <tr>
+      <td></td>
+      <td></td>
+      <td></td>
+      <td></td>
+      <td></td>
+      <td></td>
+      <td></td>
+      <td>
+        <a
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Adding-headers-to-a-request-or-response"
+          >addheader</a
+        >
+      </td>
+      <td>
+        <a
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Adding-headers-to-a-request-or-response"
+          >addheader</a
+        >
+      </td>
+    </tr>
+    <tr>
+      <td></td>
+      <td></td>
+      <td></td>
+      <td></td>
+      <td></td>
+      <td></td>
+      <td></td>
+      <td>
+        <a
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Behavior-options"
+          >sitekey</a
+        >
+      </td>
+      <td>
+        <a
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Behavior-options"
+          >sitekey</a
+        >
+      </td>
+    </tr>
+    <tr>
+      <td></td>
+      <td></td>
+      <td></td>
+      <td></td>
+      <td></td>
+      <td></td>
+      <td></td>
+      <td>
+        <a
+          href="https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Filter-options"
+          >webbundle</a
+        >
+      </td>
       <td></td>
     </tr>
   </tbody>

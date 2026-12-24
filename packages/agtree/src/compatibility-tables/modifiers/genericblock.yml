@@ -1,51 +1,33 @@
 common:
   name: genericblock
   description: Disables generic basic rules on pages that correspond to exception rule.
-  inverse_conflicts: true
   negatable: false
   exception_only: true
 
 adg_os_any:
   docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#genericblock-modifier
   conflicts:
-    - domain
-    - specifichide
-    - generichide
-    - elemhide
-    - extension
-    - jsinject
-    - content
-    - badfilter
+    - cookie
+    - replace
+    - urltransform
+    - redirect
+    - redirect-rule
+    - removeparam
+    - removeheader
+    - stealth
+    - hls
+    - permissions
+    - referrerpolicy
+    - popup
+    - popunder
+    - urlblock
+    - third-party
+    - first-party
+    - strict-third-party
+    - strict-first-party
 
-adg_ext_any:
+adg_ext_chrome|adg_ext_opera|adg_ext_edge|adg_ext_firefox|adg_cb_ios|adg_cb_safari:
   docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#genericblock-modifier
-  conflicts:
-    - domain
-    - specifichide
-    - generichide
-    - elemhide
-    - jsinject
-    - badfilter
-
-adg_cb_ios:
-  docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#genericblock-modifier
-  conflicts:
-    - domain
-    - specifichide
-    - generichide
-    - elemhide
-    - jsinject
-    - badfilter
-
-adg_cb_safari:
-  docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#genericblock-modifier
-  conflicts:
-    - domain
-    - specifichide
-    - generichide
-    - elemhide
-    - jsinject
-    - badfilter
 
 abp_ext_any:
-  docs: https://help.adblockplus.org/hc/en-us/articles/360062733293-How-to-write-filters#type-options
+  docs: https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Exception-only-options
