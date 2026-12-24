@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- A rule with different `$domain` lists, e.g.
+- **BREAKING:** a rule with different `$domain` lists, e.g.
   `||example.com^$domain=example.org,domain=example.net`, is reported as an error.
 
 ### Deprecated
@@ -25,7 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The first rule of a filter that starts with a byte order mark is converted
   correctly, and the text of its source rule has no byte order mark.
 - uBlock Origin redirect resources, e.g. `noop-vast2.xml`, convert to the
-  AdGuard resources, and a rule with a resource that AdGuard does not have is
+  AdGuard resources.
+- **BREAKING:** a rule with a redirect resource that AdGuard does not have is
   reported as an error.
 
 ### Security

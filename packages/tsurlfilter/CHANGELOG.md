@@ -21,19 +21,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **BREAKING:** `HostRule.getHostnames()` returns the hostnames in lower case.
 - **BREAKING:** a CSS injection rule with an empty block, e.g. `#$#body { ; }`, is
   not loaded.
-- **BREAKING:** a CSS injection rule with an at-rule other than `@media` is not
-  loaded.
-- **BREAKING:** a rule with `##+js` without parentheses is not loaded.
 - **BREAKING:** a rule with an argument in `:remove()`, e.g. `##.ad:remove(1)`, is
   not loaded.
 - A CSS injection rule that has `remove: true` next to other declarations, e.g.
   `#$#.ad { remove: true; padding: 0; }`, removes the element.
 - An empty `#%#//scriptlet()` is loaded only as an exception rule.
 - A line such as `## .ad` is loaded as an element hiding rule, not as a comment.
-- uBlock Origin and Adblock Plus scriptlet, HTML filtering and CSS rules without
-  an AdGuard equivalent, e.g. `example.com##+js(rpnt, …)`, are not loaded and are
-  listed in the conversion errors of the filter list. So are rules with an unknown
-  redirect resource, `:others()` or `:watch-attr()`.
+- **BREAKING:** uBlock Origin and Adblock Plus scriptlet, HTML filtering and CSS
+  rules without an AdGuard equivalent, e.g. `example.com##+js(rpnt, …)`, are not
+  loaded and are listed in the conversion errors of the filter list. So are rules
+  with an unknown redirect resource, `:others()` or `:watch-attr()`.
 - **BREAKING:** `RuleFactory.createRule()` returns `null` for uBlock Origin and
   Adblock Plus scriptlet, HTML filtering and CSS rules, e.g. `##^div`. Convert
   such a rule to AdGuard syntax first.
