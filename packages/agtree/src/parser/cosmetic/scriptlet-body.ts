@@ -410,7 +410,7 @@ export class ScriptletBodyParser implements CosmeticBodyParser {
         // `:matches-path(`. uBO does not know escaped parentheses, so the `\)`
         // at the end is a backslash and the closing parenthesis.
         const lastTi = skipWsBack(ctx, bodyEndTi - 1, openParenTi + 1);
-        if (!ScriptletBodyParser.endsWithParenthesis(ctx, lastTi) || lastTi <= openParenTi) {
+        if (!ScriptletBodyParser.endsWithParenthesis(ctx, lastTi)) {
             throw new AdblockSyntaxError(
                 UBO_ERRORS.NO_CLOSING_PARENTHESIS,
                 tokenStart(ctx, openParenTi),
@@ -977,7 +977,7 @@ export class ScriptletBodyParser implements CosmeticBodyParser {
         startTi: number,
         endTi: number,
     ): number {
-        const { types, ends } = ctx;
+        const { ends } = ctx;
         let { data } = ctx;
         const paramCountSlot = di;
         di += 1;
@@ -1019,19 +1019,6 @@ export class ScriptletBodyParser implements CosmeticBodyParser {
             paramCount += 1;
 
             ti = sepTi === -1 ? endTi : sepTi + 1;
-        }
-
-        // Trailing space → extra null
-        if (endTi > startTi && types[endTi - 1] === TokenType.Whitespace) {
-            if (!ScriptletBodyParser.ensureParameterSlots(ctx, di - base)) {
-                ctx.data[paramCountSlot] = paramCount;
-                return di;
-            }
-            data = ctx.data;
-            data[di] = NO_VALUE;
-            data[di + 1] = NO_VALUE;
-            di += 2;
-            paramCount += 1;
         }
 
         data[paramCountSlot] = paramCount;

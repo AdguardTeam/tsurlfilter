@@ -3,8 +3,8 @@ import { describe, expect, test } from 'vitest';
 import type { ParserCapacity } from '../../src/ast-builder/capacity';
 import type { ParseOptions } from '../../src/ast-builder/options';
 import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
-import { CapacityOverflowError } from '../../src/errors/capacity-overflow-error';
-import { MAX_DOMAIN_CAPACITY, MAX_TOKEN_CAPACITY } from '../../src/limits';
+import { CapacityOverflowError, REGION_SCRIPTLET_BODY } from '../../src/errors/capacity-overflow-error';
+import { MAX_DOMAIN_CAPACITY, MAX_SCRIPTLET_BODY_CAPACITY, MAX_TOKEN_CAPACITY } from '../../src/limits';
 import { type AnyRule, CosmeticRuleType, NetworkRuleType } from '../../src/nodes';
 
 /**
@@ -63,6 +63,24 @@ const createScriptletRule = (count: number): string => (
 );
 
 /**
+ * Creates a uBO scriptlet rule with numbered parameters.
+ *
+ * @param count Number of parameters, including the scriptlet name.
+ *
+ * @returns Rule text.
+ */
+const createUboScriptletRule = (count: number): string => `##+js(${repeat(count, (index) => `p${index}`)})`;
+
+/**
+ * Creates an ABP snippet rule with numbered parameters.
+ *
+ * @param count Number of parameters, including the snippet name.
+ *
+ * @returns Rule text.
+ */
+const createSnippetRule = (count: number): string => `example.com#$#${repeat(count, (index) => `p${index}`, ' ')}`;
+
+/**
  * Reads the numbered items of a created rule.
  *
  * @param rule Parsed rule.
@@ -89,6 +107,8 @@ describe('buffer growth beyond the default capacity', () => {
         ['domains', 1400, createCosmeticRule, (index) => `d${index}.com`],
         ['modifiers', 128, createNetworkRule, (index) => `m${index}`],
         ['scriptlet parameters', 80, createScriptletRule, (index) => `p${index}`],
+        ['uBO scriptlet parameters', 300, createUboScriptletRule, (index) => `p${index}`],
+        ['snippet parameters', 300, createSnippetRule, (index) => `p${index}`],
     ])('keeps all %s of a rule with %d', (_, count, createRule, createItem) => {
         const items = readItems(new RuleParserPipeline().parse(createRule(count)));
 
@@ -107,6 +127,27 @@ describe('buffer growth beyond the default capacity', () => {
         expect(readItems(first)).toHaveLength(count);
         expect(parser.parse(source)).toEqual(first);
         expect(parser.parse(source)).toEqual(first);
+    });
+});
+
+describe('scriptlet parameters at the end of the region', () => {
+    test.each([62, 63, 64, 65, 127, 128, 200])('keep an empty last parameter after %d others', (count) => {
+        const rule = new RuleParserPipeline().parse(createUboScriptletRule(count).replace(')', ',)'));
+
+        expect(readItems(rule)).toEqual([...Array.from({ length: count }, (_, index) => `p${index}`), undefined]);
+    });
+
+    test.each<[string, RuleFactory]>([
+        ['AdGuard', createScriptletRule],
+        ['uBO', createUboScriptletRule],
+        ['ABP', createSnippetRule],
+    ])('are limited in a rule in %s syntax', (_, createRule) => {
+        const parser = new RuleParserPipeline();
+        const source = createRule(MAX_SCRIPTLET_BODY_CAPACITY / 2);
+
+        expect(() => parser.parse(source)).toThrow(CapacityOverflowError);
+        expect(() => parser.parse(source)).toThrow(expect.objectContaining({ region: REGION_SCRIPTLET_BODY }));
+        expect(parser.parse(SMALL_RULE)).toEqual(new RuleParserPipeline().parse(SMALL_RULE));
     });
 });
 
