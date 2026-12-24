@@ -73,6 +73,25 @@ describe('getRuleParts', () => {
         expect(rule.slice(parts!.domainsStart, parts!.domainsEnd)).toBe('github.com');
     });
 
+    test('reads a domain with one character before white space', () => {
+        const rule = 'a ##.ad';
+        const parts = getRuleParts(rule) as CosmeticRuleParts;
+
+        expect(parts.category).toBe(RuleCategory.Cosmetic);
+        expect(rule.slice(parts.domainsStart, parts.domainsEnd)).toBe('a');
+    });
+
+    test.each([
+        '||example.com#@b',
+        '||example.com#@%b',
+        '||example.com#@?b',
+        '||example.com#$b',
+        '||example.com#%b',
+        '||example.com#?b',
+    ])('does not take the start of a separator in %s for a separator', (rule) => {
+        expect(getRuleParts(rule)?.category).toBe(RuleCategory.Network);
+    });
+
     test('does not return domains for a cosmetic rule without domains', () => {
         const parts = getRuleParts('[$path=/a] ##.ad') as CosmeticRuleParts;
 
