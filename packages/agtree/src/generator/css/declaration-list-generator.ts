@@ -51,7 +51,7 @@ export class DeclarationListGenerator extends BaseGenerator {
             }
         }
 
-        if (node.trailingSemicolon && node.children.length > 0) {
+        if (node.trailingSemicolon) {
             result.push(SEMICOLON);
         }
 

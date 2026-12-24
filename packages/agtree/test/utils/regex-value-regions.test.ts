@@ -154,6 +154,40 @@ describe('collectRegexValueRegions', () => {
     ])('ignores a $ that cannot start a modifier list: %s', (rule) => {
         expect(collectRegexValueRegions(rule)).toEqual([]);
     });
+
+    test.each<[string, string[]]>([
+        ['||a^$domain=/b/|/c/', ['/b/', '/c/']],
+        ['||a^$domain=/b/i | ~/c/', ['/b/', '/c/']],
+        ['||a^$domain=b|/c/,app=/d/', ['/c/', '/d/']],
+        ['||a^$domain=/b/c', []],
+        ['||a^$domain=/b/c|/d/', ['/d/']],
+        ['||a^$domain=~', []],
+        ['||a^$header=b:/c/', ['/c/']],
+        ['||a^$domain=b:/c/', []],
+        ['||a^$urlskip=?b /c/ /d/', ['/c/', '/d/']],
+        ['||a^$urlskip=?b|/c/', []],
+        ['||a^$domain=?b /c/', []],
+        ['||a^$replace=/b/c|/d/', ['/b/c|/']],
+        ['||a^$replace=/b/c,app=/d/', ['/b/c,app=/']],
+        ['||a^$replace=b|/c/d/', []],
+        [String.raw`||a^$path=b\,app=/c/`, []],
+        [String.raw`||a^$path=b\|/c/`, []],
+        [String.raw`||a^$path=b\$app=/c/`, []],
+        ['||a^$b,app=/c/', ['/c/']],
+        ['||a^$b=c=/d/', []],
+        ['a|/b/', []],
+        ['$app=/b/', ['/b/']],
+        ['a', []],
+        ['', []],
+    ])('finds the regexps in %j', (rule, expected) => {
+        const texts = (source: string, start: number, end: number): string[] => (
+            collectRegexValueRegions(source, start, end).map((region) => source.slice(...region))
+        );
+
+        expect(texts(rule, 0, rule.length)).toEqual(expected);
+        // The text around the rule does not count
+        expect(texts(`$app=/x/${rule}/$app=/y/`, 8, 8 + rule.length)).toEqual(expected);
+    });
 });
 
 describe('isModifierListStart', () => {
@@ -201,6 +235,12 @@ describe('findNetworkRuleSeparatorIndex', () => {
         [String.raw`||example.com^\$script`, -1],
         ['||example.com^', -1],
         ['$script', 0],
+        [' $script', 1],
+        ['$a=/b/,$c', 7],
+        ['a$replace=/a/b/$c', 15],
+        ['a$b=/c$d/,e', 1],
+        ['a$b=/c$d/x$e', 10],
+        [String.raw`a$b=c\$d`, 1],
     ])('finds the separator of %s, as the parser does', (rule, expected) => {
         expect(findNetworkRuleSeparatorIndex(rule)).toBe(expected);
 
@@ -210,5 +250,6 @@ describe('findNetworkRuleSeparatorIndex', () => {
 
     test('scans only the given range', () => {
         expect(findNetworkRuleSeparatorIndex('||example.com^$script', 14)).toBe(-1);
+        expect(findNetworkRuleSeparatorIndex('||example.com^$script', 15)).toBe(-1);
     });
 });
