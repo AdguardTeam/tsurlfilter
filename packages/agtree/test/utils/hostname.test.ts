@@ -49,11 +49,31 @@ describe('isHostname', () => {
 });
 
 describe('isIpAddress', () => {
-    it.each(['127.0.0.1', '255.255.255.255', '::1', 'fe80::1', '2001:db8::1'])('accepts %s', (text) => {
+    it.each([
+        '127.0.0.1',
+        '0.9.10.99',
+        '100.199.200.249',
+        '250.255.255.255',
+        '::1',
+        'fe80::1',
+        '2001:db8::1',
+    ])('accepts %s', (text) => {
         expect(isIpAddress(text)).toBe(true);
     });
 
-    it.each(['', '127.0.0', '127.0.0.256', '1.2.3.4.5', 'a:b', ':', 'localhost'])('rejects %j', (text) => {
+    it.each([
+        '',
+        '127.0.0',
+        '127.0.0.256',
+        '127.0.0.260',
+        '127.0.0.300',
+        '127.0.0.01',
+        '127.0.0.1.',
+        '1.2.3.4.5',
+        'a:b',
+        ':',
+        'localhost',
+    ])('rejects %j', (text) => {
         expect(isIpAddress(text)).toBe(false);
     });
 });

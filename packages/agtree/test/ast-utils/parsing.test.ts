@@ -52,6 +52,13 @@ describe('parseDomainList', () => {
         expect(last.exception).toBe(true);
     });
 
+    test('allows white space around the separator', () => {
+        expect(parseDomainList('example.com | ~example.org').children).toMatchObject([
+            { value: 'example.com', exception: false },
+            { value: 'example.org', exception: true },
+        ]);
+    });
+
     test('parses a negated regex domain as one exception item', () => {
         // F-001: the regex was split at the embedded `|`, so the exclusion
         // became two permitted literals.
@@ -92,6 +99,11 @@ describe('parseDomainList', () => {
         test('still rejects an unterminated regex with a separator inside', () => {
             // No closing slash: the legacy validator sees the `||`.
             expect(() => parseDomainList('/(a||b', 0, '|')).toThrow('Empty value specified in the list');
+        });
+
+        test('does not read the separators of the previous list', () => {
+            expect(() => parseDomainList('/a||')).toThrow('Empty value specified in the list');
+            expect(() => parseDomainList('/a|')).toThrow('Unclosed regexp literal, no closing delimiter found');
         });
     });
 });
