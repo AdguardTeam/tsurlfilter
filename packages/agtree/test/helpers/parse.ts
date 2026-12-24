@@ -475,11 +475,11 @@ function scriptletParameterValue(parameter: string): string {
     if (parameter.length < 2 || !['\'', '"', '`'].includes(quote) || parameter.at(-1) !== quote) {
         return parameter;
     }
-    let backslashes = 0;
-    for (let index = parameter.length - 2; index >= 0 && parameter[index] === '\\'; index -= 1) {
-        backslashes += 1;
+    let index = 1;
+    while (index < parameter.length && parameter[index] !== quote) {
+        index += parameter[index] === '\\' ? 2 : 1;
     }
-    return backslashes % 2 === 0 ? QuoteUtils.removeQuotesAndUnescape(parameter) : parameter;
+    return index === parameter.length - 1 ? QuoteUtils.removeQuotesAndUnescape(parameter) : parameter;
 }
 
 /**

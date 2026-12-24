@@ -11,6 +11,8 @@ import {
     type DomainItem,
     type DomainList,
     DomainUtils,
+    hasProduct,
+    isUnknown,
     NodeType,
     type ParseOptions,
     PIPE_MODIFIER_SEPARATOR,
@@ -19,6 +21,7 @@ import {
     RegExpUtils,
     type SelectorCombinatorValue,
     SPECIAL_PSEUDO_CLASS_NAMES,
+    SYNTAX_ADG,
 } from '@adguard/agtree';
 import { AdgScriptletInjectionBodyGenerator, CosmeticRuleBodyGenerator } from '@adguard/agtree/generator';
 import { getCssInjectionMarkers } from '@adguard/agtree/utils';
@@ -844,6 +847,24 @@ export class CosmeticRule implements IRule {
     }
 
     /**
+     * Checks whether a rule has a body in the syntax of uBlock Origin or Adblock
+     * Plus. The converter keeps the text of a rule that it cannot convert. Such a
+     * body is not CSS, so in a style sheet it would disable the rules next to it.
+     *
+     * @param ruleNode Cosmetic rule node.
+     *
+     * @returns True if the body of the rule cannot be used.
+     */
+    private static isUnconverted(ruleNode: AnyCosmeticRule): boolean {
+        // The body of an element hiding rule is always a selector list, and JS
+        // rules exist only in AdGuard syntax
+        return ruleNode.type !== CosmeticRuleType.ElementHidingRule
+            && ruleNode.type !== CosmeticRuleType.JsInjectionRule
+            && !isUnknown(ruleNode.syntax)
+            && !hasProduct(ruleNode.syntax, SYNTAX_ADG);
+    }
+
+    /**
      * Validates cosmetic rule node.
      *
      * @param ruleNode Cosmetic rule node to validate.
@@ -857,6 +878,7 @@ export class CosmeticRule implements IRule {
         };
 
         let selectorListValidationResult;
+        let scriptletName: string;
         const { type: ruleType } = ruleNode;
 
         try {
@@ -872,6 +894,10 @@ export class CosmeticRule implements IRule {
                         throw new Error(`'${domain}' is not a valid domain name or regexp pattern`);
                     }
                 }
+            }
+
+            if (CosmeticRule.isUnconverted(ruleNode)) {
+                throw new Error('The rule is not in AdGuard syntax');
             }
 
             // Type-specific validation
@@ -919,17 +945,13 @@ export class CosmeticRule implements IRule {
                     break;
 
                 case CosmeticRuleType.ScriptletInjectionRule:
-                    // An Adblock Plus rule can have more than one call. If the
-                    // converter does not know one of the names, it keeps the
-                    // whole rule, and its text must not get into the page.
-                    for (const { children } of ruleNode.body.children) {
-                        // Scriptlet name is the first child of the parameter list
-                        const scriptletName = QuoteUtils.removeQuotes(children[0]?.value ?? EMPTY_STRING);
+                    // Scriptlet name is the first child of the parameter list
+                    // eslint-disable-next-line max-len
+                    scriptletName = QuoteUtils.removeQuotes(ruleNode.body.children[0]?.children[0]?.value ?? EMPTY_STRING);
 
-                        // An empty name is valid, e.g. in '#@%#//scriptlet()'
-                        if (scriptletName.length > 0 && !isValidScriptletName(scriptletName)) {
-                            throw new Error(`'${scriptletName}' is not a known scriptlet name`);
-                        }
+                    // An empty name is valid, e.g. in '#@%#//scriptlet()'
+                    if (scriptletName.length > 0 && !isValidScriptletName(scriptletName)) {
+                        throw new Error(`'${scriptletName}' is not a known scriptlet name`);
                     }
                     break;
 

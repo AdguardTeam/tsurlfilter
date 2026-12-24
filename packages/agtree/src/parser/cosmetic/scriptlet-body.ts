@@ -26,7 +26,7 @@ import { AbpSnippetInjectionBodyCommon } from '../../common/abp-snippet-injectio
 import { UboPseudoName } from '../../common/ubo-selector-common';
 import { AdblockSyntaxError } from '../../errors/adblock-syntax-error';
 import { REGION_SCRIPTLET_BODY } from '../../errors/capacity-overflow-error';
-import { CHAR_BACKSLASH } from '../../tokenizer/char-codes';
+import { CHAR_BACKSLASH, CHAR_SPACE, CHAR_TAB } from '../../tokenizer/char-codes';
 import { TokenType } from '../../tokenizer/token-types';
 import {
     ADG_SCRIPTLET_MASK,
@@ -708,43 +708,29 @@ export class ScriptletBodyParser implements CosmeticBodyParser {
                     ti += 1;
                 }
 
-                if (closeQuoteTi >= 0) {
-                    // Found closing quote — check what follows
-                    const afterTi = skipWs(ctx, closeQuoteTi + 1, endTi);
+                const afterTi = closeQuoteTi === -1 ? -1 : skipWs(ctx, closeQuoteTi + 1, endTi);
 
-                    if (afterTi >= endTi || types[afterTi] === TokenType.Comma) {
-                        paramEndOffset = ends[closeQuoteTi];
-                        ti = afterTi;
-                        if (ti < endTi && types[ti] === TokenType.Comma) {
-                            ti += 1; // eat comma
-                            // Trailing comma → extra null
-                            if (skipWs(ctx, ti, endTi) >= endTi) {
-                                extraNull = true;
-                            }
-                        }
-                    } else {
-                        // Quote is not a proper delimiter — search for comma from opening quote
-                        let commaTi = quoteTi;
-                        while (commaTi < endTi && types[commaTi] !== TokenType.Comma) {
-                            commaTi += 1;
-                        }
-                        if (commaTi < endTi) {
-                            // Trim trailing whitespace before comma
-                            const trimTi = skipWsBack(ctx, commaTi - 1, quoteTi + 1);
-                            paramEndOffset = ends[trimTi];
-                            ti = commaTi + 1;
-                        } else {
-                            // No comma found — param extends to end
-                            const trimTi = skipWsBack(ctx, endTi - 1, quoteTi + 1);
-                            paramEndOffset = ends[trimTi];
-                            ti = endTi;
+                if (closeQuoteTi !== -1 && (afterTi >= endTi || types[afterTi] === TokenType.Comma)) {
+                    paramEndOffset = ends[closeQuoteTi];
+                    ti = afterTi;
+                    if (ti < endTi) {
+                        ti += 1; // eat comma
+                        // Trailing comma → extra null
+                        if (skipWs(ctx, ti, endTi) >= endTi) {
+                            extraNull = true;
                         }
                     }
                 } else {
-                    // No closing quote — param extends to end
-                    const trimTi = skipWsBack(ctx, endTi - 1, quoteTi + 1);
-                    paramEndOffset = ends[trimTi];
-                    ti = endTi;
+                    // The quote is a character of an unquoted parameter — search
+                    // for the comma from it
+                    let commaTi = quoteTi;
+                    while (commaTi < endTi && types[commaTi] !== TokenType.Comma) {
+                        commaTi += 1;
+                    }
+                    paramEndOffset = ends[skipWsBack(ctx, commaTi - 1, quoteTi + 1)];
+                    ti = commaTi + 1;
+                    // Trailing comma → extra null
+                    extraNull = commaTi < endTi && skipWs(ctx, ti, endTi) >= endTi;
                 }
             } else {
                 // Unquoted parameter — find next unescaped comma
@@ -779,6 +765,13 @@ export class ScriptletBodyParser implements CosmeticBodyParser {
             }
 
             paramEndOffset = Math.min(paramEndOffset, endOffset);
+
+            // White space after a backslash is a part of its token, but it does
+            // not belong to the parameter either
+            const lastCode = ctx.source.charCodeAt(paramEndOffset - 1);
+            if (paramStartOffset < paramEndOffset && (lastCode === CHAR_SPACE || lastCode === CHAR_TAB)) {
+                paramEndOffset -= 1;
+            }
 
             if (!ScriptletBodyParser.ensureParameterSlots(ctx, di - base)) {
                 ctx.data[paramCountSlot] = paramCount;

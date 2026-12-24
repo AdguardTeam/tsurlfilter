@@ -6,6 +6,7 @@ import { CosmeticOption } from '../../src/engine/cosmetic-option';
 import { Engine } from '../../src/engine/engine';
 import { Request } from '../../src/request';
 import { RequestType } from '../../src/request-type';
+import { RuleFactory } from '../../src/rules/rule-factory';
 
 const createRequest = (url: string): Request => new Request(url, null, RequestType.Document);
 
@@ -1874,6 +1875,40 @@ describe('rules that AdGuard converts', () => {
         expect(result.CSS.specific.map((rule) => rule.getContent())).toEqual(['.x { color: red; }']);
         expect(result.JS.specific).toEqual([]);
         expect(engine.getConversionErrors()).toMatchObject([{ filterId: 1, rule: snippetRule }]);
+    });
+
+    // The body of these rules is not CSS, and one wrong selector disables the
+    // whole style sheet
+    it.each([
+        String.raw`##+js(aeld, , \)`,
+        String.raw`##+js(set, a, \)`,
+        '##+js(trusted-set-cookie, a, b)',
+        '#$#log \\',
+        '##.a:not(:matches-media(not print)):style(color: red)',
+        '##.a:has-text(a):matches-media(print):style(color: red)',
+        '##.a:matches-media(print):remove()',
+        '##.a:style(;)',
+        '##.a:others()',
+        '##.a:not(:matches-media(print))',
+        '##^script:others()',
+        '##^script:min-text-length(x)',
+    ].flatMap((rule) => [
+        rule,
+        `example.com${rule}`,
+        // The exception rule is alone, because it would disable the blocking rule
+        rule.replace(/#(?=[#$])/, '#@'),
+    ]).concat('~example.org##^responseheader(x)'))('does not load %s and keeps the rules next to it', (rule) => {
+        const engine = Engine.createSync({
+            filters: [{ id: 1, content: `##.x\n${rule}\nexample.com##.y` }],
+        });
+        const result = engine.getCosmeticResult(createRequest('https://example.com/'), CosmeticOption.CosmeticOptionAll);
+        const loaded = [result.elementHiding, result.CSS, result.JS, result.Html]
+            .flatMap((list) => Object.values(list).flat())
+            .map((loadedRule) => loadedRule.getContent());
+
+        expect(loaded).toEqual(['.x', '.y']);
+        expect(engine.getConversionErrors()).toMatchObject([{ rule }]);
+        expect(RuleFactory.createRule(rule, 1)).toBeNull();
     });
 
     it.each([

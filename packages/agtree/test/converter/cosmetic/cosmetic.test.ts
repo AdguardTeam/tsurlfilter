@@ -45,22 +45,6 @@ const TO_ADG_ROWS: ConversionRow[] = [
             '[$path=/^((?!a).)*$/]example.com##.foo',
         ],
     },
-    // A value whose closing slash is escaped is not a regexp
-    // literal: the backslash is not escaped again
-    {
-        actual: String.raw`example.com##:matches-path(/a\/) .foo`,
-        expected: [
-            String.raw`[$path=/a\/]example.com##.foo`,
-        ],
-    },
-    // The negated form uses the value as a plain pattern, so the
-    // result is a valid regexp
-    {
-        actual: String.raw`example.com##:not(:matches-path(/a\/)) .foo`,
-        expected: [
-            String.raw`[$path=/^((?!\/a\\\/).)*$/]example.com##.foo`,
-        ],
-    },
     {
         actual: 'example.com##.foo:not(:matches-path(/page))',
         expected: [

@@ -50,9 +50,21 @@ export const ADBLOCK_URL_SEPARATOR_REGEX = '([^ a-zA-Z0-9.%_-]|$)';
 export const ADBLOCK_WILDCARD = ASTERISK; // '*'
 export const ADBLOCK_WILDCARD_REGEX = REGEX_ANY_CHARACTERS;
 
-// Negation wrapper for RegExp patterns
-const REGEX_NEGATION_PREFIX = '^((?!';
-const REGEX_NEGATION_SUFFIX = ').)*$';
+/**
+ * Text before and after a negated RegExp pattern.
+ */
+type RegexNegation = readonly [prefix: string, suffix: string];
+
+// Common negation wrapper for RegExp patterns. It adds a group, and it does not
+// look at the end of the text
+const SIMPLE_REGEX_NEGATION: RegexNegation = ['^((?!', ').)*$'];
+
+// Negation wrapper for any RegExp pattern
+const FULL_REGEX_NEGATION: RegexNegation = ['^(?!.*(?:', '))'];
+
+// Matches a part of a pattern that needs the full wrapper, i.e. a `$`, a special
+// group, a word boundary, or a reference to a group
+const NEEDS_FULL_NEGATION_REGEX = /\$|\(\?|\\[bk1-9]/i;
 
 /**
  * Parts of a regular expression literal in the `/pattern/flags` form.
@@ -323,6 +335,19 @@ export class RegExpUtils {
     }
 
     /**
+     * Finds the negation that a RegExp pattern has.
+     *
+     * @param pattern RegExp pattern without slashes.
+     *
+     * @returns Text before and after the negated part, or `undefined` if the pattern is not negated.
+     */
+    private static findNegation(pattern: string): RegexNegation | undefined {
+        return [SIMPLE_REGEX_NEGATION, FULL_REGEX_NEGATION].find(([prefix, suffix]) => pattern.startsWith(prefix)
+            && pattern.endsWith(suffix)
+            && pattern.length >= prefix.length + suffix.length);
+    }
+
+    /**
      * Checks whether a string is a negated RegExp pattern.
      *
      * @param pattern Pattern to check.
@@ -330,12 +355,11 @@ export class RegExpUtils {
      * @returns `true` if the string is a negated RegExp pattern, `false` otherwise.
      */
     public static isNegatedRegexPattern(pattern: string): boolean {
-        if (pattern.startsWith(REGEX_MARKER) && pattern.endsWith(REGEX_MARKER)) {
-            const innerPattern = pattern.slice(REGEX_MARKER.length, pattern.length - REGEX_MARKER.length);
-            return innerPattern.startsWith(REGEX_NEGATION_PREFIX) && innerPattern.endsWith(REGEX_NEGATION_SUFFIX);
-        }
-
-        return pattern.startsWith(REGEX_NEGATION_PREFIX) && pattern.endsWith(REGEX_NEGATION_SUFFIX);
+        return RegExpUtils.findNegation(
+            pattern.length > 1 && pattern.startsWith(REGEX_MARKER) && pattern.endsWith(REGEX_MARKER)
+                ? pattern.slice(REGEX_MARKER.length, -REGEX_MARKER.length)
+                : pattern,
+        ) !== undefined;
     }
 
     /**
@@ -353,15 +377,18 @@ export class RegExpUtils {
             result = result.substring(REGEX_MARKER.length, result.length - REGEX_MARKER.length);
         }
 
-        if (result.startsWith(REGEX_NEGATION_PREFIX) && result.endsWith(REGEX_NEGATION_SUFFIX)) {
-            result = result.substring(REGEX_NEGATION_PREFIX.length, result.length - REGEX_NEGATION_SUFFIX.length);
+        const negation = RegExpUtils.findNegation(result);
+        if (negation) {
+            result = result.substring(negation[0].length, result.length - negation[1].length);
         }
 
         return slashes ? `${REGEX_MARKER}${result}${REGEX_MARKER}` : result;
     }
 
     /**
-     * Negates a RegExp pattern. Technically, this method wraps the pattern in `^((?!` and `).)*$`.
+     * Negates a RegExp pattern. Technically, this method wraps the pattern in `^((?!` and `).)*$`, or
+     * in `^(?!.*(?:` and `))` if the first form can change the meaning of the pattern. The new
+     * pattern matches a text without line breaks if the given pattern matches no part of it.
      *
      * RegExp modifiers are not supported.
      *
@@ -370,37 +397,16 @@ export class RegExpUtils {
      * @returns Negated RegExp pattern.
      */
     public static negateRegexPattern(pattern: string): string {
-        let result = pattern.trim();
-        let slashes = false;
+        const trimmed = pattern.trim();
+        const slashes = RegExpUtils.isRegexPattern(trimmed);
+        const result = slashes ? trimmed.slice(REGEX_MARKER.length, -REGEX_MARKER.length) : trimmed;
+        const [prefix, suffix] = NEEDS_FULL_NEGATION_REGEX.test(result)
+            ? FULL_REGEX_NEGATION
+            : SIMPLE_REGEX_NEGATION;
 
-        // Remove the leading and trailing slashes (/)
-        if (RegExpUtils.isRegexPattern(result)) {
-            result = result.substring(REGEX_MARKER.length, result.length - REGEX_MARKER.length);
-            slashes = true;
-        }
-
-        // Only negate the pattern if it's not already negated
-        if (!(result.startsWith(REGEX_NEGATION_PREFIX) && result.endsWith(REGEX_NEGATION_SUFFIX))) {
-            // Remove leading caret (^)
-            if (result.startsWith(REGEX_START)) {
-                result = result.substring(REGEX_START.length);
-            }
-
-            // Remove trailing dollar sign ($)
-            if (result.endsWith(REGEX_END)) {
-                result = result.substring(0, result.length - REGEX_END.length);
-            }
-
-            // Wrap the pattern in the negation
-            result = `${REGEX_NEGATION_PREFIX}${result}${REGEX_NEGATION_SUFFIX}`;
-        }
-
-        // Add the leading and trailing slashes back if they were there
-        if (slashes) {
-            result = `${REGEX_MARKER}${result}${REGEX_MARKER}`;
-        }
-
-        return result;
+        return slashes
+            ? `${REGEX_MARKER}${prefix}${result}${suffix}${REGEX_MARKER}`
+            : `${prefix}${result}${suffix}`;
     }
 
     /**

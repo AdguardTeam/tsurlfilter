@@ -30,10 +30,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `#$#.ad { remove: true; padding: 0; }`, removes the element.
 - An empty `#%#//scriptlet()` is loaded only as an exception rule.
 - A line such as `## .ad` is loaded as an element hiding rule, not as a comment.
-- uBlock Origin and Adblock Plus scriptlet rules without an AdGuard equivalent,
-  e.g. `example.com##+js(rpnt, …)`, are not loaded and are listed in the
-  conversion errors of the filter list. So are rules with an unknown redirect
-  resource, `:others()`, `:watch-attr()` or more than one `$domain`.
+- uBlock Origin and Adblock Plus scriptlet, HTML filtering and CSS rules without
+  an AdGuard equivalent, e.g. `example.com##+js(rpnt, …)`, are not loaded and are
+  listed in the conversion errors of the filter list. So are rules with an unknown
+  redirect resource, `:others()` or `:watch-attr()`.
+- A rule with different `$domain` lists, e.g.
+  `||example.com^$domain=example.org,domain=example.net`, is listed in the
+  conversion errors of the filter list.
 - `findNextLineBreakIndex()` no longer treats a form feed as a line break.
 - An empty hint `!+`, a wrong directive, e.g. `!#ifx`, and an agent with two
   versions, e.g. `[AdGuard 1.0 2.0]`, are listed in the conversion errors of the
@@ -55,7 +58,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with a `,` or `|`, white space around the `|`, or capital letters, e.g.
   `$script,domain=/^[a-z]{1,2}\.com$/` or `$script,domain=example.org | example.com`.
 - uBlock Origin rules with `$from` are loaded as rules with `$domain`.
-- uBlock Origin rules with a `]` or `,` in `:matches-path()`, e.g.
+- uBlock Origin rules with `:matches-path()`, e.g.
   `example.com##.ad:matches-path(/a,b)`, apply to the right pages.
 - Every rule of a filter list with lone CR line breaks is loaded.
 

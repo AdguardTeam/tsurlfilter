@@ -632,6 +632,12 @@
             "issue": "converter-redesign"
         },
         {
+            "current": "src/converter/cosmetic/ubo-text-argument.ts",
+            "target": "src/converter/cosmetic/ubo-text-argument.ts",
+            "action": "keep",
+            "issue": "converter-redesign"
+        },
+        {
             "current": "src/converter/cosmetic/rule-modifiers/adg.ts",
             "target": "src/converter/cosmetic/rule-modifiers/adg.ts",
             "action": "keep",
@@ -1606,12 +1612,6 @@
         {
             "current": "src/utils/noop-modifier.ts",
             "target": "src/shared/noop-modifier.ts",
-            "action": "move",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/utils/parameter-quotes.ts",
-            "target": "src/shared/parameter-quotes.ts",
             "action": "move",
             "issue": "v6-architecture"
         },

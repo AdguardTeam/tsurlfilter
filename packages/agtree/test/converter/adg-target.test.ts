@@ -34,22 +34,55 @@ const CONVERTED: [input: string, output: string][] = [
         'example.com##.ad:not(:matches-media((min-width: 800px)))',
         'example.com#$#@media not (min-width: 800px) { .ad { display: none !important; } }',
     ],
+    [
+        'example.com##.ad:not(:matches-media((min-width: 600px) and (max-width: 900px)))',
+        'example.com#$#@media not ((min-width: 600px) and (max-width: 900px)) { .ad { display: none !important; } }',
+    ],
+    [
+        'example.com##.ad:not(:matches-media((hover) or (width >= 600px))):style(color: red)',
+        'example.com#$#@media not ((hover) or (width >= 600px)) { .ad { color: red } }',
+    ],
+    [
+        'example.com##.ad:not(:matches-media(not (hover)))',
+        'example.com#$#@media not (not (hover)) { .ad { display: none !important; } }',
+    ],
+    [
+        'example.com##.ad:not(:matches-media(((hover) and (color)) or (width: calc(1px + 2px))))',
+        // eslint-disable-next-line max-len
+        'example.com#$#@media not (((hover) and (color)) or (width: calc(1px + 2px))) { .ad { display: none !important; } }',
+    ],
 
     // :matches-path()
     ['example.com##.ad:matches-path(/foo-bar.html)', '[$path=/foo-bar.html]example.com##.ad'],
     ['example.com##.ad:matches-path(foo]bar)', String.raw`[$path=/foo\\\]bar/]example.com##.ad`],
-    ['example.com##.ad:matches-path(/a,b)', String.raw`[$path=/\\/a\,b/]example.com##.ad`],
+    ['example.com##.ad:matches-path(/a,b)', String.raw`[$path=/\/a\,b/]example.com##.ad`],
+    ['example.com##.ad:matches-path(/a*b,c)', String.raw`[$path=/\/a\\*b\,c/]example.com##.ad`],
+    ['example.com##.ad:matches-path("/a b")', '[$path=/a b]example.com##.ad'],
+    ['example.com##.ad:matches-path(/abd/i)', '[$path=/abd/]example.com##.ad'],
+    [
+        String.raw`example.com##.ad:not(:matches-path(/^\/ab$/))`,
+        String.raw`[$path=/^(?!.*(?:^\\/ab$))/]example.com##.ad`,
+    ],
+    ['example.com##.ad:not(:matches-path(a,b/))', String.raw`[$path=/^((?!a\,b\/).)*$/]example.com##.ad`],
     [String.raw`example.com##.ad:matches-path(a\\)`, String.raw`[$path=/a\\\\\\\\/]example.com##.ad`],
     ['example.com##.ad:not(:matches-path(a,b))', String.raw`[$path=/^((?!a\,b).)*$/]example.com##.ad`],
 
     // AdGuard modifiers on an HTML filtering rule of uBO
     ['[$path=/x]example.com##^script:contains(x)', '[$path=/x]example.com$$script:contains(/x/i)'],
-    ['[$domain=example.com]example.com##^div', '[$domain=example.com]example.com$$div'],
+    ['[$domain=example.com]##^div', '[$domain=example.com]$$div'],
 
     // Scriptlets
     ['example.com##+js(aopr, a):matches-path(/page)', "[$path=/page]example.com#%#//scriptlet('ubo-aopr', 'a')"],
     ["example.com##+js(set-constant, a, '')", "example.com#%#//scriptlet('ubo-set-constant', 'a', '')"],
     ['example.com##+js(nofab)', "example.com#%#//scriptlet('ubo-nofab')"],
+    // A quote after a backslash needs the other quotes
+    [String.raw`example.com##+js(aeld, a\'b)`, String.raw`example.com#%#//scriptlet("ubo-aeld", "a\'b")`],
+    [String.raw`example.com##+js(aeld, a\"b)`, String.raw`example.com#%#//scriptlet('ubo-aeld', 'a\"b')`],
+    [String.raw`example.com##+js(aeld, a\\'b)`, String.raw`example.com#%#//scriptlet('ubo-aeld', 'a\\\'b')`],
+    // In a regexp, `\'` and `'` are the same
+    [String.raw`example.com##+js(aeld, /a\'b\"c/)`, String.raw`example.com#%#//scriptlet('ubo-aeld', '/a\'b\"c/')`],
+    // In quotes, uBO does not read `\,` as a comma
+    [String.raw`example.com##+js(aeld, 'a\,b')`, String.raw`example.com#%#//scriptlet('ubo-aeld', 'a\,b')`],
     ['example.com##+js(google-ima)', "example.com#%#//scriptlet('ubo-google-ima')"],
 
     // Redirects
@@ -82,6 +115,7 @@ const CONVERTED: [input: string, output: string][] = [
 
     // Two equal domain lists
     ['||example.com^$domain=a.com,from=a.com', '||example.com^$domain=a.com'],
+    ['||example.com^$domain=a.com,domain=a.com,css', '||example.com^$domain=a.com,stylesheet'],
 
     // Extended CSS attributes
     ['example.com##div[-ext-abp-has=".ad"]', 'example.com#?#div:has(.ad)'],
@@ -98,6 +132,20 @@ const FAILED: string[] = [
     'example.com##.ad:matches-media((min-width: 800px)):has-text(a)',
     'example.com##.ad:matches-media((min-width: 800px)):has-text(a):style(color: red)',
     'example.com##.ad:matches-media((min-width: 800px)):remove()',
+    ...[
+        'print',
+        'not print',
+        'only screen',
+        'screen and (min-width: 600px)',
+        '(min-width: 600px), print',
+        '(hover) and (color) or (width: 1px)',
+        '(hover) (color)',
+        '(hover) and',
+        'foo(hover)',
+    ].flatMap((query) => [
+        `example.com##.ad:not(:matches-media(${query}))`,
+        `example.com##.ad:not(:matches-media(${query})):style(color: red)`,
+    ]),
     'example.com##.ad:watch-attr(class)',
     'example.com##.ad:others()',
     'example.com##.ad:has(.a:others())',
@@ -106,13 +154,21 @@ const FAILED: string[] = [
     'example.com##.ad:style(;)',
     'example.com##:style(color: red)',
     'example.com##:matches-path(/a)',
+    // Not valid regexps, or a flag that AdGuard does not support
+    String.raw`example.com##.ad:matches-path(/a\/)`,
+    String.raw`example.com##.ad:not(:matches-path(/a\/))`,
+    'example.com##.ad:matches-path(/a**/)',
+    'example.com##.ad:matches-path(/a/ii)',
+    'example.com##.ad:matches-path(/a/u)',
+    'example.com##.ad:matches-path("/a"b)',
 
     // Scriptlets
     'example.com##+js(unknownname)',
     'example.com##+js()',
     String.raw`example.com##+js(aeld, , \)`,
     String.raw`example.com##+js(aeld, a\\\)`,
-    String.raw`example.com##+js(aeld, a\\'b)`,
+    String.raw`example.com##+js(aeld, a\'b\"c)`,
+    String.raw`example.com##+js(aeld, a\'b, a\"c)`,
     'example.com#$#unknown-snippet a',
     'example.com#$#log a; unknown-snippet b',
     'example.com#$#unknown-snippet b; log a',
@@ -159,6 +215,7 @@ const UNCHANGED: string[] = [
     '||example.com^$____,script',
     '||example.com^$matchcase',
     '||example.com^$domain=a.com',
+    '||example.com^$domain=a.com,domain=a.com',
 ];
 
 /**
@@ -205,6 +262,21 @@ describe('exact conversion to AdGuard', () => {
             return RuleConverter.convertToAdg(rule).result.map((node) => RuleGenerator.generate(node)).join('\n');
         })).toBe(raw);
     });
+
+    test.each(["'", '"', '`'].flatMap((quote) => [0, 1, 2, 3, 4].map((count) => [quote, count] as const)))(
+        'keeps the value of a scriptlet argument with %s after %i backslashes',
+        (quote, count) => {
+            const value = `a${'\\'.repeat(count)}${quote}b`;
+            const rule = `example.com##+js(aeld, ${value}, c)`;
+            const [output] = RawRuleConverter.convertToAdg(rule).result;
+
+            for (const [text, name] of [[rule, 'aeld'], [output, 'ubo-aeld']]) {
+                expect(new RuleParserPipeline().parse(text)).toMatchObject({
+                    body: { children: [{ children: [{ value: name }, { value }, { value: 'c' }] }] },
+                });
+            }
+        },
+    );
 
     test.each(CONVERTED)('converts %s', (input, output) => {
         expect(RawRuleConverter.convertToAdg(input)).toEqual({ result: [output], isConverted: true });

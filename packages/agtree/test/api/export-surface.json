@@ -505,6 +505,7 @@
                     "escapeUnescapedOccurrences",
                     "getStringQuoteType",
                     "processAttributeDoubleQuotes",
+                    "quoteAndEscape",
                     "quoteAndJoinStrings",
                     "removeQuotes",
                     "removeQuotesAndUnescape",
@@ -541,6 +542,7 @@
                 "static": [
                     "ensureSlashes",
                     "escapeRegexSpecials",
+                    "findNegation",
                     "getCoreLibsRegexEnd",
                     "getExactLengthPattern",
                     "getLengthLookahead",
@@ -1495,6 +1497,7 @@
                     "escapeUnescapedOccurrences",
                     "getStringQuoteType",
                     "processAttributeDoubleQuotes",
+                    "quoteAndEscape",
                     "quoteAndJoinStrings",
                     "removeQuotes",
                     "removeQuotesAndUnescape",
@@ -1509,6 +1512,7 @@
                 "static": [
                     "ensureSlashes",
                     "escapeRegexSpecials",
+                    "findNegation",
                     "getCoreLibsRegexEnd",
                     "getExactLengthPattern",
                     "getLengthLookahead",

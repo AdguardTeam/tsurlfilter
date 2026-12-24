@@ -19,6 +19,7 @@ import {
     ADG_URL_MODIFIER,
     COMMA_DOMAIN_LIST_SEPARATOR,
     PIPE_MODIFIER_SEPARATOR,
+    REGEX_MARKER,
     UBO_MATCHES_PATH_OPERATOR,
 } from '../../../utils/constants';
 import { MultiValueMap } from '../../../utils/multi-value-map';
@@ -136,7 +137,7 @@ export class UboCosmeticRuleModifierConverter {
                         children: [
                             {
                                 type: ListItemNodeType.Domain,
-                                value: RegExpUtils.ensureSlashes(regexDomainValue),
+                                value: REGEX_MARKER + regexDomainValue + REGEX_MARKER,
                                 exception: modifier?.exception ?? false,
                             },
                         ],
