@@ -8,6 +8,7 @@
 
 import isIp from 'is-ip';
 
+import { CHAR_HASHMARK } from '../tokenizer/char-codes';
 import { TokenType } from '../tokenizer/token-types';
 import { isHostname, isHostnameAfterIp } from '../utils/hostname';
 import { findRuleEnd, findRuleStart } from '../utils/rule-range';
@@ -15,11 +16,6 @@ import { StringUtils } from '../utils/string';
 
 import type { ParserContext } from './context';
 import { skipUntil, tokenStart } from './context';
-
-/**
- * Comment marker inside a host rule.
- */
-const HOST_COMMENT_MARKER = '#';
 
 /**
  * Matches the cosmetic separators that start with a `#`, e.g. `##`, `#@$?#` or
@@ -152,8 +148,12 @@ function startsWithCosmeticSeparator(source: string, offset: number): boolean {
  */
 export function splitHostRule(source: string, start: number, end: number): HostRuleParts | null {
     const ruleEnd = findRuleEnd(source, start, end);
-    const hashIndex = source.indexOf(HOST_COMMENT_MARKER, start);
-    const hostsEnd = hashIndex === -1 || hashIndex >= ruleEnd ? ruleEnd : hashIndex;
+
+    // `indexOf` has no end, so it would read the rest of the filter list
+    let hostsEnd = start;
+    while (hostsEnd < ruleEnd && source.charCodeAt(hostsEnd) !== CHAR_HASHMARK) {
+        hostsEnd += 1;
+    }
 
     const words: TextRange[] = [];
     let i = findRuleStart(source, start, hostsEnd);

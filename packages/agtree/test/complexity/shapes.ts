@@ -21,11 +21,17 @@ export interface ComplexityShape {
     quadraticMetric?: QuadraticMetric;
 
     /**
-     * Creates one rule whose length grows linearly with n.
+     * Whether the input is a filter list with n lines. It is parsed only as a
+     * list, with host rules.
+     */
+    isList?: boolean;
+
+    /**
+     * Creates one rule, or a list, whose length grows linearly with n.
      *
      * @param n Repetition count.
      *
-     * @returns Rule source text.
+     * @returns Source text.
      */
     generate: (n: number) => string;
 }
@@ -33,7 +39,7 @@ export interface ComplexityShape {
 const repeat = (text: string, n: number): string => text.repeat(n);
 
 /**
- * Shapes that must stay linear.
+ * Shapes that must stay linear, and three known quadratic shapes.
  */
 export const COMPLEXITY_SHAPES: readonly ComplexityShape[] = [
     {
@@ -65,6 +71,14 @@ export const COMPLEXITY_SHAPES: readonly ComplexityShape[] = [
     {
         id: 'header-modifiers-with-classes',
         generate: (n) => `[$${repeat('path=/[/,header=a:/[/,replace=/[/,', n)}]a.com##.ad`,
+    },
+    {
+        id: 'path-header-list-separators',
+        generate: (n) => `[$path=${repeat('/a]b##c|', n)}]a.com##.ad`,
+    },
+    {
+        id: 'replace-header-separators',
+        generate: (n) => `[$${repeat('replace=/a/b##c]/,', n)}path=/a]a.com##.ad`,
     },
     {
         id: 'scriptlet-escaped-quotes',
@@ -190,5 +204,60 @@ export const COMPLEXITY_SHAPES: readonly ComplexityShape[] = [
     {
         id: 'matches-path-balanced',
         generate: (n) => `a.com##div:matches-path(/${repeat('[a]', n)}/)`,
+    },
+    {
+        id: 'list-of-host-rules',
+        isList: true,
+        generate: (n) => repeat('0.0.0.0 a.com b.com\n', n),
+    },
+    {
+        id: 'list-of-hostnames',
+        isList: true,
+        generate: (n) => repeat('a.com\n', n),
+    },
+    {
+        id: 'list-of-host-rules-with-comments',
+        isList: true,
+        generate: (n) => repeat('0.0.0.0 a.com # b\n', n),
+    },
+    {
+        id: 'list-of-network-rules',
+        isList: true,
+        generate: (n) => repeat('||a.com^$removeparam=/a/,domain=b.com|/c/\n', n),
+    },
+    {
+        id: 'list-of-patterns',
+        isList: true,
+        generate: (n) => repeat('/ads/a_\n', n),
+    },
+    {
+        id: 'list-of-cosmetic-rules',
+        isList: true,
+        generate: (n) => repeat('a.com##.ad\n[$path=/a]b.com##.ad\n', n),
+    },
+    {
+        id: 'list-of-injections',
+        isList: true,
+        generate: (n) => repeat("a.com#%#//scriptlet('a', 'b')\na.com#$#a { b: c }\na.com##+js(a, b)\n", n),
+    },
+    {
+        id: 'list-of-html-rules',
+        isList: true,
+        generate: (n) => repeat('a.com$$div[a="b"]\na.com##^div\n', n),
+    },
+    {
+        id: 'list-of-comments',
+        isList: true,
+        generate: (n) => repeat('! a\n! Title: b\n!#if (adguard)\n!#endif\n!+ NOT_OPTIMIZED\n[Adblock Plus 2.0]\n', n),
+    },
+    {
+        id: 'list-of-invalid-rules',
+        isList: true,
+        generate: (n) => repeat('||a.com^$a=\n#%#//scriptlet(\n', n),
+    },
+    {
+        id: 'list-of-empty-lines',
+        isList: true,
+        generate: (n) => repeat(' \n\r\n', n),
     },
 ] as const;

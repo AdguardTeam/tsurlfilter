@@ -23,6 +23,7 @@ import {
     RuleCategory,
 } from '../nodes';
 import { CosmeticRuleSeparatorUtils } from '../utils/cosmetic-rule-separator';
+import { firstLineStart } from '../utils/lines/first-line-start';
 import { StringUtils } from '../utils/string';
 import { SYNTAX_ALL, SYNTAX_UNKNOWN } from '../utils/syntax-flags';
 import { walk } from '../walker';
@@ -264,7 +265,7 @@ export class RuleParser {
             syntax: SYNTAX_ALL,
         };
         if (isLocIncluded) {
-            result.start = baseOffset;
+            result.start = baseOffset + firstLineStart(raw);
             result.end = baseOffset + raw.length;
         }
         return result;
@@ -295,7 +296,7 @@ export class RuleParser {
             // Preserve the syntax error's own precise span so consumers can
             // highlight the exact offending range, while the outer InvalidRule
             // keeps the full-rule location.
-            const { start, end } = RuleParser.getErrorSpan(error, raw.length);
+            const { start, end } = RuleParser.getErrorSpan(error, firstLineStart(raw), raw.length);
             errNode.start = start;
             errNode.end = end;
         }
@@ -303,11 +304,11 @@ export class RuleParser {
             type: NodeType.InvalidRule,
             category: RuleCategory.Invalid,
             syntax: SYNTAX_UNKNOWN,
-            raw,
+            raw: raw.slice(firstLineStart(raw)),
             error: errNode,
         };
         if (isLocIncluded) {
-            result.start = baseOffset;
+            result.start = baseOffset + firstLineStart(raw);
             result.end = baseOffset + raw.length;
         }
         return result;
@@ -317,11 +318,12 @@ export class RuleParser {
      * Extracts the error's own source span, falling back to the full rule span.
      *
      * @param error The error that occurred.
+     * @param fallbackStart Fallback start offset (after a byte order mark).
      * @param fallbackEnd Fallback end offset (the raw rule length).
      *
      * @returns The error source span.
      */
-    private static getErrorSpan(error: Error, fallbackEnd: number): {
+    private static getErrorSpan(error: Error, fallbackStart: number, fallbackEnd: number): {
         /**
          * Start offset.
          */
@@ -335,6 +337,6 @@ export class RuleParser {
             return { start: error.start, end: error.end };
         }
 
-        return { start: 0, end: fallbackEnd };
+        return { start: fallbackStart, end: fallbackEnd };
     }
 }

@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'vitest';
 
+import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
+import { CapacityOverflowError } from '../../src/errors/capacity-overflow-error';
+import { MAX_TOKEN_CAPACITY } from '../../src/limits';
 import { CosmeticRuleSeparator } from '../../src/nodes';
 import { EMPTY, SPACE } from '../../src/utils/constants';
 import {
@@ -246,5 +249,13 @@ describe('CosmeticRuleSeparator', () => {
                 end: 22,
             },
         );
+    });
+
+    test('find reads a rule that has too many tokens for the parser', () => {
+        const rule = `example.com##${'a-'.repeat(MAX_TOKEN_CAPACITY)}`;
+
+        expect(() => new RuleParserPipeline().parse(rule)).toThrow(CapacityOverflowError);
+        expect(CosmeticRuleSeparatorUtils.find(rule)).toEqual({ separator: '##', start: 11, end: 13 });
+        expect(CosmeticRuleSeparatorUtils.find('a-'.repeat(MAX_TOKEN_CAPACITY))).toBeNull();
     });
 });

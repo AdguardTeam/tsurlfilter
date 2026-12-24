@@ -841,6 +841,9 @@
                     "data",
                     "nameTransformer"
                 ]
+            },
+            "splitHostRule": {
+                "kind": "function"
             }
         },
         "./compat": {
@@ -1224,6 +1227,9 @@
                 "kind": "function"
             },
             "isHostRuleCandidate": {
+                "kind": "function"
+            },
+            "splitHostRule": {
                 "kind": "function"
             }
         },
@@ -1778,6 +1784,7 @@
             "Hint": "interface",
             "HintCommentRule": "interface",
             "HostRule": "interface",
+            "HostRuleParts": "interface",
             "HostnameList": "interface",
             "HtmlFilteringRule": "interface",
             "HtmlFilteringRuleBody": "interface",
@@ -1868,6 +1875,7 @@
             "StealthOptionList": "interface",
             "StructuralParseResult": "interface",
             "SyntaxFlags": "type",
+            "TextRange": "interface",
             "TypeSelector": "interface",
             "UBO_SCRIPTLET_MASK": "const",
             "ValidationContext": "class",
@@ -1894,7 +1902,8 @@
             "parseModifier": "const",
             "parseStealthOptionList": "const",
             "redirectsCompatibilityTable": "const",
-            "scriptletsCompatibilityTable": "const"
+            "scriptletsCompatibilityTable": "const",
+            "splitHostRule": "function"
         },
         "./compat": {
             "LegacyParserOptions": "interface",
@@ -1916,6 +1925,7 @@
             "DomainListParser": "class",
             "ElementHidingParser": "class",
             "HintCommentParser": "class",
+            "HostRuleParts": "interface",
             "LegacyParserOptions": "interface",
             "LogicalExpressionParser": "class",
             "MetadataCommentParser": "class",
@@ -1935,6 +1945,7 @@
             "SelectorListParser": "class",
             "SimpleCommentParser": "class",
             "StructuralRuleParser": "class",
+            "TextRange": "interface",
             "ValueParser": "class",
             "cosmeticSepStartIndex": "function",
             "cosmeticSepTokenCount": "function",
@@ -1942,7 +1953,8 @@
             "defaultParserOptions": "const",
             "findCosmeticSeparator": "function",
             "initParserContext": "function",
-            "isHostRuleCandidate": "function"
+            "isHostRuleCandidate": "function",
+            "splitHostRule": "function"
         },
         "./generator": {
             "AdgScriptletInjectionBodyGenerator": "class",

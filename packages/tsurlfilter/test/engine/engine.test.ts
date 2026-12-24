@@ -1892,3 +1892,54 @@ describe('rules that AdGuard converts', () => {
         expect(count(`https://example.org${matching}`)).toBe(0);
     });
 });
+
+describe('$domain values', () => {
+    it.each([
+        ['x.org | ab.com', true],
+        ['x.org| ab.com', true],
+        ['~a.ab.com | ab.com', true],
+        ['x.org | AB.com', true],
+        ['x.org | ab.*', true],
+        [String.raw`/^[a-z]{1,2}\.com$/`, true],
+        [String.raw`/^(ab|cd)\.com$/`, true],
+        [String.raw`x.org | /^[a-z]{1,2}\.com$/`, true],
+        ['x.org | y.org', false],
+        [String.raw`/^[a-z]{3,4}\.com$/`, false],
+    ])('finds a rule with $domain=%s', (list, isFound) => {
+        for (const rule of [
+            `$script,domain=${list}`,
+            `$domain=${list},script`,
+            `/ads$script,domain=${list}`,
+            `$script,app=com.domain.app|x,domain=${list}`,
+        ]) {
+            const engine = Engine.createSync({ filters: [{ id: 1, content: rule }] });
+            const request = new Request('https://example.net/ads.js', 'https://ab.com/', RequestType.Script);
+
+            expect(engine.matchRequest(request).basicRule !== null, rule).toBe(isFound);
+        }
+
+        for (const rule of [`[$domain=${list}]##.ad`, `[$path=/domain,domain=${list}]##.ad`]) {
+            const engine = Engine.createSync({ filters: [{ id: 1, content: rule }] });
+            const request = new Request('https://ab.com/domain', null, RequestType.Document);
+            const { elementHiding } = engine.getCosmeticResult(request, CosmeticOption.CosmeticOptionAll);
+
+            expect(elementHiding.generic.length + elementHiding.specific.length, rule).toBe(isFound ? 1 : 0);
+        }
+    });
+
+    it('does not take the text of another value for $domain', () => {
+        const rule = '$xmlhttprequest,replace=/a,domain=x.org/b/,domain=ab.com';
+        const engine = Engine.createSync({ filters: [{ id: 1, content: rule }] });
+        const request = new Request('https://example.net/', 'https://ab.com/', RequestType.XmlHttpRequest);
+
+        expect(engine.matchRequest(request).getReplaceRules()).toHaveLength(1);
+    });
+
+    it('finds a rule with a very long $domain list', () => {
+        const domains = Array.from({ length: 10_000 }, (_, i) => `a${i}.com`);
+        const engine = Engine.createSync({ filters: [{ id: 1, content: `$script,domain=${domains.join('|')}` }] });
+        const request = new Request('https://example.net/ads.js', 'https://a9999.com/', RequestType.Script);
+
+        expect(engine.matchRequest(request).basicRule).not.toBeNull();
+    });
+});
