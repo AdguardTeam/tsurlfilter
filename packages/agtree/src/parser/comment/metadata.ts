@@ -17,14 +17,10 @@
  * @see {@link https://help.eyeo.com/adblockplus/how-to-write-filters#special-comments}
  */
 
+import { CHAR_HYPHEN, CHAR_SPACE } from '../../tokenizer/char-codes';
 import { TokenType } from '../../tokenizer/token-types';
 import type { ParserContext } from '../context';
-import {
-    lastNonWs,
-    regionEqualsCI,
-    skipWs,
-    tokenStart,
-} from '../context';
+import { lastNonWs, skipWs, tokenStart } from '../context';
 import type { StructuralParser } from '../types';
 
 import { CM_KIND, CommentKind } from './types';
@@ -60,11 +56,13 @@ export const CM_META_VALUE_END_OFFSET = 5;
 export const CM_META_MARKER_IS_HASH = 6;
 
 /**
- * Known metadata header names in lowercase, grouped by their first letter.
+ * Known metadata header names in lowercase, grouped by their first letter. Between
+ * the words, uBlock Origin accepts spaces or a hyphen, so a space here stands for
+ * both, e.g. for `Diff-Path` and `Diff Path`.
  */
 const HEADERS_BY_FIRST_LETTER: ReadonlyMap<number, readonly string[]> = new Map([
     ['checksum'],
-    ['description', 'diff-expires', 'diff-path'],
+    ['description', 'diff expires', 'diff name', 'diff path'],
     ['expires'],
     ['homepage'],
     ['last modified', 'lastmodified', 'licence', 'license'],
@@ -77,6 +75,42 @@ const HEADERS_BY_FIRST_LETTER: ReadonlyMap<number, readonly string[]> = new Map(
  * The bit that differs between the cases of an ASCII letter.
  */
 const CASE_BIT = 0x20;
+
+/**
+ * Compares a text with a header name.
+ *
+ * @param source Source string.
+ * @param start Offset where the text begins.
+ * @param header Lowercase header name.
+ *
+ * @returns End offset of the header, or `-1` if the text is different.
+ */
+function matchHeader(source: string, start: number, header: string): number {
+    let offset = start;
+
+    for (let i = 0; i < header.length; i += 1) {
+        const expected = header.charCodeAt(i);
+        const code = source.charCodeAt(offset);
+
+        if (expected !== CHAR_SPACE) {
+            // eslint-disable-next-line no-bitwise
+            if ((code | CASE_BIT) !== expected) {
+                return -1;
+            }
+            offset += 1;
+        } else if (code === CHAR_HYPHEN) {
+            offset += 1;
+        } else if (code === CHAR_SPACE) {
+            while (source.charCodeAt(offset) === CHAR_SPACE) {
+                offset += 1;
+            }
+        } else {
+            return -1;
+        }
+    }
+
+    return offset;
+}
 
 /**
  * Finds the end of a known metadata header name.
@@ -97,8 +131,8 @@ export function matchMetadataHeaderEnd(source: string, start: number): number {
     }
 
     for (const header of headers) {
-        const end = start + header.length;
-        if (end <= source.length && regionEqualsCI(source, start, end, header)) {
+        const end = matchHeader(source, start, header);
+        if (end !== -1) {
             return end;
         }
     }
