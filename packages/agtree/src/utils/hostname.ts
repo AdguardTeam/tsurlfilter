@@ -2,9 +2,15 @@
  * @file Hostname checks of `/etc/hosts`-style rules.
  */
 
+import isIp from 'is-ip';
 import { getHostname } from 'tldts';
 
 import { CHAR_DOT, CHAR_HYPHEN } from '../tokenizer/char-codes';
+
+/**
+ * Matches an IPv4 address, e.g. `127.0.0.1`.
+ */
+const IPV4_REGEX = /^(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?:\.(?!$)|$)){4}$/;
 
 const MAX_HOSTNAME_LENGTH = 253;
 const MAX_LABEL_LENGTH = 63;
@@ -77,6 +83,20 @@ export function isHostname(text: string): boolean {
 }
 
 /**
+ * Checks whether a text is an IP address.
+ *
+ * `is-ip` creates its regular expression for every call, so it runs only for
+ * texts that can be an IPv6 address.
+ *
+ * @param text Text to check.
+ *
+ * @returns Whether the text is an IPv4 or an IPv6 address.
+ */
+export function isIpAddress(text: string): boolean {
+    return IPV4_REGEX.test(text) || (text.includes(':') && isIp(text));
+}
+
+/**
  * Checks whether a text can follow an IP address in a hosts file.
  *
  * It is less strict than {@link isHostname}, because the IP address already
@@ -88,6 +108,11 @@ export function isHostname(text: string): boolean {
  * @returns Whether the text is a hostname.
  */
 export function isHostnameAfterIp(text: string): boolean {
+    // Most names pass this check, and it is much faster
+    if (isHostname(text)) {
+        return true;
+    }
+
     // `getHostname` keeps the case of non-ASCII letters
     const hostname = text.toLowerCase();
     return getHostname(hostname) === hostname;
