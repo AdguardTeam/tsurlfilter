@@ -60,6 +60,7 @@ export class DomainListParser implements StructuralParser {
      * allow it, app, method and stealth-option lists do not.
      * @param allowWhitespace Whether white space can stand inside and around the
      * items. Application names can contain a space.
+     * @param allowTilde Whether an item can contain a `~`. Application names can.
      *
      * @throws {AdblockSyntaxError} If the list has an empty item, a misplaced
      * exception marker, white space, or an unclosed regexp literal.
@@ -71,6 +72,7 @@ export class DomainListParser implements StructuralParser {
         separatorType: TokenType.Comma | TokenType.Pipe,
         allowRegex = true,
         allowWhitespace = false,
+        allowTilde = false,
     ): void {
         const { types } = ctx;
         let domainCount = 0;
@@ -182,10 +184,9 @@ export class DomainListParser implements StructuralParser {
 
                 if (t === TokenType.Whitespace && whitespaceTi === -1) {
                     whitespaceTi = itemEndTi;
-                } else if (allowRegex && t === TokenType.Tilde && itemEndTi > itemStartTi) {
-                    // A marker in a domain means a missing separator, e.g. in
-                    // `example.com~~example.org`. An application name can
-                    // contain a `~`.
+                } else if (!allowTilde && t === TokenType.Tilde && itemEndTi > itemStartTi) {
+                    // A marker in an item means a missing separator, e.g. in
+                    // `example.com~~example.org`
                     DomainListParser.checkExceptionMarker(ctx, itemEndTi, endTi, separatorType);
                 }
 
