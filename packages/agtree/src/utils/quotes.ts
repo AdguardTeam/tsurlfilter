@@ -15,7 +15,6 @@ import {
     SINGLE_QUOTE,
     SPACE,
 } from './constants';
-import { ParameterQuotes } from './parameter-quotes';
 
 /**
  * Set of all possible quote characters supported by the library.
@@ -54,6 +53,16 @@ export const QuoteType = {
 // intentionally naming the variable the same as the type
 // eslint-disable-next-line @typescript-eslint/no-redeclare
 export type QuoteType = typeof QuoteType[keyof typeof QuoteType];
+
+/**
+ * Quote character of each quote type.
+ */
+const QUOTE_BY_TYPE: Readonly<Record<QuoteType, string>> = {
+    [QuoteType.None]: EMPTY,
+    [QuoteType.Single]: SINGLE_QUOTE,
+    [QuoteType.Double]: DOUBLE_QUOTE,
+    [QuoteType.Backtick]: BACKTICK_QUOTE,
+};
 
 /**
  * Counts the backslashes directly before a position.
@@ -171,81 +180,34 @@ export class QuoteUtils {
     public static setStringQuoteType(string: string, quoteType: QuoteType): string {
         const actualQuoteType = QuoteUtils.getStringQuoteType(string);
 
-        switch (quoteType) {
-            case QuoteType.None:
-                if (actualQuoteType === QuoteType.Single) {
-                    return ParameterQuotes.escape(string.slice(1, -1), SINGLE_QUOTE);
-                }
-
-                if (actualQuoteType === QuoteType.Double) {
-                    return ParameterQuotes.escape(string.slice(1, -1), DOUBLE_QUOTE);
-                }
-
-                if (actualQuoteType === QuoteType.Backtick) {
-                    return ParameterQuotes.escape(string.slice(1, -1), BACKTICK_QUOTE);
-                }
-
-                return string;
-
-            case QuoteType.Single:
-                if (actualQuoteType === QuoteType.None) {
-                    return SINGLE_QUOTE + ParameterQuotes.escape(string, SINGLE_QUOTE) + SINGLE_QUOTE;
-                }
-
-                if (actualQuoteType === QuoteType.Double) {
-                    return SINGLE_QUOTE
-                        + ParameterQuotes.escape(
-                            ParameterQuotes.unescape(string.slice(1, -1), DOUBLE_QUOTE),
-                            SINGLE_QUOTE,
-                        ) + SINGLE_QUOTE;
-                }
-
-                if (actualQuoteType === QuoteType.Backtick) {
-                    return SINGLE_QUOTE
-                        + ParameterQuotes.escape(
-                            ParameterQuotes.unescape(string.slice(1, -1), BACKTICK_QUOTE),
-                            SINGLE_QUOTE,
-                        ) + SINGLE_QUOTE;
-                }
-
-                return string;
-
-            case QuoteType.Double:
-                if (actualQuoteType === QuoteType.None) {
-                    return DOUBLE_QUOTE + ParameterQuotes.escape(string, DOUBLE_QUOTE) + DOUBLE_QUOTE;
-                }
-
-                if (actualQuoteType !== QuoteType.Double) {
-                // eslint-disable-next-line max-len
-                    return DOUBLE_QUOTE
-                        + ParameterQuotes.escape(
-                            ParameterQuotes.unescape(string.slice(1, -1), SINGLE_QUOTE),
-                            DOUBLE_QUOTE,
-                        ) + DOUBLE_QUOTE;
-                }
-
-                return string;
-
-            case QuoteType.Backtick:
-                if (actualQuoteType === QuoteType.None) {
-                    // eslint-disable-next-line max-len
-                    return BACKTICK_QUOTE + ParameterQuotes.escape(string, BACKTICK_QUOTE) + BACKTICK_QUOTE;
-                }
-
-                if (actualQuoteType !== QuoteType.Backtick) {
-                // eslint-disable-next-line max-len
-                    return BACKTICK_QUOTE
-                        + ParameterQuotes.escape(
-                            ParameterQuotes.unescape(string.slice(1, -1), SINGLE_QUOTE),
-                            BACKTICK_QUOTE,
-                        ) + BACKTICK_QUOTE;
-                }
-
-                return string;
-
-            default:
-                return string;
+        if (actualQuoteType === quoteType) {
+            return string;
         }
+
+        if (quoteType === QuoteType.None) {
+            return QuoteUtils.escapeUnescapedOccurrences(string.slice(1, -1), QUOTE_BY_TYPE[actualQuoteType]);
+        }
+
+        return QuoteUtils.quoteAndEscape(QuoteUtils.removeQuotesAndUnescape(string), quoteType);
+    }
+
+    /**
+     * Encloses a string in quotes and escapes the quotes in it, like transforming
+     * `abc'def` to `'abc\'def'`. The string can have quotes at its ends.
+     *
+     * @param string Input string.
+     * @param quoteType Quote type.
+     *
+     * @returns String in quotes.
+     *
+     * @note `removeQuotesAndUnescape()` gives the same string again, unless an odd
+     * number of backslashes stands before a quote of this type or at the end.
+     * Quotes cannot enclose such a string without changing it.
+     */
+    public static quoteAndEscape(string: string, quoteType: QuoteType): string {
+        const quote = QUOTE_BY_TYPE[quoteType];
+
+        return quote + QuoteUtils.escapeUnescapedOccurrences(string, quote) + quote;
     }
 
     /**
@@ -279,28 +241,9 @@ export class QuoteUtils {
     public static removeQuotesAndUnescape(string: string): string {
         const quoteType = QuoteUtils.getStringQuoteType(string);
 
-        switch (quoteType) {
-            case QuoteType.Single:
-                return ParameterQuotes.unescape(
-                    string.slice(1, -1),
-                    SINGLE_QUOTE,
-                );
-
-            case QuoteType.Double:
-                return ParameterQuotes.unescape(
-                    string.slice(1, -1),
-                    DOUBLE_QUOTE,
-                );
-
-            case QuoteType.Backtick:
-                return ParameterQuotes.unescape(
-                    string.slice(1, -1),
-                    BACKTICK_QUOTE,
-                );
-
-            default:
-                return string;
-        }
+        return quoteType === QuoteType.None
+            ? string
+            : QuoteUtils.unescapeSingleEscapedOccurrences(string.slice(1, -1), QUOTE_BY_TYPE[quoteType]);
     }
 
     /**
@@ -463,25 +406,20 @@ export class QuoteUtils {
                 continue;
             }
 
-            // Handle entering nesting blocks
-            if (
-                nestingBlockPairs.has(char)
-                && selector[i - 1] !== ESCAPE_CHARACTER
-            ) {
-                nestingBlockStack.push(nestingBlockPairs.get(char)!);
-                buffer.push(char);
-                continue;
-            }
+            const closingChar = nestingBlockStack[nestingBlockStack.length - 1];
+            const isClosing = char === closingChar;
 
-            // Handle exiting nesting blocks
+            // The closing character comes first, because a quote is also an
+            // opening character. In quotes, no other character opens anything
             if (
-                nestingBlockStack.length > 0
-                && char === nestingBlockStack[nestingBlockStack.length - 1]
-                && selector[i - 1] !== ESCAPE_CHARACTER
+                (isClosing || (nestingBlockPairs.has(char) && !QUOTE_SET.has(closingChar)))
+                && countBackslashesBefore(selector, i, 0) % 2 === 0
             ) {
-                nestingBlockStack.pop();
-                buffer.push(char);
-                continue;
+                if (isClosing) {
+                    nestingBlockStack.pop();
+                } else {
+                    nestingBlockStack.push(nestingBlockPairs.get(char)!);
+                }
             }
 
             // Normal character

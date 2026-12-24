@@ -558,7 +558,9 @@ export const EDGE_CASES: readonly EdgeCase[] = [
         input: "##+js(a, 'a\\\\'b')",
         spec: ['SCRG-08'],
         facts: cosmeticFacts('ScriptletInjectionRule', 'UblockOrigin', {
-            domains: [], args: ['a', "a\\\\'b"],
+            // The second quote does not end the argument, so uBlock Origin reads
+            // all quotes as characters
+            domains: [], args: ['a', "'a\\\\'b'"],
         }),
     },
     {

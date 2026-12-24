@@ -457,6 +457,11 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - A scriptlet argument ending with an escape before the closing parenthesis,
   e.g. `a.com##+js(acs, Math, '\\x)`, parses again; an argument whose quote is
   left unterminated keeps its raw text.
+- uBlock Origin scriptlet arguments with a quote that does not enclose the
+  whole argument are read as in uBlock Origin, e.g. the second argument of
+  `##+js(set, ', c)` is `'`.
+- A quote after an even number of backslashes is escaped in generated scriptlet
+  arguments and HTML attribute values, e.g. in `'a\\\'b'`.
 - uBO→ADG conversion preserves a scriptlet parameter whose closing quote is
   escaped, so `lnk2.cc##+js(aeld, , '\')` becomes
   `lnk2.cc#%#//scriptlet('ubo-aeld', '', '\')`.

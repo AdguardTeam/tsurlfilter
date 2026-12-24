@@ -45,6 +45,27 @@ describe('special syntax edges', () => {
         expect(uboParameters('+js(set, a, )')[2]).toMatchObject({ value: '', quoteType: 'none' });
     });
 
+    it.each<[body: string, values: string[], quoteType: string]>([
+        // The argument is quoted if its last character is the closing quote
+        [String.raw`'a\'b', c`, ["a'b", 'c'], 'single'],
+        [String.raw`"a\"b", c`, ['a"b', 'c'], 'double'],
+        ['`a\\`b`, c', ['a`b', 'c'], 'backtick'],
+        [String.raw`'a\\', c`, [String.raw`a\\`, 'c'], 'single'],
+        [String.raw`'a\\\'b', c`, [String.raw`a\\'b`, 'c'], 'single'],
+        // Otherwise the quotes are characters of the argument
+        [String.raw`'a\\'b', c`, [String.raw`'a\\'b'`, 'c'], 'none'],
+        ['\'a\'b\', c', ["'a'b'", 'c'], 'none'],
+        [String.raw`'a\', c`, [String.raw`'a\'`, 'c'], 'none'],
+        ["', c", ["'", 'c'], 'none'],
+        ["'a, c", ["'a", 'c'], 'none'],
+        ['"a, "c"', ['"a', 'c'], 'none'],
+    ])('reads the quotes of the arguments %s as uBlock Origin', (body, values, quoteType) => {
+        const [, ...parameters] = uboParameters(`+js(a, ${body})`);
+
+        expect(parameters.map((parameter) => parameter?.value)).toEqual(values);
+        expect(parameters[0]?.quoteType).toBe(quoteType);
+    });
+
     it('keeps a trailing selector comma in raw body mode', () => {
         const ast = parseAst('example.com##.x,');
         if (ast.type !== CosmeticRuleType.ElementHidingRule) {

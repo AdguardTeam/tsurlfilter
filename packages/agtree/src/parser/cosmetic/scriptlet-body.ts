@@ -708,43 +708,27 @@ export class ScriptletBodyParser implements CosmeticBodyParser {
                     ti += 1;
                 }
 
-                if (closeQuoteTi >= 0) {
-                    // Found closing quote — check what follows
-                    const afterTi = skipWs(ctx, closeQuoteTi + 1, endTi);
+                const afterTi = closeQuoteTi === -1 ? -1 : skipWs(ctx, closeQuoteTi + 1, endTi);
 
-                    if (afterTi >= endTi || types[afterTi] === TokenType.Comma) {
-                        paramEndOffset = ends[closeQuoteTi];
-                        ti = afterTi;
-                        if (ti < endTi && types[ti] === TokenType.Comma) {
-                            ti += 1; // eat comma
-                            // Trailing comma → extra null
-                            if (skipWs(ctx, ti, endTi) >= endTi) {
-                                extraNull = true;
-                            }
-                        }
-                    } else {
-                        // Quote is not a proper delimiter — search for comma from opening quote
-                        let commaTi = quoteTi;
-                        while (commaTi < endTi && types[commaTi] !== TokenType.Comma) {
-                            commaTi += 1;
-                        }
-                        if (commaTi < endTi) {
-                            // Trim trailing whitespace before comma
-                            const trimTi = skipWsBack(ctx, commaTi - 1, quoteTi + 1);
-                            paramEndOffset = ends[trimTi];
-                            ti = commaTi + 1;
-                        } else {
-                            // No comma found — param extends to end
-                            const trimTi = skipWsBack(ctx, endTi - 1, quoteTi + 1);
-                            paramEndOffset = ends[trimTi];
-                            ti = endTi;
+                if (closeQuoteTi !== -1 && (afterTi >= endTi || types[afterTi] === TokenType.Comma)) {
+                    paramEndOffset = ends[closeQuoteTi];
+                    ti = afterTi;
+                    if (ti < endTi) {
+                        ti += 1; // eat comma
+                        // Trailing comma → extra null
+                        if (skipWs(ctx, ti, endTi) >= endTi) {
+                            extraNull = true;
                         }
                     }
                 } else {
-                    // No closing quote — param extends to end
-                    const trimTi = skipWsBack(ctx, endTi - 1, quoteTi + 1);
-                    paramEndOffset = ends[trimTi];
-                    ti = endTi;
+                    // The quote is a character of an unquoted parameter — search
+                    // for the comma from it
+                    let commaTi = quoteTi;
+                    while (commaTi < endTi && types[commaTi] !== TokenType.Comma) {
+                        commaTi += 1;
+                    }
+                    paramEndOffset = ends[skipWsBack(ctx, commaTi - 1, quoteTi + 1)];
+                    ti = commaTi + 1;
                 }
             } else {
                 // Unquoted parameter — find next unescaped comma
