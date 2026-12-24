@@ -42,6 +42,24 @@ const CONVERTED: [input: string, output: string][] = [
         'example.com##.ad:not(:matches-media((hover) or (width >= 600px))):style(color: red)',
         'example.com#$#@media not ((hover) or (width >= 600px)) { .ad { color: red } }',
     ],
+    // A media type
+    [
+        'example.com##.ad:not(:matches-media(print)):style(color: red)',
+        'example.com#$#@media not print { .ad { color: red } }',
+    ],
+    [
+        'example.com##.ad:not(:matches-media(screen and (min-width: 600px) and (hover)))',
+        // eslint-disable-next-line max-len
+        'example.com#$#@media not screen and (min-width: 600px) and (hover) { .ad { display: none !important; } }',
+    ],
+    [
+        'example.com##.ad:not(:matches-media(screen and not (hover)))',
+        'example.com#$#@media not screen and not (hover) { .ad { display: none !important; } }',
+    ],
+    [
+        'example.com##.ad:not(:matches-media((-webkit-transform-3d)))',
+        'example.com#$#@media not (-webkit-transform-3d) { .ad { display: none !important; } }',
+    ],
     [
         'example.com##.ad:not(:matches-media(not (hover)))',
         'example.com#$#@media not (not (hover)) { .ad { display: none !important; } }',
@@ -60,6 +78,7 @@ const CONVERTED: [input: string, output: string][] = [
         'example.com##.ad:matches-path(/a[):has-text(/]/)',
         String.raw`[$path=/\/a\\\[/]example.com#?#.ad:contains(/]/)`,
     ],
+    ['example.com##.ad:matches-path(//)', String.raw`[$path=/\/\//]example.com##.ad`],
     ['example.com##.ad:matches-path(/a*b,c)', String.raw`[$path=/\/a\\*b\,c/]example.com##.ad`],
     ['example.com##.ad:matches-path("/a b")', '[$path=/a b]example.com##.ad'],
     ['example.com##.ad:matches-path(/abd/i)', '[$path=/abd/]example.com##.ad'],
@@ -85,6 +104,10 @@ const CONVERTED: [input: string, output: string][] = [
     [String.raw`example.com##+js(aeld, a\\'b)`, String.raw`example.com#%#//scriptlet('ubo-aeld', 'a\\\'b')`],
     // In a regexp, `\'` and `'` are the same
     [String.raw`example.com##+js(aeld, /a\'b\"c/)`, String.raw`example.com#%#//scriptlet('ubo-aeld', '/a\'b\"c/')`],
+    [
+        String.raw`example.com##+js(aeld, a\'b, /c\"d/)`,
+        String.raw`example.com#%#//scriptlet("ubo-aeld", "a\'b", "/c\"d/")`,
+    ],
     // In quotes, uBO does not read `\,` as a comma
     [String.raw`example.com##+js(aeld, 'a\,b')`, String.raw`example.com#%#//scriptlet('ubo-aeld', 'a\,b')`],
     ['example.com##+js(google-ima)', "example.com#%#//scriptlet('ubo-google-ima')"],
@@ -137,10 +160,16 @@ const FAILED: string[] = [
     'example.com##.ad:matches-media((min-width: 800px)):has-text(a):style(color: red)',
     'example.com##.ad:matches-media((min-width: 800px)):remove()',
     ...[
-        'print',
         'not print',
         'only screen',
-        'screen and (min-width: 600px)',
+        'layer',
+        'screen and',
+        'screen and print',
+        'screen and (hover) or (color)',
+        'screen and (hover), print',
+        '(hover) and print',
+        '(hover!)',
+        '(1hover)',
         '(min-width: 600px), print',
         '(hover) and (color) or (width: 1px)',
         '(hover) (color)',

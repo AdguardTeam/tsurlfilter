@@ -344,7 +344,6 @@ export class RegExpUtils {
     private static findNegation(pattern: string): RegexNegation | undefined {
         return [SIMPLE_REGEX_NEGATION, FULL_REGEX_NEGATION].find(([prefix, suffix]) => pattern.startsWith(prefix)
             && pattern.endsWith(suffix)
-            && pattern.length >= prefix.length + suffix.length
             && RegExpUtils.hasBalancedGroups(pattern.slice(prefix.length, -suffix.length)));
     }
 
@@ -394,7 +393,7 @@ export class RegExpUtils {
      */
     public static isNegatedRegexPattern(pattern: string): boolean {
         return RegExpUtils.findNegation(
-            pattern.length > 1 && pattern.startsWith(REGEX_MARKER) && pattern.endsWith(REGEX_MARKER)
+            pattern.startsWith(REGEX_MARKER) && pattern.endsWith(REGEX_MARKER)
                 ? pattern.slice(REGEX_MARKER.length, -REGEX_MARKER.length)
                 : pattern,
         ) !== undefined;

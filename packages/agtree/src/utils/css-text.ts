@@ -6,6 +6,7 @@
  * the reader of the CSS injection markers and the generator get the same answer.
  */
 
+import { REMOVE_PROPERTY } from '../converter/data/css';
 import {
     CHAR_APOSTROPHE,
     CHAR_BACKSLASH,
@@ -27,6 +28,7 @@ import { findCssCommentEnd, isCssCommentClosed } from '../tokenizer/css-comment'
 
 import {
     COLON,
+    CSS_IMPORTANT,
     EMPTY,
     EXCLAMATION_MARK,
     SPACE,
@@ -37,14 +39,10 @@ import {
  */
 export interface CssDeclarationText {
     /**
-     * Text of the declaration without comments and without the `;`.
+     * Text of the declaration without comments, without the `;` and without white
+     * space around it.
      */
     text: string;
-
-    /**
-     * Text of the declaration with its comments, without the `;`.
-     */
-    source: string;
 
     /**
      * Whether a comment stands after the first `:`.
@@ -58,11 +56,18 @@ export interface CssDeclarationText {
 const URL_NAME = 'url';
 
 /**
- * The declaration `remove: true`, and the word after its optional `!`.
+ * Property that turns the debug mode of Extended CSS on.
  */
 const DEBUG_PROPERTY = 'debug';
-const REMOVE_PROPERTY = 'remove';
-const TRUE_VALUE = 'true';
+
+/**
+ * Value that turns `remove` or `debug` on.
+ */
+export const TRUE_VALUE = 'true';
+
+/**
+ * The word after the `!` of an `!important`.
+ */
 const IMPORTANT = 'important';
 
 /**
@@ -261,23 +266,13 @@ export class CssScanner {
  *
  * @param parts Text before, between and after the comments.
  *
- * @returns Text without comments.
+ * @returns Text without comments, and without white space around it.
  */
 function joinCommentParts(parts: string[]): string {
-    if (parts.length === 1) {
-        return parts[0];
-    }
-
-    const last = parts.length - 1;
     return parts
-        .map((part, i) => {
-            const text = i === 0 ? part : part.trimStart();
-            return i === last ? text : text.trimEnd();
-        })
-        // The first part keeps the space at the start of the declaration
-        .filter((part, i) => i === 0 || part !== EMPTY)
-        .join(SPACE)
-        .trimEnd();
+        .map((part) => part.trim())
+        .filter((part) => part !== EMPTY)
+        .join(SPACE);
 }
 
 /**
@@ -294,7 +289,6 @@ export function splitCssDeclarations(text: string): CssDeclarationText[] {
     const scanner = new CssScanner(text, 0, text.length);
     let parts: string[] = [];
     let partStart = 0;
-    let declarationStart = 0;
     let offset = 0;
     let isInValue = false;
     let hasCommentInValue = false;
@@ -314,10 +308,8 @@ export function splitCssDeclarations(text: string): CssDeclarationText[] {
         if (isEnd) {
             declarations.push({
                 text: joinCommentParts(parts),
-                source: text.slice(declarationStart, start),
                 hasCommentInValue,
             });
-            declarationStart = offset;
             parts = [];
             isInValue = false;
             hasCommentInValue = false;
@@ -325,7 +317,7 @@ export function splitCssDeclarations(text: string): CssDeclarationText[] {
     }
 
     parts.push(text.slice(partStart));
-    declarations.push({ text: joinCommentParts(parts), source: text.slice(declarationStart), hasCommentInValue });
+    declarations.push({ text: joinCommentParts(parts), hasCommentInValue });
     return declarations;
 }
 
@@ -356,6 +348,38 @@ export function isDebugDeclaration(declaration: string): boolean {
 }
 
 /**
+ * Splits the `!important` from the value of a declaration.
+ *
+ * @param value Value without white space around it.
+ *
+ * @returns Value without the `!important`, and whether it has one.
+ */
+function splitImportant(value: string): [value: string, isImportant: boolean] {
+    const mark = value.lastIndexOf(EXCLAMATION_MARK);
+    return mark !== -1 && value.slice(mark + 1).trimStart().toLowerCase() === IMPORTANT
+        ? [value.slice(0, mark).trimEnd(), true]
+        : [value, false];
+}
+
+/**
+ * Writes a declaration as the generator of a parsed declaration list does, e.g.
+ * `margin: 0 !important` for `margin :0! Important`.
+ *
+ * @param declaration Text of the declaration, without comments.
+ *
+ * @returns Text of the declaration.
+ */
+export function formatCssDeclaration(declaration: string): string {
+    const [name, value] = splitCssDeclaration(declaration);
+    if (value === undefined) {
+        return name;
+    }
+
+    const [text, isImportant] = splitImportant(value);
+    return `${name}${COLON}${SPACE}${text}${isImportant ? `${SPACE}${CSS_IMPORTANT}` : EMPTY}`;
+}
+
+/**
  * Checks whether a declaration is `remove: true`. AdGuard rules can have an
  * `!important` after it.
  *
@@ -365,13 +389,5 @@ export function isDebugDeclaration(declaration: string): boolean {
  */
 export function isRemovalDeclaration(declaration: string): boolean {
     const [name, value] = splitCssDeclaration(declaration);
-    if (name !== REMOVE_PROPERTY || value === undefined) {
-        return false;
-    }
-
-    const mark = value.indexOf(EXCLAMATION_MARK);
-    return mark === -1
-        ? value === TRUE_VALUE
-        : value.slice(0, mark).trimEnd() === TRUE_VALUE
-            && value.slice(mark + 1).trimStart().toLowerCase() === IMPORTANT;
+    return name === REMOVE_PROPERTY && value !== undefined && splitImportant(value)[0] === TRUE_VALUE;
 }

@@ -9,7 +9,12 @@ import {
     SEMICOLON,
     SPACE,
 } from '../../utils/constants';
-import { isDebugDeclaration, isRemovalDeclaration, splitCssDeclarations } from '../../utils/css-text';
+import {
+    formatCssDeclaration,
+    isDebugDeclaration,
+    isRemovalDeclaration,
+    splitCssDeclarations,
+} from '../../utils/css-text';
 import { BaseGenerator } from '../base-generator';
 import { SelectorListOrRawGenerator } from '../cosmetic/selector/selector-list-or-raw-generator';
 
@@ -75,11 +80,14 @@ export class AdgCssInjectionGenerator extends BaseGenerator {
     }
 
     /**
-     * Writes the removal declaration in the only form that Extended CSS accepts,
-     * and leaves the other declarations as they are. Extended CSS does not
-     * remove the element with `remove: true !important`, and it rejects comments.
-     * A comment in the value of `debug` stays, because `debug: true/**\/` does not
-     * turn the debug mode on, and `debug: true` does.
+     * Writes the removal declaration in the only form that Extended CSS accepts.
+     * Extended CSS does not remove the element with `remove: true !important`, and
+     * it rejects comments. If one of these stands in the list, all declarations are
+     * written as from a parsed list, so the next generation gives the same text.
+     *
+     * Only the first `debug` counts, and a comment in its value, e.g.
+     * `debug: true/**\/`, turns it off. Then every `debug` is left out, because
+     * without the comment the debug mode would be on.
      *
      * @param declarations Declaration list that contains the removal declaration.
      *
@@ -90,18 +98,23 @@ export class AdgCssInjectionGenerator extends BaseGenerator {
             return declarations;
         }
 
-        return splitCssDeclarations(declarations)
-            .map(({ text, source, hasCommentInValue }) => {
-                if (hasCommentInValue && isDebugDeclaration(text)) {
-                    return source;
-                }
-                if (!isRemovalDeclaration(text)) {
-                    return text;
-                }
-                const start = text.slice(0, text.length - text.trimStart().length);
-                return `${start}${AdgCssInjectionGenerator.REMOVE_DECLARATION}`;
-            })
-            .join(SEMICOLON)
-            .trim();
+        const parts = splitCssDeclarations(declarations).map(({ text, hasCommentInValue }) => ({
+            text,
+            isDebug: isDebugDeclaration(text),
+            hasCommentInValue,
+        }));
+        const isDebugOff = parts.find(({ isDebug }) => isDebug)?.hasCommentInValue;
+
+        const result = parts
+            .filter(({ text, isDebug }) => text !== EMPTY && !(isDebug && isDebugOff))
+            .map(({ text }) => (
+                isRemovalDeclaration(text)
+                    ? AdgCssInjectionGenerator.REMOVE_DECLARATION
+                    : formatCssDeclaration(text)
+            ))
+            .join(`${SEMICOLON}${SPACE}`);
+
+        // The text after the last `;` is empty
+        return parts[parts.length - 1].text === EMPTY ? `${result}${SEMICOLON}` : result;
     }
 }
