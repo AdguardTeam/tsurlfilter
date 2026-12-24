@@ -6,7 +6,7 @@ adg_any:
   docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#font-modifier
 
 abp_any:
-  docs: https://help.adblockplus.org/hc/en-us/articles/360062733293#options
+  docs: https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Filter-options
 
 ubo_any:
-  docs: https://help.adblockplus.org/hc/en-us/articles/360062733293#options
+  docs: https://github.com/gorhill/uBlock/wiki/Static-filter-syntax

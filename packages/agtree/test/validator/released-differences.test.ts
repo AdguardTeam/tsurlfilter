@@ -23,7 +23,7 @@ describe('modifier validation differences from released versions', () => {
         expect(result.valid).toBe(true);
     });
 
-    describe('known uBlock Origin data defects', () => {
+    describe('uBlock Origin data', () => {
         /**
          * Validates a modifier for uBlock Origin in Firefox.
          *
@@ -36,11 +36,11 @@ describe('modifier validation differences from released versions', () => {
             modifierValidator.validate([Platform.UboExtFirefox], parseModifier(rawModifier), isException).valid
         );
 
-        test.fails('[library-defect] accepts a blocking $removeparam without a value', () => {
+        test('accepts a blocking $removeparam without a value', () => {
             expect(isValid('removeparam')).toBe(true);
         });
 
-        test.fails('[library-defect] accepts $popunder in an exception', () => {
+        test('accepts $popunder in an exception', () => {
             expect(isValid('popunder', true)).toBe(true);
         });
 
@@ -48,25 +48,25 @@ describe('modifier validation differences from released versions', () => {
             expect(isValid('csp=frame-src')).toBe(true);
         });
 
-        test.fails('[library-defect] accepts $redirect-rule without a value in an exception', () => {
+        test('accepts $redirect-rule without a value in an exception', () => {
             expect(isValid('redirect-rule', true)).toBe(true);
         });
 
-        test.fails.each([
+        test.each([
             'requestheader=Cookie:*example*',
             'uritransform=/a/b/',
-        ])('[library-defect] knows the modifier in %s', (rawModifier) => {
+        ])('knows the modifier in %s', (rawModifier) => {
             expect(isValid(rawModifier)).toBe(true);
         });
 
-        test.fails.each([
+        test.each([
             'urlskip=?url',
             'urlskip=?url -base64',
-        ])('[library-defect] accepts the steps of %s', (rawModifier) => {
+        ])('accepts the steps of %s', (rawModifier) => {
             expect(isValid(rawModifier)).toBe(true);
         });
 
-        test.fails('[library-defect] accepts JavaScript flags of $replace', () => {
+        test('accepts JavaScript flags of $replace', () => {
             expect(isValid('replace=/a/b/s')).toBe(true);
         });
     });

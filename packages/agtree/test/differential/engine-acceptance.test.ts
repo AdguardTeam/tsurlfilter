@@ -146,18 +146,18 @@ describe('engine-acceptance input generator', () => {
         );
 
         expect(cases).toHaveLength(ENGINE_ACCEPTANCE_CASE_COUNT);
-        expect(ENGINE_ACCEPTANCE_CASE_COUNT).toBe(4697);
+        expect(ENGINE_ACCEPTANCE_CASE_COUNT).toBe(5323);
         expect(new Set(identities).size).toBe(ENGINE_ACCEPTANCE_CASE_COUNT);
         expect(new Set(inputs).size).toBe(ENGINE_ACCEPTANCE_CASE_COUNT - 1);
         expect(cases.filter(({ input }) => input === '||example.org^$~third-party')).toHaveLength(2);
         expect(composition).toEqual({
-            [EngineAcceptanceCaseKind.SingleBlock]: 77,
-            [EngineAcceptanceCaseKind.SingleException]: 77,
-            [EngineAcceptanceCaseKind.SingleNegated]: 77,
-            [EngineAcceptanceCaseKind.SingleBlockValue]: 29,
-            [EngineAcceptanceCaseKind.SingleExceptionValue]: 29,
-            [EngineAcceptanceCaseKind.PairBlock]: 2204,
-            [EngineAcceptanceCaseKind.PairException]: 2204,
+            [EngineAcceptanceCaseKind.SingleBlock]: 93,
+            [EngineAcceptanceCaseKind.SingleException]: 93,
+            [EngineAcceptanceCaseKind.SingleNegated]: 93,
+            [EngineAcceptanceCaseKind.SingleBlockValue]: 38,
+            [EngineAcceptanceCaseKind.SingleExceptionValue]: 38,
+            [EngineAcceptanceCaseKind.PairBlock]: 2484,
+            [EngineAcceptanceCaseKind.PairException]: 2484,
         });
         expect(EngineAcceptanceGenerator.generate(RELEASED_ENGINE_NAMES)).toEqual(cases);
     });
@@ -169,8 +169,8 @@ describe('engine-acceptance input generator', () => {
         const restricted = new Set(cases.filter(({ kind }) => kind === EngineAcceptanceCaseKind.PairBlock)
             .map(({ modifier }) => modifier));
 
-        expect(names.size).toBe(77);
-        expect(restricted.size).toBe(29);
+        expect(names.size).toBe(93);
+        expect(restricted.size).toBe(27);
         for (const name of names) {
             expect(cases.filter(({ modifier, kind }) => modifier === name
                 && kind !== EngineAcceptanceCaseKind.PairBlock

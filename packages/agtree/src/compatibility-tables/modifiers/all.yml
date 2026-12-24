@@ -2,10 +2,15 @@ common:
   name: all
   negatable: false
 
-adg_any|~adg_cb_android:
+adg_os_any|adg_ext_any:
   description: $all modifier is made of $document, $popup, and all content-type modifiers combined.
   docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#all-modifier
   block_only: true
+
+# SafariConverterLib ignores $all, including in exception rules.
+adg_cb_ios|adg_cb_safari:
+  description: $all modifier is made of $document, $popup, and all content-type modifiers combined.
+  docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#all-modifier
 
 ubo_ext_any:
   description: |-

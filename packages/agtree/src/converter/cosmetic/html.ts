@@ -126,6 +126,13 @@ const UBO_TEXT_PSEUDO_CLASS_NAMES = new Set<string>([
 ]);
 
 /**
+ * Pattern for the value of `[min-length]` and `[max-length]`. The products
+ * accept leading white space and a `+`, e.g. `" 5"` and `"+5"`, but no trailing
+ * white space and no other number formats, e.g. `"5 "` and `"1e2"`.
+ */
+const ADG_LENGTH_ATTRIBUTE_VALUE_PATTERN = /^\s*\+?\d+$/;
+
+/**
  * The uBlock parser validates `:min-text-length()` with a digits-only pattern.
  */
 const UBO_MIN_TEXT_LENGTH_ARGUMENT_PATTERN = /^\d+$/;
@@ -604,16 +611,7 @@ export class HtmlRuleConverter extends RuleConverterBase {
             // RegExpUtils.getLengthLookahead().
             case AdgAttributeSelectors.MinLength:
             case AdgAttributeSelectors.MaxLength: {
-                // Validate length value
-                HtmlRuleConverter.assertValidLengthValue(
-                    name,
-                    value,
-                    ERROR_MESSAGES.SPECIAL_ATTRIBUTE_SELECTOR_VALUE_INT,
-                    ERROR_MESSAGES.SPECIAL_ATTRIBUTE_SELECTOR_VALUE_POSITIVE,
-                );
-
-                // It's safe to cast to number here after validation
-                const length = Number(value);
+                const length = HtmlRuleConverter.toLength(HtmlRuleConverter.getLengthDigits(name, value));
 
                 let min: number | null = null;
                 let max: number | null = null;
@@ -835,24 +833,16 @@ export class HtmlRuleConverter extends RuleConverterBase {
             }
 
             // `[min-length="min"]` -> `:min-text-length(min)`
-            // direct conversion, no changes to value
             case AdgAttributeSelectors.MinLength: {
-                // Validate length value
-                HtmlRuleConverter.assertValidLengthValue(
-                    name,
-                    value,
-                    ERROR_MESSAGES.SPECIAL_ATTRIBUTE_SELECTOR_VALUE_INT,
-                    ERROR_MESSAGES.SPECIAL_ATTRIBUTE_SELECTOR_VALUE_POSITIVE,
-                );
-
                 return HtmlRuleConverter.getPseudoClassSelectorNode(
                     UboPseudoClasses.MinTextLength,
-                    value,
+                    HtmlRuleConverter.getLengthDigits(name, value),
                 );
             }
 
-            // `[max-length]` is skipped
+            // `[max-length]` is skipped, but its value has to be valid
             case AdgAttributeSelectors.MaxLength: {
+                HtmlRuleConverter.getLengthDigits(name, value);
                 return false;
             }
 
@@ -1027,19 +1017,14 @@ export class HtmlRuleConverter extends RuleConverterBase {
                 continue;
             }
 
-            const { value } = selector.value;
-
-            HtmlRuleConverter.assertValidLengthValue(
-                name,
-                value,
-                ERROR_MESSAGES.SPECIAL_ATTRIBUTE_SELECTOR_VALUE_INT,
-                ERROR_MESSAGES.SPECIAL_ATTRIBUTE_SELECTOR_VALUE_POSITIVE,
+            const length = HtmlRuleConverter.toLength(
+                HtmlRuleConverter.getLengthDigits(name, selector.value.value),
             );
 
             if (name === AdgAttributeSelectors.MinLength) {
-                minValues.push(Number(value));
+                minValues.push(length);
             } else {
-                maxValues.push(Number(value));
+                maxValues.push(length);
             }
         }
 
@@ -1990,7 +1975,7 @@ export class HtmlRuleConverter extends RuleConverterBase {
                     UBO_MIN_TEXT_LENGTH_ARGUMENT_PATTERN,
                 );
 
-                return { kind: UboTextConstraintKind.MinLength, value: Number(argument) };
+                return { kind: UboTextConstraintKind.MinLength, value: HtmlRuleConverter.toLength(argument) };
             }
 
             default: {
@@ -2232,39 +2217,72 @@ export class HtmlRuleConverter extends RuleConverterBase {
     }
 
     /**
+     * Validates the value of `[min-length]` or `[max-length]`.
+     *
+     * @param name Name of the attribute.
+     * @param value Value of the attribute.
+     *
+     * @returns Digits of the value, without leading zeros.
+     *
+     * @throws If the value is not a non-negative integer.
+     */
+    private static getLengthDigits(name: string, value: string): string {
+        HtmlRuleConverter.assertValidLengthValue(
+            name,
+            value,
+            ERROR_MESSAGES.SPECIAL_ATTRIBUTE_SELECTOR_VALUE_INT,
+            ERROR_MESSAGES.SPECIAL_ATTRIBUTE_SELECTOR_VALUE_POSITIVE,
+            ADG_LENGTH_ATTRIBUTE_VALUE_PATTERN,
+        );
+
+        return value.trimStart().replace(/^\+?0*(?=\d)/, EMPTY);
+    }
+
+    /**
+     * Reads a length. No text is longer than the largest safe integer, so this
+     * is used for each larger number.
+     *
+     * @param digits Digits of the length.
+     *
+     * @returns Length.
+     */
+    private static toLength(digits: string): number {
+        return Math.min(Number(digits), Number.MAX_SAFE_INTEGER);
+    }
+
+    /**
      * Asserts that the given special attribute / pseudo-class length value is valid.
      *
      * @param name Name of the attribute or pseudo-class.
      * @param value Value to parse.
      * @param notIntErrorMessage Error message when the value is not an integer.
      * @param notPositiveErrorMessage Error message when the value is not positive.
-     * @param pattern Optional pattern the raw value must match.
+     * @param pattern Pattern of a valid value.
      *
-     * @throws If the value is not a safe non-negative integer.
+     * @throws If the value is not a non-negative integer.
      */
     private static assertValidLengthValue(
         name: string,
         value: string,
         notIntErrorMessage: string,
         notPositiveErrorMessage: string,
-        pattern?: RegExp,
+        pattern: RegExp,
     ): void {
-        const parsed = Number(value);
-
-        if ((pattern && !pattern.test(value)) || !Number.isSafeInteger(parsed)) {
+        // A negative number has its own message
+        if (Number(value) < 0) {
             throw new RuleConversionError(
                 sprintf(
-                    notIntErrorMessage,
+                    notPositiveErrorMessage,
                     name,
                     value,
                 ),
             );
         }
 
-        if (parsed < 0) {
+        if (!pattern.test(value)) {
             throw new RuleConversionError(
                 sprintf(
-                    notPositiveErrorMessage,
+                    notIntErrorMessage,
                     name,
                     value,
                 ),

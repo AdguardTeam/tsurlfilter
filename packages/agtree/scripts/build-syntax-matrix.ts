@@ -55,12 +55,7 @@ import {
     type SourceReference,
     type SyntaxMatrix,
 } from './syntax-matrix-types';
-import {
-    DATA_DEFECT_NAMES,
-    GENERATED_DEFECTIVE_ROWS,
-    PRODUCT_MISMATCHES,
-    SUPPORT_DEFECT_ROWS,
-} from './syntax-row-review';
+import { DATA_DEFECT_NAMES, PRODUCT_EXPECTATIONS } from './syntax-row-review';
 
 const PACKAGE = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const ALL_EDGE_CASES = [...EDGE_CASES, ...SEMANTIC_CASES, ...CONVERSION_CASES];
@@ -74,12 +69,6 @@ const VALIDATION_KIND: Partial<Record<GeneratedKind, ValidationKind>> = {
     [GeneratedKind.Scriptlet]: ValidationKind.Scriptlet,
     [GeneratedKind.Redirect]: ValidationKind.Redirect,
 };
-const RESOLVED_PRODUCT_ERRORS = new Set([
-    'MOD-adg-strict-first-party',
-    'MOD-adg-strict-third-party',
-    'MOD-adg-xmlprune',
-    'MOD-adg-reason',
-]);
 
 /**
  * Names that the compatibility table of Scriptlets lists for uBlock Origin,
@@ -276,7 +265,6 @@ const CURATED_VALIDATION: Readonly<Record<string, readonly ValidationExpectation
             kind: ValidationKind.Rule,
             platform: ValidationPlatform.AbpAny,
             verdict: ValidationVerdict.Ok,
-            known: KnownIssue.LibraryDefect,
         },
     ],
     'DIA-05': [
@@ -859,8 +847,7 @@ function dialectRejections(
  * @returns Whether to mark the expectation.
  */
 function hasSupportDefect(row: GeneratedRow, name: string): boolean {
-    return SUPPORT_DEFECT_ROWS.has(row.id)
-        || DATA_DEFECT_NAMES.has(`${row.dialect} ${row.kind} ${name}`);
+    return DATA_DEFECT_NAMES.has(`${row.dialect} ${row.kind} ${name}`);
 }
 
 /**
@@ -976,15 +963,12 @@ function generatedCase(row: GeneratedRow, index: number): CaseDraft {
                 ...(hasSupportDefect(row, alias) ? { known: KnownIssue.LibraryDefect } : {}),
             });
         }
-        for (const mismatch of PRODUCT_MISMATCHES[row.id] ?? []) {
+        for (const expectation of PRODUCT_EXPECTATIONS[row.id] ?? []) {
             base.validation.push({
                 kind: validationKind,
                 name: row.name,
-                platform: mismatch.platform,
-                verdict: mismatch.verdict,
-                ...(mismatch.verdict === ValidationVerdict.Error && RESOLVED_PRODUCT_ERRORS.has(row.id)
-                    ? {}
-                    : { known: KnownIssue.LibraryDefect }),
+                platform: expectation.platform,
+                verdict: expectation.verdict,
             });
         }
     }
@@ -1164,7 +1148,7 @@ function generatedDisposition(data: GeneratedRow): Disposition {
         return Disposition.IntentionallyUnsupported;
     }
     const hasDataDefect = [data.name, ...(data.aliases ?? [])].some((name) => hasSupportDefect(data, name));
-    return GENERATED_DEFECTIVE_ROWS.has(data.id) || hasDataDefect
+    return hasDataDefect
         ? Disposition.SupportedDefective
         : Disposition.SupportedAndTested;
 }
@@ -1377,7 +1361,7 @@ function build(
                 caseByInput.set(testCase.input, id);
             }
             tests.push(id);
-            if (named && PRODUCT_MISMATCHES[named.id]) {
+            if (named && PRODUCT_EXPECTATIONS[named.id]) {
                 productCaseIds.push(id);
             }
             if (named && [GeneratedKind.Scriptlet, GeneratedKind.Redirect].includes(named.kind)) {
@@ -1572,7 +1556,7 @@ function build(
         sources,
         dispositionDefinitions: {
             [Disposition.SupportedAndTested]:
-                'AGTree matches the documented behavior and at least one real case covers the row.',
+                'A real case verifies AGTree against the documentation or, when they differ, product behavior.',
             [Disposition.SupportedMissingTest]:
                 'No case checks the documented behavior yet. `missingCoverage` names what is missing.',
             [Disposition.SupportedDefective]:

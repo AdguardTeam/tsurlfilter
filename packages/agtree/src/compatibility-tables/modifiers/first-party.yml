@@ -5,10 +5,13 @@ common:
     # TODO: We need to figure out the right AST handling under the hood
     - ~third-party
   description: A restriction of first-party requests. Equal to `~third-party`.
-  negatable: false
 
-adg_any:
+adg_os_any:
+  negatable: false
   # TODO: change link in docs to first-party modifier when it will be available
+  docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#third-party-modifier
+
+adg_ext_any|adg_cb_ios|adg_cb_safari:
   docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#third-party-modifier
 
 ubo_any:

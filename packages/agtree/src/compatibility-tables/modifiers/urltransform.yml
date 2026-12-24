@@ -1,36 +1,69 @@
-define: &common_props
+common:
+  name: urltransform
   description: |-
     Rules with the `$urltransform` modifier are intended to transform the URL
-    of a request by applying a regular expression-based find/replace on the
-    path and query portion of the URL. The origin (scheme + host + port)
-    cannot be changed.
+    of a request using substitutions and decoding steps. They normally affect the path and query.
+    A pattern starting with `/^http` can transform the full URL in CoreLibs 1.17+ and Browser Extension 5.5+.
   assignable: true
   negatable: false
   value_optional: true
   value_optional_exception_only: true
-  # TODO: Add a custom validator to validate inner regexps.
-  value_format: |-
-    (?xi)
-      ^
-        \/
-          # the regexp to match by
-          (.+)
-        # separator
-        \/
-          # replacement
-          (.*)?
-        \/
-          # flags
-          ([gimuy]*)?
-      $
 
+# The value is a list of stages separated by `|`: `/regexp/replacement/flags`, `pct` or `b64`.
 adg_os_any:
-  name: urltransform
   docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#urltransform-modifier
-  <<: *common_props
+  conflicts:
+    - cookie
+    - replace
+    - redirect
+    - redirect-rule
+    - removeparam
+    - removeheader
+    - stealth
+    - hls
+    - permissions
+    - referrerpolicy
+    - popup
+    - popunder
+    - csp
+    - jsonprune
+    - xmlprune
+    - elemhide
+    - generichide
+    - specifichide
+    - content
+    - jsinject
+    - extension
+    - urlblock
+    - genericblock
+  value_format: app_url_transform
 
 adg_ext_any:
-  name: urltransform
   docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#urltransform-modifier
-  <<: *common_props
-
+  conflicts:
+    - to
+    - method
+    - popup
+    - all
+    - domain
+    - denyallow
+    - important
+    - badfilter
+    - third-party
+    - first-party
+    - match-case
+    - document
+    - subdocument
+    - script
+    - stylesheet
+    - object
+    - image
+    - xmlhttprequest
+    - media
+    - font
+    - websocket
+    - ping
+    - other
+    - _
+  inverse_conflicts: true
+  value_format: extension_url_transform

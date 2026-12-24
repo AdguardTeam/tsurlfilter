@@ -140,6 +140,8 @@ export const DOCUMENTATION_ROLE_REVIEW: Readonly<Record<string, RoleReview>> = {
         role: ExampleRole.NonRule,
         reason: 'The text is a modifier-name list.',
     },
+    '||example.org^$hls=/regexp/options': { role: ExampleRole.Template, reason: 'The value is a placeholder.' },
+    '$removeparam=/regexp/[options]': { role: ExampleRole.Template, reason: 'The value is a placeholder.' },
     '||example.org^$jsonprune=expression': { role: ExampleRole.Template, reason: 'The value is a placeholder.' },
     '@@||example.org^$jsonprune=text': { role: ExampleRole.Template, reason: 'The value is a placeholder.' },
     '||example.org^$xmlprune=expression': { role: ExampleRole.Template, reason: 'The value is a placeholder.' },

@@ -1,0 +1,20 @@
+ubo_ext_chrome|ubo_ext_opera|ubo_ext_edge|ubo_ext_firefox:
+  name: requestheader
+  description: |-
+    Matches network requests which have a specific request header with (optionally) a specific value.
+    The value has the same syntax as the value of `header`.
+  docs: https://github.com/gorhill/uBlock/wiki/Static-filter-syntax
+  version_added: 1.71.0
+  assignable: true
+  negatable: false
+  value_format: |-
+    (?x)
+      ^
+        # the value may be quoted
+        (["'`]?)
+          # header name
+          [!\#$%&'*+\-.^_`|~\w]+
+          # header value: string, wildcard pattern or regexp
+          (?::.*)?
+        \1
+      $

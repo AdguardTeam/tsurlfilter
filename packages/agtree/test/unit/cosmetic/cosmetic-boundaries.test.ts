@@ -135,6 +135,19 @@ describe('boundaries of cosmetic rules', () => {
         ['#$#.a { -remove: true }', { type: 'CssInjectionRule', body: { selectorList: '.a', declarationList: '-remove: true' } }],
         ['#$#.a { remove }', { type: 'CssInjectionRule', body: { selectorList: '.a', declarationList: 'remove' } }],
         ["#$#.a { /*'{b;/**/remove: true; }", { type: 'CssInjectionRule', body: { selectorList: '.a', declarationList: "/*'{b;/**/remove: true;", remove: true } }, '#$#.a { remove: true; }'],
+        ["a#$#'\\''", { type: 'ScriptletInjectionRule', domains: ['a'], body: [["'\\''"]] }],
+        ['a#$#"\\""', { type: 'ScriptletInjectionRule', domains: ['a'], body: [['"\\""']] }],
+        ['###@', { type: 'ElementHidingRule', body: { selectorList: '#@' } }],
+        ['###-', { type: 'ElementHidingRule', body: { selectorList: '#-' } }],
+        ['##+js():matches-path(:not(/a))', { type: 'ScriptletInjectionRule', modifiers: ['matches-path=:not(/a)'] }],
+        ['##+js():matches-path():not(:matches-path(/a))', { type: 'ScriptletInjectionRule', modifiers: ['matches-path=):not(:matches-path(/a)'] }],
+        ['#@#+js():matches-path():)', { type: 'ScriptletInjectionRule', exception: true, modifiers: ['matches-path=):'] }],
+        ['/,{/##.b', 'Unclosed regexp literal, no closing delimiter found'],
+        ['##+jsa', { type: 'ElementHidingRule', body: { selectorList: '+jsa' } }],
+        ['##+jsz', { type: 'ElementHidingRule', body: { selectorList: '+jsz' } }],
+        ['##+jsA', { type: 'ElementHidingRule', body: { selectorList: '+jsA' } }],
+        ['##+js0', { type: 'ElementHidingRule', body: { selectorList: '+js0' } }],
+        ['##+js9', { type: 'ElementHidingRule', body: { selectorList: '+js9' } }],
     ])('reads %s', (rule, expected, generated = rule) => {
         expect(outlineRule(rule)).toEqual(expected);
         if (typeof expected !== 'string') {
