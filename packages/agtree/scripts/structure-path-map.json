@@ -1094,6 +1094,12 @@
             "issue": "v6-architecture"
         },
         {
+            "current": "src/parser/comment/agent-version.ts",
+            "target": "src/structural/comment/agent-version.ts",
+            "action": "rename",
+            "issue": "v6-architecture"
+        },
+        {
             "current": "src/parser/comment/agent.ts",
             "target": "src/structural/comment/agent.ts",
             "action": "rename",
@@ -1576,6 +1582,12 @@
         {
             "current": "src/utils/noop-modifier.ts",
             "target": "src/shared/noop-modifier.ts",
+            "action": "move",
+            "issue": "v6-architecture"
+        },
+        {
+            "current": "src/utils/parameter-quotes.ts",
+            "target": "src/shared/parameter-quotes.ts",
             "action": "move",
             "issue": "v6-architecture"
         },

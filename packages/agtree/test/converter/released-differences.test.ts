@@ -140,9 +140,11 @@ describe('conversion differences from previous AGTree versions', () => {
     });
 
     it('rejects a converted rule with two domain lists', () => {
-        expect(() => convert('||example.com^$xhr,domain=example.com,domain=example.org').adg()).toThrow(
-            "The rule has more than one 'domain' modifier",
-        );
+        const error = "The rule has more than one 'domain' modifier";
+
+        expect(() => convert('||example.com^$xhr,domain=example.com,domain=example.org').adg()).toThrow(error);
+        // Nothing else to convert in this rule
+        expect(() => convert('||example.com^$domain=example.com,domain=example.org').adg()).toThrow(error);
     });
 
     it.each([
