@@ -144,9 +144,14 @@ describe('scriptlet arguments', () => {
         ['##+js(x, b\\)', ['x', 'b\\']],
         ['##+js(b\\)', ['b\\']],
         ['##+js(x, b\\):matches-path(/page)', ['x', 'b\\']],
-        ['##+js(x, a):matches-path(b):matches-path(/page)', ['x', 'a):matches-path(b']],
+        ['example.org##+js(a, "x):matches-path(/p)")', ['a', 'x):matches-path(/p)']],
+        ["##+js(a, 'x):matches-path(/p)', b):matches-path(/page)", ['a', 'x):matches-path(/p)', 'b']],
+        ['##+js(a, `x):matches-path(/p)` ):matches-path(/page)', ['a', 'x):matches-path(/p)']],
+        // The quote does not end before a separator, so it is a plain character
+        ["##+js(a, it's):matches-path(/page)", ['a', "it's"]],
+        ["##+js(a, 'x):matches-path(/it's)", ['a', "'x"]],
         ['##+js(x, a:matches-path(b))', ['x', 'a:matches-path(b)']],
-    ])('ends the call of %s at the last parenthesis', (input, expected) => {
+    ])('finds the end of the call of %s', (input, expected) => {
         const [call] = parseRule(input).body.children;
 
         expect(call.children.map((parameter) => parameter?.value)).toEqual(expected);
@@ -156,6 +161,8 @@ describe('scriptlet arguments', () => {
         ['example.org##+js(aopr, a):matches-path(/page)', '/page'],
         ['example.org##+js(aopr, a):matches-path( /a b )', '/a b'],
         ['example.org##+js():matches-path(/x(y)/)', '/x(y)/'],
+        ['example.org##+js(aopr, a):matches-path(/a(b):style(c)/)', '/a(b):style(c)/'],
+        [String.raw`example.org##+js(aopr, a):matches-path(/a[)]\):style(b/)`, String.raw`/a[)]\):style(b/`],
     ])('reads the path modifier of %s', (input, value) => {
         expect(parseRule(input).modifiers?.children.map((modifier) => [
             modifier.name.value,
@@ -172,8 +179,17 @@ describe('scriptlet arguments', () => {
         ],
         ['example.org##+js(aopr, a):matches-path(/p):style(color: red)', 'only a :matches-path() can stand after it'],
         ['example.org##+js(aopr, a):matches-path(/p):remove()', 'only a :matches-path() can stand after it'],
+        ['example.org##+js(aopr, a):matches-path(/p/):style(a: url(/b/))', 'only a :matches-path() can stand after it'],
     ])('rejects the modifiers of %s', (input, message) => {
         expect(() => parseRule(input)).toThrow(`Invalid uBO scriptlet call, ${message}`);
+    });
+
+    it.each([
+        '##+js(aopr, a):matches-path(/a):matches-path(/b)',
+        '##+js(aopr, a):matches-path(/a/):matches-path(/b/)',
+        '##+js(x, a):matches-path(b):matches-path(/page)',
+    ])('rejects a second path modifier: %s', (input) => {
+        expect(() => parseRule(input)).toThrow('Duplicate uBO modifier: :matches-path()');
     });
 
     it.each([
