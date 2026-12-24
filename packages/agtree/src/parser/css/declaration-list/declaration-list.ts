@@ -16,7 +16,8 @@
  * @see {@link https://www.w3.org/TR/css-syntax-3/#consume-list-of-declarations}
  */
 
-import { cssStringLength, skipCssText } from '../../../css/tokenizer/css-token-mapping';
+import { CssScanner } from '../../../css/css-text';
+import { skipTokensBefore } from '../../../css/tokenizer/css-token-mapping';
 import { consumeCssIdentRun, isCssIdentStart, isCssWhitespace } from '../../../css/tokenizer/css-token-utils';
 import { AdblockSyntaxError } from '../../../errors/adblock-syntax-error';
 import { TokenType } from '../../../tokenizer/token-types';
@@ -86,6 +87,7 @@ export class DeclarationListParser implements StructuralParser {
         let ti = startTi;
         let declCount = 0;
         let trailingSemicolon = 0;
+        const scanner = new CssScanner(source, tokenStart(ctx, startTi), ends[endTi - 1]);
 
         // Main loop: consume declarations separated by semicolons (CSS §5.4.5)
         while (ti < endTi) {
@@ -152,42 +154,26 @@ export class DeclarationListParser implements StructuralParser {
 
             // --- Consume value tokens (with balanced bracket tracking) ---
             const valueStartTi = ti;
-            let depth = 0;
 
             while (ti < endTi) {
-                // A `;` or a bracket in a string or in a comment is text. In
-                // brackets, `/*` can be a part of an unquoted URL.
-                const textEndTi = depth === 0
-                    ? skipCssText(types, ti, endTi)
-                    : ti + cssStringLength(types, ti, endTi);
-                if (textEndTi > ti) {
-                    ti = textEndTi;
-                    continue;
-                }
-
                 const vt = types[ti];
-                if (vt === TokenType.Semicolon && depth === 0) {
+                if (vt === TokenType.Semicolon && scanner.isTopLevel) {
                     break;
                 }
-                if (vt === TokenType.OpenParen || vt === TokenType.OpenSquare) {
-                    depth += 1;
-                } else if (vt === TokenType.CloseParen || vt === TokenType.CloseSquare) {
-                    if (depth === 0) {
-                        throw new AdblockSyntaxError(
-                            'Unmatched closing bracket in declaration value',
-                            tokenStart(ctx, ti),
-                            ends[ti],
-                        );
-                    }
-                    depth -= 1;
+                if ((vt === TokenType.CloseParen || vt === TokenType.CloseSquare) && scanner.depth === 0) {
+                    throw new AdblockSyntaxError(
+                        'Unmatched closing bracket in declaration value',
+                        tokenStart(ctx, ti),
+                        ends[ti],
+                    );
                 }
-                ti += 1;
+                ti = skipTokensBefore(ends, ti, endTi, scanner.read(tokenStart(ctx, ti)));
             }
 
             // exclusive — ti points at semicolon or endTi
             const valueEndTi = ti;
 
-            if (depth > 0) {
+            if (scanner.depth > 0) {
                 throw new AdblockSyntaxError(
                     'Unclosed bracket in declaration value',
                     tokenStart(ctx, valueStartTi),

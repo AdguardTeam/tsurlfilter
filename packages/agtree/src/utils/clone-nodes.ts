@@ -320,9 +320,7 @@ export function cloneUboSelector(node: UboSelector): UboSelector {
  */
 export function cloneElementHidingRuleBody(node: ElementHidingRuleBody): ElementHidingRuleBody {
     const result = { ...node };
-    result.selectorList = node.selectorList.type === NodeType.Raw
-        ? cloneLeaf(node.selectorList)
-        : cloneStructure(node.selectorList);
+    result.selectorList = cloneLeaf(node.selectorList);
     return result;
 }
 

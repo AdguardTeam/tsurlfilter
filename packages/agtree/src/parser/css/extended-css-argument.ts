@@ -757,6 +757,25 @@ export function findExtendedCssCloseParenOffset(ctx: ParserContext, start: numbe
 }
 
 /**
+ * Checks whether an opening parenthesis follows the name of an Extended CSS
+ * pseudo-class whose argument is not CSS, e.g. in `:xpath(//*[@id])`.
+ *
+ * @param source Source string.
+ * @param openParen Offset of the opening parenthesis.
+ *
+ * @returns Whether the argument is not CSS.
+ */
+export function isExtendedCssCall(source: string, openParen: number): boolean {
+    let nameStart = openParen;
+    while (nameStart > 0 && isIdentCodePoint(source.charCodeAt(nameStart - 1))) {
+        nameStart -= 1;
+    }
+
+    return source.charCodeAt(nameStart - 1) === CodePoint.Colon
+        && isExtendedCssPseudoClass(source, nameStart, openParen);
+}
+
+/**
  * Finds the closing parenthesis of a generic Extended CSS function nested in
  * a standard pseudo-class. Quoted arguments and `:xpath()` keep CSS and XPath
  * scanning respectively.
