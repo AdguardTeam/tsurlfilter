@@ -6,7 +6,6 @@
  * the reader of the CSS injection markers and the generator get the same answer.
  */
 
-import { REMOVE_PROPERTY } from '../converter/data/css';
 import {
     CHAR_APOSTROPHE,
     CHAR_BACKSLASH,
@@ -59,6 +58,13 @@ const URL_NAME = 'url';
  * Property that turns the debug mode of Extended CSS on.
  */
 const DEBUG_PROPERTY = 'debug';
+
+/**
+ * Known extended CSS property that is used to remove elements.
+ *
+ * @see {@link https://github.com/AdguardTeam/ExtendedCss#remove-pseudos}
+ */
+export const REMOVE_PROPERTY = 'remove';
 
 /**
  * Value that turns `remove` or `debug` on.
