@@ -1,5 +1,5 @@
 /**
- * @file Chunk tokenizer for AdGuard filter-list source text.
+ * @file Tokenizer for AdGuard filter-list source text.
  *
  * {@link Tokenizer} scans a string and writes a flat token stream into two
  * parallel typed arrays ({@link Tokenizer.types} and {@link Tokenizer.ends}).
@@ -10,10 +10,9 @@
  * - **Reusable** — call {@link Tokenizer.setSource} (or assign `source` /
  *   `offset` directly) and invoke {@link Tokenizer.tokenize} again without
  *   allocating new objects.
- * - **Chunk-aware** — unlike a line-based tokenizer the scanner never stops
- *   at newlines; it emits {@link TokenType.LineBreak} tokens and continues,
- *   which lets callers process whole multi-line sources or arbitrary streaming
- *   chunks in one pass.
+ * - **Not line-based** — it never stops at newlines; it emits
+ *   {@link TokenType.LineBreak} tokens and continues. Parsers of rules pass the
+ *   range of one rule to {@link Tokenizer.tokenizeRange}.
  *
  * ### Token encoding
  *
@@ -106,7 +105,7 @@ const ACT_NONASCII = 8; // 0x80–0xFF → TokenType.NonAscii (4)
 // Direct-emit threshold: action >= 10 → stored value IS the TokenType
 
 /**
- * Chunk tokenizer for AdGuard filter-list source text.
+ * Tokenizer for AdGuard filter-list source text.
  *
  * @example
  * ```typescript
@@ -149,8 +148,9 @@ export class Tokenizer {
     public offset: number;
 
     /**
-     * Maximum number of tokens that {@link types} and {@link ends} can hold.
-     * Scanning stops when `tokenCount` reaches this value.
+     * Number of tokens that {@link types} and {@link ends} can hold now.
+     * Scanning stops when `tokenCount` reaches this value, see
+     * {@link growCapacity}.
      */
     private capacity: number;
 
@@ -194,9 +194,8 @@ export class Tokenizer {
      * The static dispatch tables are initialised on the first instantiation
      * and reused by all subsequent instances.
      *
-     * @param capacity Maximum number of tokens to store per {@link tokenize}
-     *   call.  Choose a value large enough for the longest input you expect
-     *   to process in a single pass.
+     * @param capacity Initial number of tokens that the buffers hold. Use
+     *   {@link tokenizeRange} for a longer input, it grows the buffers.
      */
     constructor(capacity: number) {
         this.source = '';
@@ -472,28 +471,40 @@ export class Tokenizer {
      * @param start Inclusive start offset.
      * @param end Exclusive end offset.
      * @param grow Whether the buffers may grow.
+     * @param reportedOffset Offset for the message of a capacity error. Without
+     *   it, the message has no offset.
      *
      * @returns Number of tokens in the range.
      *
      * @throws CapacityOverflowError if the range has more tokens than the hard cap.
      * @throws Error if the buffers are too small and `grow` is `false`.
      */
-    public tokenizeRange(source: string, start = 0, end = source.length, grow = true): number {
+    public tokenizeRange(
+        source: string,
+        start = 0,
+        end = source.length,
+        grow = true,
+        reportedOffset?: number,
+    ): number {
         this.source = source;
         this.offset = start;
         this.tokenize(end);
 
         while (this.offset < end) {
             if (!grow) {
-                throw new Error(
-                    `Rule at offset ${start} exceeds the token capacity of ${this.capacity} tokens`,
-                );
+                const rule = reportedOffset === undefined ? 'Rule' : `Rule at offset ${reportedOffset}`;
+                throw new Error(`${rule} exceeds the token capacity of ${this.capacity} tokens`);
             }
 
             // `Math.max` lets an empty buffer grow as well.
             const requested = Math.min(Math.max(this.capacity * 2, 1), MAX_TOKEN_CAPACITY);
             if (requested <= this.capacity) {
-                throw new CapacityOverflowError(REGION_TOKENS, MAX_TOKEN_CAPACITY + 1, MAX_TOKEN_CAPACITY, start);
+                throw new CapacityOverflowError(
+                    REGION_TOKENS,
+                    MAX_TOKEN_CAPACITY + 1,
+                    MAX_TOKEN_CAPACITY,
+                    reportedOffset,
+                );
             }
 
             this.growCapacity(requested);
@@ -528,8 +539,7 @@ export class Tokenizer {
      * Release any extra memory grown during previous parses.
      *
      * Shrinks `types` and `ends` back to the capacity supplied to the
-     * constructor and resets `tokenCount`, `offset`, and `source`. No-op
-     * if the buffers were never grown.
+     * constructor and clears the result of the last {@link tokenize} call.
      */
     public reset(): void {
         if (this.capacity !== this.defaultCapacity) {
@@ -538,6 +548,7 @@ export class Tokenizer {
             this.capacity = this.defaultCapacity;
         }
         this.tokenCount = 0;
+        this.lineBreakOffset = -1;
         this.offset = 0;
         this.source = '';
     }

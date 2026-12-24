@@ -1,6 +1,6 @@
 /* eslint-disable no-param-reassign */
 import { type FilterList } from '../nodes';
-import { EMPTY, LF } from '../utils/constants';
+import { BOM, EMPTY, LF } from '../utils/constants';
 
 import { BaseGenerator } from './base-generator';
 import { RuleGenerator } from './rule-generator';
@@ -19,7 +19,7 @@ export class FilterListGenerator extends BaseGenerator {
      * @returns Serialized filter list.
      */
     public static generate(ast: FilterList, tolerant = true): string {
-        let result = EMPTY;
+        let result = ast.byteOrderMark ? BOM : EMPTY;
 
         for (let i = 0; i < ast.children.length; i += 1) {
             const rule = ast.children[i];

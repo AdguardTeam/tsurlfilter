@@ -602,8 +602,15 @@ export interface FilterList extends Node {
     children: AnyRule[];
 
     /**
+     * Whether the text starts with a byte order mark. The mark is not part of
+     * the first rule. Generated text starts with the mark if it is `true`.
+     */
+    byteOrderMark?: boolean;
+
+    /**
      * Whether a line break follows the last line. Generated text ends with a
-     * line feed if it is `true`.
+     * line feed if it is `true`. A list without rules has no last line, so the
+     * flag has no effect there.
      */
     trailingLineBreak?: boolean;
 }

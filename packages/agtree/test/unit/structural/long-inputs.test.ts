@@ -4,6 +4,7 @@
 
 import { describe, expect, it } from 'vitest';
 
+import { NodeType } from '../../../src/nodes';
 import { CosmeticRuleSeparatorUtils } from '../../../src/utils/cosmetic-rule-separator';
 import { fromAst } from '../../cases/_facts';
 import { generateRule, parseAst } from '../../helpers/parse';
@@ -15,13 +16,23 @@ describe('rules with more than 1,024 tokens', () => {
         expect(generateRule(parseAst(rule))).toBe(rule);
     });
 
-    it('keeps the whole selector and declaration list of a uBO CSS injection', () => {
-        const selector = Array.from({ length: 700 }, (_, index) => `.a${index}`).join(' > ');
-        const declarations = Array.from({ length: 700 }, (_, index) => `--a${index}: ${index}`).join('; ');
-        const rule = `example.com##${selector}:style(${declarations})`;
+    it.each([
+        ['declaration value', 'example.com##.a:style(color: WORDS)'],
+        ['attribute selector', 'example.com##[title="WORDS"]:style(color: red)'],
+    ])('keeps and parses a long %s of a uBO CSS injection', (_, template) => {
+        const words = Array.from({ length: 600 }, (__, index) => `v${index}`).join(' ');
+        const rule = template.replace('WORDS', words);
+        const ast = parseAst(rule, { bodies: { selectors: true, declarations: true } });
+
         expect(generateRule(parseAst(rule))).toBe(rule);
-        expect(generateRule(parseAst(rule, { bodies: { selectors: true, declarations: true } })))
-            .toContain('--a699: 699');
+        expect(generateRule(ast)).toBe(rule);
+        // A body that is kept as raw text would hide a cut
+        expect(ast).toMatchObject({
+            body: {
+                selectorList: { type: NodeType.SelectorList },
+                declarationList: { type: NodeType.CssDeclarationList },
+            },
+        });
     });
 
     it('finds a separator after many domains', () => {

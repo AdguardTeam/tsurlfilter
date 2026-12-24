@@ -157,6 +157,15 @@ describe('changelog diff guard', () => {
         expect(compareCaseSources(baseSource, 'const cases = [] satisfies Case[];')).toEqual(['net-basic-001']);
     });
 
+    it('reads a raw string as its text', () => {
+        const withInput = (input: string): string => baseSource.replace("input: '||example.com^'", `input: ${input}`);
+        const raw = withInput('String.raw`\\/a\\n/`');
+
+        expect(raw).toContain('String.raw');
+        expect(compareCaseSources(raw, withInput("'\\\\/a\\\\n/'"))).toEqual([]);
+        expect(compareCaseSources(raw, withInput("'/a\\n/'"))).toEqual(['net-basic-001']);
+    });
+
     it('compares enum values in expectations', () => {
         const withValidation = baseSource.replace(
             "        facts: { kind: 'Network',",

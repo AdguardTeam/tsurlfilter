@@ -50,9 +50,9 @@ export class RuleCategorizer {
      * buffers. Reuse a single instance across many `categorize()` calls for
      * optimal performance.
      *
-     * @param tokenCapacity Maximum number of tokens to support per rule.
-     *   Defaults to 1024, which is sufficient for virtually all real-world
-     *   filter rules.
+     * @param tokenCapacity Initial number of tokens that the buffers hold. They
+     *   grow for a longer rule. Defaults to 1024, which is sufficient for
+     *   virtually all real-world filter rules.
      */
     constructor(tokenCapacity = 1024) {
         this.tokenizer = new Tokenizer(tokenCapacity);

@@ -1,9 +1,9 @@
 /**
- * @file FilterListScanner — chunked structural scanning of filter lists.
+ * @file FilterListScanner — structural scanning of filter lists.
  *
- * Tokenizes the source in chunks, finds rule boundaries via
- * `TokenType.LineBreak` tokens, and runs the structural parser for each
- * complete rule. Invokes a callback with the populated `ParserContext`.
+ * Splits the source into lines, then tokenizes the rule of every line and runs
+ * the structural parser for it. Invokes a callback with the populated
+ * `ParserContext`.
  *
  * Scanning does not allocate on the common path. The callback may allocate,
  * and `collectRegexValueRegions()` allocates a small region array while
@@ -53,7 +53,8 @@ import { findRuleEnd, findRuleStart } from '../utils/rule-range';
 const ERR_DATA_BUFFER_OVERFLOW = 'Parser data buffer overflow: rule too large for current capacity';
 
 /**
- * Most rules are 5–50 tokens; 2048 fits ~40–100 complete rules per chunk.
+ * Initial number of tokens that the buffers hold. Most rules have 5–50 tokens,
+ * and the buffers grow for a longer one.
  */
 const DEFAULT_TOKEN_CAPACITY = 2048;
 
@@ -61,25 +62,27 @@ const DEFAULT_TOKEN_CAPACITY = 2048;
  * Callback type for the scanner.
  *
  * @param kind Structural classification of the rule.
- * @param ruleStart Source offset where rule text starts (inclusive).
- * @param ruleEnd Source offset where rule text ends (exclusive of newline).
+ * @param lineStart Source offset where the line of the rule starts. White space
+ *   before the rule is part of the line.
+ * @param lineEnd Source offset where the line ends, without its line break.
+ *   White space after the rule is part of the line.
  * @param ctx Parser context with `ctx.data` populated for this rule.
  *   Only valid during the callback — will be overwritten on the next rule.
  */
 export type ScanCallback = (
     kind: RuleKind,
-    ruleStart: number,
-    ruleEnd: number,
+    lineStart: number,
+    lineEnd: number,
     ctx: ParserContext,
 ) => void;
 
 /**
  * Callback type for empty lines.
  *
- * @param ruleStart Source offset where the empty line starts.
- * @param ruleEnd Source offset where the empty line ends.
+ * @param lineStart Source offset where the empty line starts.
+ * @param lineEnd Source offset where the empty line ends, without its line break.
  */
-export type EmptyLineCallback = (ruleStart: number, ruleEnd: number) => void;
+export type EmptyLineCallback = (lineStart: number, lineEnd: number) => void;
 
 /**
  * Callback type for per-rule parse failures.
@@ -89,18 +92,18 @@ export type EmptyLineCallback = (ruleStart: number, ruleEnd: number) => void;
  * - an AST builder invoked from the rule callback throws,
  * - a parser buffer overflows its hard cap.
  *
- * The rule's source range is passed so the caller can construct an
+ * The range of the line is passed so the caller can construct an
  * `InvalidRule` node. If the callback itself throws, the exception propagates
  * out of `scan()` (and out of `FilterListPipeline.parse()`).
  *
  * @param error The thrown error.
- * @param ruleStart Source offset where the rule starts.
- * @param ruleEnd Source offset where the rule ends (exclusive of newline).
+ * @param lineStart Source offset where the line of the rule starts.
+ * @param lineEnd Source offset where the line ends, without its line break.
  */
 export type ScanErrorCallback = (
     error: unknown,
-    ruleStart: number,
-    ruleEnd: number,
+    lineStart: number,
+    lineEnd: number,
 ) => void;
 
 /**
@@ -115,19 +118,19 @@ export type ScanErrorCallback = (
  * @example
  * ```typescript
  * const scanner = new FilterListScanner();
- * scanner.scan(source, (info, ctx) => {
- *     console.log(info.kind, info.ruleStart, info.ruleEnd);
+ * scanner.scan(source, (kind, lineStart, lineEnd) => {
+ *     console.log(kind, source.slice(lineStart, lineEnd));
  * }, () => {});
  * ```
  */
 export class FilterListScanner {
     /**
-     * Tokenizer instance (small-capacity chunk buffer).
+     * Tokenizer instance (reused per rule).
      */
     private tokenizer: Tokenizer;
 
     /**
-     * Parser context (standard single-rule capacity, reused per rule).
+     * Parser context (reused per rule).
      */
     private ctx: ParserContext;
 
@@ -180,7 +183,7 @@ export class FilterListScanner {
      * For each rule:
      * 1. Tokenizes the line without its padding (reuses buffer)
      * 2. Runs the structural parser (populates `ctx.data`)
-     * 3. Invokes `onRule(info, ctx)` — caller reads `ctx.data` NOW.
+     * 3. Invokes `onRule(kind, lineStart, lineEnd, ctx)` — caller reads `ctx.data` NOW.
      * 4. `ctx.data` is overwritten on the next rule.
      *
      * Empty lines invoke `onEmptyLine` instead of `onRule`.
@@ -246,7 +249,7 @@ export class FilterListScanner {
         const { tokenizer, ctx } = this;
 
         try {
-            const tokenCount = tokenizer.tokenizeRange(source, start, end, this.grow);
+            const tokenCount = tokenizer.tokenizeRange(source, start, end, this.grow, lineStart);
             initParserContext(ctx, source, tokenizer, start);
 
             const kind = StructuralRuleParser.parse(ctx, 0, tokenCount, 0, options);

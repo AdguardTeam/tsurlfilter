@@ -42,7 +42,7 @@ import {
 } from '../parser/cosmetic/constants';
 import { isHostRuleCandidate } from '../parser/host-candidate';
 import { RuleKind } from '../parser/rule';
-import { CR, LF } from '../utils/constants';
+import { BOM, CR, LF } from '../utils/constants';
 import { asError } from '../utils/error';
 import { SYNTAX_ALL, SYNTAX_UNKNOWN } from '../utils/syntax-flags';
 
@@ -88,7 +88,8 @@ export class FilterListPipeline {
      *
      * Every line is a child, also an empty or an invalid one. LF, CRLF and a
      * lone CR end a line. A line break at the end of the source starts no new
-     * line, and an empty source has no lines.
+     * line, and an empty source has no lines. A byte order mark at the start of
+     * the source is not part of the first rule, `byteOrderMark` keeps it.
      *
      * @param source Full filter list source string.
      * @param options Parse options (location, tolerant mode, etc.).
@@ -103,22 +104,22 @@ export class FilterListPipeline {
 
         this.scanner.scan(
             source,
-            (kind: RuleKind, ruleStart: number, ruleEnd: number, ctx: ParserContext) => {
+            (kind: RuleKind, lineStart: number, lineEnd: number, ctx: ParserContext) => {
                 // Errors thrown here (AST builder errors, capacity overflows)
                 // are routed to the scanner's `onRuleError` callback in tolerant
                 // mode, or propagate out of `parse()` in strict mode.
-                children.push(FilterListPipeline.buildRuleAst(kind, ruleStart, ruleEnd, ctx, options));
+                children.push(FilterListPipeline.buildRuleAst(kind, lineStart, lineEnd, ctx, options));
             },
-            (ruleStart: number, ruleEnd: number) => {
-                children.push(FilterListPipeline.createEmptyRule(ruleStart, ruleEnd, options));
+            (lineStart: number, lineEnd: number) => {
+                children.push(FilterListPipeline.createEmptyRule(lineStart, lineEnd, options));
             },
             tolerant
-                ? (e: unknown, ruleStart: number, ruleEnd: number) => {
-                    options?.onParseError?.(e, ruleStart, ruleEnd);
+                ? (e: unknown, lineStart: number, lineEnd: number) => {
+                    options?.onParseError?.(e, lineStart, lineEnd);
                     children.push(FilterListPipeline.createInvalidRule(
                         source,
-                        ruleStart,
-                        ruleEnd,
+                        lineStart,
+                        lineEnd,
                         asError(e),
                         options,
                     ));
@@ -134,8 +135,8 @@ export class FilterListPipeline {
      * Build an AST node from a scanned rule's ctx.data.
      *
      * @param kind Structural classification of the rule.
-     * @param ruleStart Source start offset.
-     * @param ruleEnd Source end offset.
+     * @param lineStart Source offset where the line of the rule starts.
+     * @param lineEnd Source offset where the line ends, without its line break.
      * @param ctx Parser context with populated data.
      * @param options Parse options.
      *
@@ -143,8 +144,8 @@ export class FilterListPipeline {
      */
     private static buildRuleAst(
         kind: RuleKind,
-        ruleStart: number,
-        ruleEnd: number,
+        lineStart: number,
+        lineEnd: number,
         ctx: ParserContext,
         options?: FilterListParseOptions,
     ): AnyRule {
@@ -154,8 +155,8 @@ export class FilterListPipeline {
         if (kind === RuleKind.Network && options?.ignoreNetwork) {
             return FilterListPipeline.createIgnoredRule(
                 source,
-                ruleStart,
-                ruleEnd,
+                lineStart,
+                lineEnd,
                 RuleCategory.Network,
                 options,
             );
@@ -163,8 +164,8 @@ export class FilterListPipeline {
         if (kind === RuleKind.Cosmetic && options?.ignoreCosmetic) {
             return FilterListPipeline.createIgnoredRule(
                 source,
-                ruleStart,
-                ruleEnd,
+                lineStart,
+                lineEnd,
                 RuleCategory.Cosmetic,
                 options,
             );
@@ -174,8 +175,8 @@ export class FilterListPipeline {
             case RuleKind.Comment: {
                 const result = CommentAstBuilder.parse(source, ctx.data, 0, options);
                 if (options?.isLocIncluded) {
-                    result.start = ruleStart;
-                    result.end = ruleEnd;
+                    result.start = lineStart;
+                    result.end = lineEnd;
                 }
                 return result;
             }
@@ -186,7 +187,7 @@ export class FilterListPipeline {
                 // line (F-010): `127.0.0.1 example.com` is a `HostRule` with
                 // the option enabled and a `NetworkRule` otherwise.
                 if (options?.parseHostRules && isHostRuleCandidate(ctx)) {
-                    const hostRule = HostRuleAstBuilder.parse(source, options, ruleStart, ruleEnd);
+                    const hostRule = HostRuleAstBuilder.parse(source, options, lineStart, lineEnd);
                     if (hostRule) {
                         return hostRule;
                     }
@@ -194,8 +195,8 @@ export class FilterListPipeline {
 
                 const result = NetworkRuleAstBuilder.parse(source, ctx.data, 0, options);
                 if (options?.isLocIncluded) {
-                    result.start = ruleStart;
-                    result.end = ruleEnd;
+                    result.start = lineStart;
+                    result.end = lineEnd;
                 }
                 return result;
             }
@@ -204,8 +205,8 @@ export class FilterListPipeline {
                 const { data, maxMods, maxDomains } = ctx;
                 const result = FilterListPipeline.dispatchCosmetic(source, data, 0, maxMods, maxDomains, options, ctx);
                 if (options?.isLocIncluded) {
-                    result.start = ruleStart;
-                    result.end = ruleEnd;
+                    result.start = lineStart;
+                    result.end = lineEnd;
                 }
                 return result;
             }
@@ -326,8 +327,8 @@ export class FilterListPipeline {
      * Create an InvalidRule node from an error.
      *
      * @param source Full source string.
-     * @param ruleStart Start offset of the rule in `source`.
-     * @param ruleEnd End offset of the rule in `source`.
+     * @param lineStart Source offset where the line of the rule starts.
+     * @param lineEnd Source offset where the line ends, without its line break.
      * @param error The error that occurred.
      * @param options Parse options.
      *
@@ -335,8 +336,8 @@ export class FilterListPipeline {
      */
     private static createInvalidRule(
         source: string,
-        ruleStart: number,
-        ruleEnd: number,
+        lineStart: number,
+        lineEnd: number,
         error: Error,
         options?: FilterListParseOptions,
     ): InvalidRule {
@@ -346,19 +347,19 @@ export class FilterListPipeline {
             message: error.message,
         };
         if (options?.isLocIncluded) {
-            errNode.start = ruleStart;
-            errNode.end = ruleEnd;
+            errNode.start = lineStart;
+            errNode.end = lineEnd;
         }
         const result: InvalidRule = {
             type: NodeType.InvalidRule,
             category: RuleCategory.Invalid,
             syntax: SYNTAX_UNKNOWN,
-            raw: source.slice(ruleStart, ruleEnd),
+            raw: source.slice(lineStart, lineEnd),
             error: errNode,
         };
         if (options?.isLocIncluded) {
-            result.start = ruleStart;
-            result.end = ruleEnd;
+            result.start = lineStart;
+            result.end = lineEnd;
         }
         return result;
     }
@@ -412,6 +413,7 @@ export class FilterListPipeline {
         const result: FilterList = {
             type: NodeType.FilterList,
             children,
+            byteOrderMark: source.startsWith(BOM),
             trailingLineBreak: source.endsWith(LF) || source.endsWith(CR),
         };
         if (options?.isLocIncluded) {

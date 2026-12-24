@@ -58,8 +58,9 @@ export class PositionProvider {
                     : i + 1;
 
                 if (sourceCode[i] === CR && sourceCode[i + 1] === LF) {
-                    // Skip the '\n' in a '\r\n' sequence
+                    // Skip the '\n' in a '\r\n' sequence. It is on the line that it ends.
                     i += 1;
+                    this.offsetToLine[i] = currentLine - 1;
                 }
             }
         }
