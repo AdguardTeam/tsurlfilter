@@ -399,7 +399,7 @@ export class QuoteUtils {
                 }
 
                 // An escaped backslash does not escape the next character
-                if (!isEscaping && char === ESCAPE_CHARACTER && selector[i + 1] === ESCAPE_CHARACTER) {
+                if (char === ESCAPE_CHARACTER && selector[i + 1] === ESCAPE_CHARACTER) {
                     buffer.push(char);
                     i += 1;
                 }
