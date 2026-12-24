@@ -287,8 +287,7 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - `QuoteUtils.escapeUnescapedOccurrences()` and
   `QuoteUtils.unescapeSingleEscapedOccurrences()` count the backslashes before a
   character. So the generator keeps values such as `[a="x\\"]` and `a\\\,b`.
-- `!+ PLATFORM()` and escaped commas in the parameters of a hint, e.g.
-  `!+ PLATFORM(a\,b)`, are generated without changes.
+- `!+ PLATFORM()` is generated without changes.
 - The range of a syntax error never ends after the end of the rule.
 - `:matches-path()` after a uBlock Origin scriptlet, e.g.
   `##+js(aopr, a):matches-path(/page)`, is a modifier of the rule and not a part
@@ -582,13 +581,6 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - CSS declaration lists longer than `DEFAULT_MAX_DECLARATIONS` (16) no longer
   abort conversion: the declaration sub-parser signals capacity overflow via
   `ctx.status`, and the AST builders fall back to raw declaration nodes.
-- Rules with many `)` in a `:matches-path()` regexp, many `/[` in a `[$path=…]`
-  modifier, or many escaped quotes or commas in arguments no longer take
-  quadratic time to parse.
-- The parse result no longer depends on the configured parser capacity, e.g.
-  uBlock Origin modifiers no longer overwrite the domains of a rule when
-  `itemCapacity` is 1, and a configured capacity no longer lowers the documented
-  limits of long lists.
 
 ### Security
 
