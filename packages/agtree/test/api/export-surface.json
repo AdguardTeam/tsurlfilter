@@ -1662,7 +1662,13 @@
             "collectRegexValueRegions": {
                 "kind": "function"
             },
+            "findLineEnd": {
+                "kind": "function"
+            },
             "findNetworkRuleSeparatorIndex": {
+                "kind": "function"
+            },
+            "firstLineStart": {
                 "kind": "function"
             },
             "getBitCount": {
@@ -1675,6 +1681,9 @@
                 "kind": "function"
             },
             "isModifierListStart": {
+                "kind": "function"
+            },
+            "skipLineBreak": {
                 "kind": "function"
             }
         },
@@ -2047,11 +2056,14 @@
             "cloneUboSelector": "function",
             "cloneValue": "function",
             "collectRegexValueRegions": "function",
+            "findLineEnd": "const",
             "findNetworkRuleSeparatorIndex": "function",
+            "firstLineStart": "const",
             "getBitCount": "function",
             "getCssInjectionMarkers": "function",
             "hasNativeCssPseudoClass": "const",
-            "isModifierListStart": "function"
+            "isModifierListStart": "function",
+            "skipLineBreak": "const"
         },
         "./walker": {
             "AnyWalkNode": "type",

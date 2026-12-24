@@ -44,6 +44,9 @@ export {
     QuoteType,
     QuoteUtils,
 } from './quotes';
+export { findLineEnd } from './lines/find-line-end';
+export { firstLineStart } from './lines/first-line-start';
+export { skipLineBreak } from './lines/skip-line-break';
 export { type Position, PositionProvider } from './position-provider';
 export { hasNativeCssPseudoClass } from './css';
 export { RuleCategorizer } from './categorizer';
