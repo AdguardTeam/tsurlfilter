@@ -54,7 +54,7 @@ export class JsInjectionAstBuilder {
      * @param source Source string.
      * @param data Int32Array with parsed data.
      * @param dataOffset Offset within `data` where the cosmetic rule header starts.
-     * @param maxMods Maximum number of modifiers (for computing domain offset).
+     * @param maxMods Number of modifier records that `data` can hold (for computing domain offset).
      * @param options Parse options.
      *
      * @returns JsInjectionRule AST node.

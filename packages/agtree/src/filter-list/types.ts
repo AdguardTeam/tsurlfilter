@@ -3,34 +3,8 @@
  */
 
 import type { ParseOptions } from '../ast-builder/options';
-import type { RuleKind } from '../parser/classifier';
 
 import type { ScanErrorCallback } from './scanner';
-
-/**
- * Information about a scanned rule, passed to the scanner callback.
- *
- * The `ParserContext.data` buffer is populated with the structural parse
- * result for this rule and is only valid during the callback invocation.
- */
-export interface ScannedRuleInfo {
-    /**
-     * Structural classification of the rule.
-     */
-    kind: RuleKind;
-
-    /**
-     * Source offset where the line of the rule starts. White space before the
-     * rule is part of the line.
-     */
-    lineStart: number;
-
-    /**
-     * Source offset where the line of the rule ends, without its line break.
-     * White space after the rule is part of the line.
-     */
-    lineEnd: number;
-}
 
 /**
  * Options for `FilterListPipeline.parse()`.

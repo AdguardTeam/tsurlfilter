@@ -10,6 +10,7 @@ import {
 import { RE2 } from '@adguard/re2-wasm';
 import { SimpleRegex } from '@adguard/tsurlfilter';
 
+import { RuleActionType } from '../../../src/declarative-rule/rule-action';
 import { type RuleCondition } from '../../../src/declarative-rule/rule-condition';
 import {
     EmptyDomainsError,
@@ -84,6 +85,18 @@ describe('FilterConverter', () => {
             expect(declarativeRules[0].condition.urlFilter).toBe('||example.org^');
             expect(errors).toBeDefined();
             expect(limitations).toBeDefined();
+        });
+
+        it.each([
+            ['||example.org^', RuleActionType.Block],
+            ['@@||example.org^', RuleActionType.Allow],
+        ])('converts %s after a byte order mark', async (rule, type) => {
+            const [{ ruleset }] = await converter.convert([createFilter([`\uFEFF${rule}`])]);
+
+            const declarativeRules = ruleset.getDeclarativeRules();
+            expect(declarativeRules).toHaveLength(1);
+            expect(declarativeRules[0].condition.urlFilter).toBe('||example.org^');
+            expect(declarativeRules[0].action.type).toBe(type);
         });
 
         it('converts a non-ASCII path to an ASCII-only urlFilter', async () => {
