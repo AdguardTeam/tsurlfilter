@@ -4214,7 +4214,8 @@ const cases: Case[] = [
         },
         conversion: {
             target: ConversionTarget.AdGuard,
-            error: true,
+            output: ['example.com#$#@media not (min-width: 800px) { .ad { display: none !important; } }'],
+            isConverted: true,
         },
         roundTripKnown: KnownIssue.V6Architecture,
         dialects: {

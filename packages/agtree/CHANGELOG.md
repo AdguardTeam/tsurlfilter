@@ -280,14 +280,15 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   property with an `undefined` value.
 - `:matches-media()` converts to an AdGuard CSS injection rule with a media
   query, e.g. `##.ad:matches-media(print)` to
-  `#$#@media print { .ad { display: none !important; } }`.
+  `#$#@media print { .ad { display: none !important; } }`. The negated operator
+  converts to `@media not`.
 - **BREAKING:** conversion to AdGuard syntax reports an error instead of
   returning a rule that does not work or has another meaning. This includes
   redirect resources without an AdGuard equivalent, e.g. `$redirect=unknown`,
   the `:others()` and `:watch-attr()` operators, negated aliases such as
-  `$~inline-script`, negated domains or paths before `##^responseheader()`, a
-  `[min-length]` greater than `[max-length]`, and more than one `$domain` in the
-  result, e.g. for `$domain=example.com,from=example.org`.
+  `$~inline-script` or `$~ehide`, negated domains or paths before `##^responseheader()`, a
+  `[min-length]` greater than `[max-length]`, and more than one `$domain`,
+  e.g. `$domain=example.com,from=example.org`.
 - **BREAKING:** uBlock Origin and Adblock Plus scriptlets without an AdGuard
   equivalent, e.g. `##+js(foo)`, are reported as conversion errors. This
   includes scriptlets that only have a trusted counterpart, e.g. `##+js(rpnt)`.
@@ -298,6 +299,11 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - `$from` converts to `$domain`.
 - `[-ext-abp-has="…"]` converts to `:has()`, and
   `@@||example.com^$csp,inline-script` converts to `@@||example.com^$csp`.
+- `:matches-path()` with a `[`, `]` or `,` in a plain path converts to a valid
+  `[$path=…]`, e.g. `##.ad:matches-path(/a,b)` to `[$path=/\\/a\,b/]##.ad`.
+- Rules that AdGuard converts to a trusted scriptlet, e.g.
+  `#$#replace-argument foo 0 a`, report an error when they are converted to
+  uBlock Origin syntax.
 - Regular expressions in `[$path=…]` convert to `:matches-path()` without doubled
   escapes.
 - `! Diff-Path:`, `! Diff-Expires:` and `! Redirect:` are parsed as
@@ -490,7 +496,7 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   left unterminated keeps its raw text.
 - uBO→ADG conversion preserves a scriptlet parameter whose closing quote is
   escaped, so `lnk2.cc##+js(aeld, , '\')` becomes
-  `lnk2.cc#%#//scriptlet('ubo-aeld', '', '\')`.
+  `lnk2.cc#%#//scriptlet("ubo-aeld", "", "'\'")`.
 - `RuleParserPipeline.parseRange` rejects a non-zero `dataOffset` for cosmetic
   rules instead of producing a rule with an empty selector and no domains.
 - A parameter list with more than 32 entries (`!#safari_cb_affinity(...)`,

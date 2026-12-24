@@ -30,6 +30,21 @@ const CONVERTED: [input: string, output: string][] = [
         'example.com##.ad:matches-media((min-width: 800px)):style(color: red !important;)',
         'example.com#$#@media (min-width: 800px) { .ad { color: red !important; } }',
     ],
+    [
+        'example.com##.ad:not(:matches-media((min-width: 800px)))',
+        'example.com#$#@media not (min-width: 800px) { .ad { display: none !important; } }',
+    ],
+
+    // :matches-path()
+    ['example.com##.ad:matches-path(/foo-bar.html)', '[$path=/foo-bar.html]example.com##.ad'],
+    ['example.com##.ad:matches-path(foo]bar)', String.raw`[$path=/foo\\\]bar/]example.com##.ad`],
+    ['example.com##.ad:matches-path(/a,b)', String.raw`[$path=/\\/a\,b/]example.com##.ad`],
+    [String.raw`example.com##.ad:matches-path(a\\)`, String.raw`[$path=/a\\\\\\\\/]example.com##.ad`],
+    ['example.com##.ad:not(:matches-path(a,b))', String.raw`[$path=/^((?!a\,b).)*$/]example.com##.ad`],
+
+    // AdGuard modifiers on an HTML filtering rule of uBO
+    ['[$path=/x]example.com##^script:contains(x)', '[$path=/x]example.com$$script:contains(/x/i)'],
+    ['[$domain=example.com]example.com##^div', '[$domain=example.com]example.com$$div'],
 
     // Scriptlets
     ['example.com##+js(aopr, a):matches-path(/page)', "[$path=/page]example.com#%#//scriptlet('ubo-aopr', 'a')"],
@@ -47,6 +62,12 @@ const CONVERTED: [input: string, output: string][] = [
     // Network modifiers
     ['||example.com^$3p,popunder', '||example.com^$third-party,popunder'],
     ['@@||example.com^$csp,inline-script', '@@||example.com^$csp'],
+
+    // Aliases of network modifiers
+    ['||example.com^$~doc', '||example.com^$~document'],
+    ['||example.com^$~css,~1p', '||example.com^$~stylesheet,third-party'],
+    ['||example.com^$from=~a.com', '||example.com^$domain=~a.com'],
+    ['||example.com^$_,3p,____', '||example.com^$_,third-party,____'],
 
     // HTML filtering
     ['example.com##^script:has-text(x)', 'example.com$$script:contains(/x/i)'],
@@ -74,7 +95,6 @@ const CONVERTED: [input: string, output: string][] = [
 
 const FAILED: string[] = [
     // Operators
-    'example.com##.ad:not(:matches-media((min-width: 800px)))',
     'example.com##.ad:matches-media((min-width: 800px)):has-text(a)',
     'example.com##.ad:matches-media((min-width: 800px)):has-text(a):style(color: red)',
     'example.com##.ad:matches-media((min-width: 800px)):remove()',
@@ -90,8 +110,12 @@ const FAILED: string[] = [
     // Scriptlets
     'example.com##+js(unknownname)',
     'example.com##+js()',
+    String.raw`example.com##+js(aeld, , \)`,
+    String.raw`example.com##+js(aeld, a\\\)`,
+    String.raw`example.com##+js(aeld, a\\'b)`,
     'example.com#$#unknown-snippet a',
     'example.com#$#log a; unknown-snippet b',
+    'example.com#$#unknown-snippet b; log a',
 
     // Resources
     '||example.com^$script,redirect=outbrain-widget.js',
@@ -107,6 +131,12 @@ const FAILED: string[] = [
     '||example.com^$csp,inline-script',
     '||example.com^$domain=a.com,from=b.com',
     '||example.com^$domain=a.com,domain=b.com,css',
+    '||example.com^$domain=a.com,domain=b.com',
+    '||example.com^$~from=example.org',
+    '||example.com^$~ehide',
+    '||example.com^$~ghide',
+    '||example.com^$~shide',
+    '||example.com^$~queryprune',
 
     // HTML filtering and header removal
     'example.org$$script[min-length="9000"][max-length="1000"]',
@@ -120,7 +150,62 @@ const FAILED: string[] = [
     "example.com#?#div:xpath(//div[contains(text(),')]):style(content:'x')",
 ];
 
+/**
+ * Rules that need no conversion.
+ */
+const UNCHANGED: string[] = [
+    '||example.com^$noop',
+    '||example.com^$_',
+    '||example.com^$____,script',
+    '||example.com^$matchcase',
+    '||example.com^$domain=a.com',
+];
+
+/**
+ * Converts a rule in one of the three ways.
+ *
+ * @param convert Returns the text of the converted rules or throws an error.
+ *
+ * @returns Text of the converted rules or the message of the error.
+ */
+const getOutcome = (convert: () => string): string => {
+    try {
+        return convert();
+    } catch (error) {
+        return (error as Error).message;
+    }
+};
+
 describe('exact conversion to AdGuard', () => {
+    test.each(UNCHANGED)('leaves %s as it is', (input) => {
+        expect(RawRuleConverter.convertToAdg(input)).toEqual({ result: [input], isConverted: false });
+    });
+
+    // Backslashes and quotes at the end or in the middle of an argument
+    const scriptletRules = ['', 'a'].flatMap((start) => ['\\', '\\\\', '\\\\\\'].flatMap((escapes) => {
+        return ['', 'b', "'", "'b", '"', '"b', '`', ')'].flatMap((end) => ['', ', c'].map((next) => {
+            return `example.com##+js(aeld, ${start}${escapes}${end}${next})`;
+        }));
+    }));
+
+    test.each([
+        ...CONVERTED.map(([input]) => input),
+        ...FAILED,
+        ...UNCHANGED,
+        ...scriptletRules,
+    ])('gives the same result with the node, rule and list converter for %s', (input) => {
+        const raw = getOutcome(() => RawRuleConverter.convertToAdg(input).result.join('\n'));
+
+        expect(getOutcome(() => {
+            const { converted, errors } = RawFilterListConverter.convertToAdg(input);
+            return errors[0]?.message ?? converted;
+        })).toBe(raw);
+        expect(getOutcome(() => {
+            const rule = new RuleParserPipeline().parse(input, CONVERTER_PARSE_OPTIONS);
+            return RuleConverter.convertToAdg(rule).result.map((node) => RuleGenerator.generate(node)).join('\n');
+        })).toBe(raw);
+    });
+
     test.each(CONVERTED)('converts %s', (input, output) => {
         expect(RawRuleConverter.convertToAdg(input)).toEqual({ result: [output], isConverted: true });
         expect(RawFilterListConverter.convertToAdg(input)).toMatchObject({ converted: output, errors: [] });
