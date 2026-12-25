@@ -25,7 +25,7 @@ const ESCAPED_DOLLAR_SIGN = /\\\$/g;
  */
 export class RegExpSyntax {
     /**
-     * Replaces `\$` with `$`, as the AdGuard products do in the values of network rule modifiers.
+     * Replaces `\$` with `$`, as the AdGuard products do in the values of most modifiers, but not in `$app`.
      *
      * @param pattern Pattern in the value of a modifier.
      *
