@@ -52,6 +52,13 @@ describe('parseDomainList', () => {
         expect(last.exception).toBe(true);
     });
 
+    test('allows white space around the separator', () => {
+        expect(parseDomainList('example.com | ~example.org').children).toMatchObject([
+            { value: 'example.com', exception: false },
+            { value: 'example.org', exception: true },
+        ]);
+    });
+
     test('parses a negated regex domain as one exception item', () => {
         // F-001: the regex was split at the embedded `|`, so the exclusion
         // became two permitted literals.
@@ -93,6 +100,11 @@ describe('parseDomainList', () => {
             // No closing slash: the legacy validator sees the `||`.
             expect(() => parseDomainList('/(a||b', 0, '|')).toThrow('Empty value specified in the list');
         });
+
+        test('does not read the separators of the previous list', () => {
+            expect(() => parseDomainList('/a||')).toThrow('Empty value specified in the list');
+            expect(() => parseDomainList('/a|')).toThrow('Unclosed regexp literal, no closing delimiter found');
+        });
     });
 });
 
@@ -111,8 +123,19 @@ describe('parseAppList', () => {
     test('does not apply the regex-list exception to app lists', () => {
         // Apps never contain regexes, so the legacy list errors stay.
         expect(() => parseAppList('a||b')).toThrow('Empty value specified in the list');
+        expect(parseAppList('My App ~ Beta|x~~y|a~|b').children.map(({ value }) => value))
+            .toEqual(['My App ~ Beta', 'x~~y', 'a~', 'b']);
         expect(() => parseAppList('/(a||b)/')).toThrow('Empty value specified in the list');
     });
+});
+
+test.each([
+    ['GET~|POST', 'Exception marker cannot be followed by a separator'],
+    ['a~~b', 'Exception marker cannot be followed by another exception marker'],
+    ['a|b~', 'Exception marker must be followed by a value'],
+])('method and stealth option lists reject %s', (value, message) => {
+    expect(() => parseMethodList(value)).toThrow(message);
+    expect(() => parseStealthOptionList(value)).toThrow(message);
 });
 
 describe('parseMethodList', () => {

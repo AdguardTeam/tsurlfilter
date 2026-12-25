@@ -499,7 +499,7 @@ const cases: Case[] = [
             code: 'AdblockSyntaxError',
             at: 'body',
         },
-        known: KnownIssue.LibraryDefect,
+        known: KnownIssue.V6Architecture,
     },
     {
         id: 'doc-cosmetic-003',
@@ -509,7 +509,7 @@ const cases: Case[] = [
             code: 'AdblockSyntaxError',
             at: '@import',
         },
-        known: KnownIssue.LibraryDefect,
+        known: KnownIssue.V6Architecture,
     },
     {
         id: 'doc-cosmetic-004',
@@ -519,7 +519,7 @@ const cases: Case[] = [
             code: 'AdblockSyntaxError',
             at: '@font-face',
         },
-        known: KnownIssue.LibraryDefect,
+        known: KnownIssue.V6Architecture,
     },
     {
         id: 'doc-cosmetic-005',
@@ -529,7 +529,7 @@ const cases: Case[] = [
             code: 'AdblockSyntaxError',
             at: '@supports',
         },
-        known: KnownIssue.LibraryDefect,
+        known: KnownIssue.V6Architecture,
     },
     {
         id: 'doc-cosmetic-006',
@@ -539,7 +539,7 @@ const cases: Case[] = [
             code: 'AdblockSyntaxError',
             at: ';',
         },
-        known: KnownIssue.LibraryDefect,
+        known: KnownIssue.V6Architecture,
     },
     {
         id: 'doc-cosmetic-007',
@@ -679,7 +679,6 @@ const cases: Case[] = [
             isConverted: true,
             known: KnownIssue.LibraryDefect,
         },
-        factsKnown: KnownIssue.LibraryDefect,
         dialects: {
             adguard: {
                 error: {
@@ -715,7 +714,8 @@ const cases: Case[] = [
             domains: [],
             exception: true,
         },
-        factsKnown: KnownIssue.LibraryDefect,
+        roundTrip: 'whitespace',
+        roundTripOutput: '#@#.ad',
     },
     {
         id: 'doc-cosmetic-013',
@@ -725,7 +725,7 @@ const cases: Case[] = [
             code: 'AdblockSyntaxError',
             at: ' ',
         },
-        known: KnownIssue.LibraryDefect,
+        known: KnownIssue.V6Architecture,
     },
     {
         id: 'doc-cosmetic-014',
@@ -735,7 +735,7 @@ const cases: Case[] = [
             code: 'AdblockSyntaxError',
             at: ' ',
         },
-        known: KnownIssue.LibraryDefect,
+        known: KnownIssue.V6Architecture,
     },
     {
         id: 'doc-cosmetic-016',
@@ -745,7 +745,7 @@ const cases: Case[] = [
             code: 'AdblockSyntaxError',
             at: '~ ',
         },
-        known: KnownIssue.LibraryDefect,
+        known: KnownIssue.V6Architecture,
     },
     {
         id: 'doc-cosmetic-017',
@@ -755,7 +755,7 @@ const cases: Case[] = [
             code: 'AdblockSyntaxError',
             at: '()',
         },
-        known: KnownIssue.LibraryDefect,
+        known: KnownIssue.V6Architecture,
     },
     {
         id: 'doc-cosmetic-018',
@@ -811,7 +811,7 @@ const cases: Case[] = [
             code: 'AdblockSyntaxError',
             at: '+js',
         },
-        known: KnownIssue.LibraryDefect,
+        known: KnownIssue.V6Architecture,
     },
     {
         id: 'doc-cosmetic-023',
@@ -821,7 +821,7 @@ const cases: Case[] = [
             code: 'AdblockSyntaxError',
             at: '+js',
         },
-        known: KnownIssue.LibraryDefect,
+        known: KnownIssue.V6Architecture,
     },
     {
         id: 'doc-cosmetic-024',
@@ -831,7 +831,7 @@ const cases: Case[] = [
             code: 'AdblockSyntaxError',
             at: ':remove',
         },
-        known: KnownIssue.LibraryDefect,
+        known: KnownIssue.V6Architecture,
     },
     {
         id: 'doc-cosmetic-025',
@@ -847,14 +847,13 @@ const cases: Case[] = [
     {
         id: 'doc-cosmetic-026',
         input: '||example.com/path##anchor',
-        spec: ['NET-12'],
+        spec: ['NET-11'],
         facts: {
-            kind: 'Network',
-            type: 'NetworkRule',
+            kind: 'Cosmetic',
+            type: 'ElementHidingRule',
             syntax: 'Common',
-            pattern: '||example.com/path##anchor',
+            domains: ['||example.com/path'],
         },
-        factsKnown: KnownIssue.LibraryDefect,
     },
     {
         id: 'doc-cosmetic-027',
@@ -867,7 +866,6 @@ const cases: Case[] = [
             domains: [],
             exception: true,
         },
-        known: KnownIssue.LibraryDefect,
         dialects: {
             adguard: {
                 error: {
@@ -936,7 +934,6 @@ const cases: Case[] = [
             domains: [],
             args: ['x', 'b\\'],
         },
-        known: KnownIssue.LibraryDefect,
         dialects: {
             adguard: {
                 error: {
@@ -972,7 +969,7 @@ const cases: Case[] = [
             domains: [],
             args: ['set-constant', 'a', 'it,s'],
         },
-        factsKnown: KnownIssue.LibraryDefect,
+        factsKnown: KnownIssue.V6Architecture,
         dialects: {
             adguard: {
                 error: {
@@ -1137,7 +1134,7 @@ const cases: Case[] = [
             syntax: 'UblockOrigin',
             domains: [],
         },
-        roundTripKnown: KnownIssue.LibraryDefect,
+        roundTripKnown: KnownIssue.V6Architecture,
         dialects: {
             adguard: {
                 error: {
@@ -1186,7 +1183,7 @@ const cases: Case[] = [
                 html: true,
             },
         },
-        known: KnownIssue.LibraryDefect,
+        known: KnownIssue.V6Architecture,
     },
     {
         id: 'doc-cosmetic-044',
@@ -1201,7 +1198,7 @@ const cases: Case[] = [
                 html: true,
             },
         },
-        known: KnownIssue.LibraryDefect,
+        known: KnownIssue.V6Architecture,
     },
     {
         id: 'doc-cosmetic-045',
@@ -1216,7 +1213,7 @@ const cases: Case[] = [
                 html: true,
             },
         },
-        known: KnownIssue.LibraryDefect,
+        known: KnownIssue.V6Architecture,
     },
     {
         id: 'doc-cosmetic-046',
@@ -1292,7 +1289,7 @@ const cases: Case[] = [
             code: 'AdblockSyntaxError',
             at: ' app',
         },
-        known: KnownIssue.LibraryDefect,
+        known: KnownIssue.V6Architecture,
     },
     {
         id: 'doc-cosmetic-053',
@@ -1304,7 +1301,6 @@ const cases: Case[] = [
             syntax: 'AdblockPlus',
             domains: [],
         },
-        roundTripKnown: KnownIssue.LibraryDefect,
         dialects: {
             adguard: {
                 error: {
@@ -1343,7 +1339,7 @@ const cases: Case[] = [
         loc: {
             'args[1]': ['a\\ b', 1],
         },
-        factsKnown: KnownIssue.LibraryDefect,
+        factsKnown: KnownIssue.V6Architecture,
         dialects: {
             adguard: {
                 error: {
@@ -1382,7 +1378,7 @@ const cases: Case[] = [
         loc: {
             'args[1]': ['\\u0041', 1],
         },
-        factsKnown: KnownIssue.LibraryDefect,
+        factsKnown: KnownIssue.V6Architecture,
         dialects: {
             adguard: {
                 error: {
@@ -1421,7 +1417,7 @@ const cases: Case[] = [
         loc: {
             'args[1]': ['a\\rb', 1],
         },
-        factsKnown: KnownIssue.LibraryDefect,
+        factsKnown: KnownIssue.V6Architecture,
         dialects: {
             adguard: {
                 error: {
@@ -1460,7 +1456,7 @@ const cases: Case[] = [
         loc: {
             'args[1]': ['a\\nb', 1],
         },
-        factsKnown: KnownIssue.LibraryDefect,
+        factsKnown: KnownIssue.V6Architecture,
         dialects: {
             adguard: {
                 error: {
@@ -1499,7 +1495,7 @@ const cases: Case[] = [
         loc: {
             'args[1]': ['a\\tb', 1],
         },
-        factsKnown: KnownIssue.LibraryDefect,
+        factsKnown: KnownIssue.V6Architecture,
         dialects: {
             adguard: {
                 error: {
@@ -1538,7 +1534,7 @@ const cases: Case[] = [
         loc: {
             'args[1]': ['a\\\\b', 1],
         },
-        factsKnown: KnownIssue.LibraryDefect,
+        factsKnown: KnownIssue.V6Architecture,
         dialects: {
             adguard: {
                 error: {
@@ -1577,7 +1573,7 @@ const cases: Case[] = [
         loc: {
             'args[1]': ["it\\'s", 1],
         },
-        factsKnown: KnownIssue.LibraryDefect,
+        factsKnown: KnownIssue.V6Architecture,
         dialects: {
             adguard: {
                 error: {
@@ -1652,6 +1648,68 @@ const cases: Case[] = [
         options: {
             bodies: {
                 html: true,
+            },
+        },
+    },
+    {
+        id: 'doc-cosmetic-064',
+        input: 'example.com#$?##ad { remove: true !important; }',
+        spec: ['COS-05'],
+        facts: {
+            kind: 'Cosmetic',
+            type: 'CssInjectionRule',
+            syntax: 'AdGuard',
+            domains: ['example.com'],
+        },
+        roundTrip: 'normalized',
+        roundTripOutput: 'example.com#$?##ad { remove: true; }',
+    },
+    {
+        id: 'doc-cosmetic-065',
+        input: 'example.com#$?#.ad { /* note */ remove: true; padding: 0; }',
+        spec: ['COS-05'],
+        facts: {
+            kind: 'Cosmetic',
+            type: 'CssInjectionRule',
+            syntax: 'AdGuard',
+            domains: ['example.com'],
+        },
+        roundTrip: 'normalized',
+        roundTripOutput: 'example.com#$?#.ad { remove: true; padding: 0; }',
+    },
+    {
+        id: 'doc-cosmetic-066',
+        input: 'example.com#$#hide-if-contains /[/{]/ .ad',
+        spec: ['SCRG-14'],
+        facts: {
+            kind: 'Cosmetic',
+            type: 'ScriptletInjectionRule',
+            syntax: 'AdblockPlus',
+            domains: ['example.com'],
+            args: ['hide-if-contains', '/[/{]/', '.ad'],
+        },
+        factsKnown: KnownIssue.LibraryDefect,
+        dialects: {
+            adguard: {
+                error: {
+                    code: 'DialectNotAccepted',
+                    at: '#$#',
+                },
+                known: KnownIssue.V6Architecture,
+            },
+            ubo: {
+                error: {
+                    code: 'DialectNotAccepted',
+                    at: '#$#',
+                },
+                known: KnownIssue.V6Architecture,
+            },
+            'adguard+ubo': {
+                error: {
+                    code: 'DialectNotAccepted',
+                    at: '#$#',
+                },
+                known: KnownIssue.V6Architecture,
             },
         },
     },

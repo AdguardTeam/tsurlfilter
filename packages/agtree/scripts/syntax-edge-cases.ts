@@ -426,12 +426,16 @@ export const EDGE_CASES: readonly EdgeCase[] = [
         input: '## .ad',
         spec: ['COS-13'],
         facts: cosmeticFacts('ElementHidingRule', COMMON, { domains: [] }),
+        roundTrip: 'whitespace',
+        roundTripOutput: '##.ad',
     },
     {
         id: 'doc-cosmetic-012',
         input: '#@# .ad',
         spec: ['COS-01', 'COS-13'],
         facts: cosmeticFacts('ElementHidingRule', COMMON, { domains: [], exception: true }),
+        roundTrip: 'whitespace',
+        roundTripOutput: '#@#.ad',
     },
     {
         id: 'doc-cosmetic-013',
@@ -518,8 +522,8 @@ export const EDGE_CASES: readonly EdgeCase[] = [
     {
         id: 'doc-cosmetic-026',
         input: '||example.com/path##anchor',
-        spec: ['NET-12'],
-        facts: networkFacts('||example.com/path##anchor'),
+        spec: ['NET-11'],
+        facts: cosmeticFacts('ElementHidingRule', COMMON, { domains: ['||example.com/path'] }),
     },
     {
         id: 'doc-cosmetic-027',
@@ -756,6 +760,32 @@ export const EDGE_CASES: readonly EdgeCase[] = [
         error: { code: 'AdblockSyntaxError', at: '::' },
         known: KnownIssue.V6Architecture,
         options: { bodies: { html: true } },
+    },
+    {
+        id: 'doc-cosmetic-064',
+        input: 'example.com#$?##ad { remove: true !important; }',
+        spec: ['COS-05'],
+        facts: cosmeticFacts('CssInjectionRule', 'AdGuard', { domains: ['example.com'] }),
+        roundTrip: 'normalized',
+        roundTripOutput: 'example.com#$?##ad { remove: true; }',
+    },
+    {
+        id: 'doc-cosmetic-065',
+        input: 'example.com#$?#.ad { /* note */ remove: true; padding: 0; }',
+        spec: ['COS-05'],
+        facts: cosmeticFacts('CssInjectionRule', 'AdGuard', { domains: ['example.com'] }),
+        roundTrip: 'normalized',
+        roundTripOutput: 'example.com#$?#.ad { remove: true; padding: 0; }',
+    },
+    {
+        id: 'doc-cosmetic-066',
+        input: 'example.com#$#hide-if-contains /[/{]/ .ad',
+        spec: ['SCRG-14'],
+        facts: cosmeticFacts('ScriptletInjectionRule', 'AdblockPlus', {
+            domains: ['example.com'], args: ['hide-if-contains', '/[/{]/', '.ad'],
+        }),
+        // The `/` in the character class ends the argument too late
+        factsKnown: KnownIssue.LibraryDefect,
     },
     {
         id: 'doc-comment-001',

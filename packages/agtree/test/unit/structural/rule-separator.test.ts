@@ -29,9 +29,7 @@ describe('rule separator', () => {
         ['~/a##b/##.ad', '##', 7],
         ['example.com,/a#$#b/#@#.ad', '#@#', 19],
         ['example.com,/a##b/i##.ad', '##', 19],
-        ['example.com, ~ /a##b/##.ad', '##', 21],
-        ['/a##b/ ##.ad', '##', 7],
-        ['/a##b/iu ,example.com##.ad', '##', 21],
+        ['/a##b/iu,example.com##.ad', '##', 20],
         ['/a#$#b/i#@#.ad', '#@#', 8],
         // Other letters are not flags
         ['/a##b/x##.ad', '##', 2],
@@ -80,6 +78,19 @@ describe('rule separator', () => {
             category: RuleCategory.Cosmetic,
             separator: { value: separator },
         });
+    });
+
+    test.each<Row>([
+        ['example.com, ~ /a##b/##.ad', '##', 21],
+        ['/a##b/ ##.ad', '##', 7],
+        ['/a##b/iu ,example.com##.ad', '##', 21],
+        ['[$path=/p]b]/a##b/ ,example.com##.ad', '##', 31],
+        ['[$path=/a]b] x , y ##c]d##e', '##', 19],
+        ['[$path=/a]b]x, ~/c[d]/ , y##.ad', '##', 26],
+        ['[$path=/a]b]x, /c[d]/##.ad', '##', 21],
+    ])('finds the separator of %s, which has white space in the domain list', (rule, separator, start) => {
+        expect(CosmeticRuleSeparatorUtils.find(rule)).toEqual({ separator, start, end: start + separator.length });
+        expect(() => parseAst(rule)).toThrow('White space is not allowed in the domain list');
     });
 
     /**
@@ -165,14 +176,12 @@ describe('rule separator', () => {
         ['[$path=/page]/[/,]a/##.ad', ['/page'], ['/[/,]a/']],
         ['[$path=/p]b]/a,b/i##.ad', ['/p]b'], ['/a,b/i']],
         ['[$path=/p]b]example.com,/a##b/iu,example.org##.ad', ['/p]b'], ['example.com', '/a##b/iu', 'example.org']],
-        ['[$path=/p]b]/a##b/ ,example.com##.ad', ['/p]b'], ['/a##b/', 'example.com']],
         // A `/` that does not start a regexp is a part of a plain path
         ['[$path=/[/]example.com##.ad', ['/[/'], ['example.com']],
         ['[$path=/[/,path=/[/]]#@#.ad', ['/[/', '/[/]'], []],
         ['[$domain=x[y.org]##.ad', ['x[y.org'], []],
         // A separator ends the search, whatever stands before it
         ['[$path=/a]b]x_y##c]d##e', ['/a]b'], ['x_y']],
-        ['[$path=/a]b] x , y ##c]d##e', ['/a]b'], ['x', 'y']],
         ['[$path=/a]b[c##d]e##f', ['/a'], ['b[c']],
         ['[$path=/a]b]c$d##.ad', ['/a]b'], ['c$d']],
         ['[$path=/a]b$c]d##.ad', ['/a]b$c'], ['d']],
@@ -180,9 +189,8 @@ describe('rule separator', () => {
         ['[$path=/a]b][::1]##.ad', ['/a]b'], ['[::1]']],
         ['[$path=/a]b]x,~[::ffff:1.2.3.4],y##.ad', ['/a]b'], ['x', '[::ffff:1.2.3.4]', 'y']],
         ['[$path=/a]b]/c[/]d/##.ad', ['/a]b'], ['/c[/]d/']],
-        ['[$path=/a]b]x, ~/c[d]/ , y##.ad', ['/a]b'], ['x', '/c[d]/', 'y']],
         ['[$path=/a]b]x,/c[d]/##.ad', ['/a]b'], ['x', '/c[d]/']],
-        ['[$path=/a]b]x, /c[d]/##.ad', ['/a]b'], ['x', '/c[d]/']],
+        ['[$path=/a]b] /c[d]/##.ad', ['/a]b'], ['/c[d]/']],
         ['[$path=/[a]/b]c/xy##.ad', ['/[a]/b'], ['c/xy']],
         ['[$path=/a]b[c]d##.ad', ['/a]b[c'], ['d']],
         ['[$path=/a]b][c]d]e##.ad', ['/a]b][c]d'], ['e']],

@@ -1,4 +1,3 @@
-import { CssAtRulePipeline } from '../../src/ast-builder/cosmetic/atrule';
 import { CssRuleAstBuilder } from '../../src/ast-builder/cosmetic/rule';
 import {
     parseAppList,
@@ -34,7 +33,7 @@ export interface GoldenParseInstruction {
      * Parser entry point, defaulting to a single rule.
      */
     kind?: 'rule' | 'list' | 'domainList' | 'appList' | 'methodList'
-    | 'stealthOptionList' | 'modifier' | 'atRule' | 'cssRule';
+    | 'stealthOptionList' | 'modifier' | 'cssRule';
 
     /**
      * Planned parser options for the input.
@@ -87,8 +86,6 @@ export function parseGolden(instruction: GoldenParseInstruction, locations: bool
             return parseStealthOptionList(instruction.input, locations);
         case 'modifier':
             return parseModifier(instruction.input, locations);
-        case 'atRule':
-            return new CssAtRulePipeline().parse(instruction.input, { isLocIncluded: locations });
         case 'cssRule': {
             const tokenizer = new Tokenizer(1024);
             tokenizer.setSource(instruction.input, 0);

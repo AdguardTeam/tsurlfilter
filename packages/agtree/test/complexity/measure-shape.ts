@@ -4,6 +4,9 @@ import { expect } from 'vitest';
 
 import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
 import { FilterListPipeline } from '../../src/filter-list/pipeline';
+import { RuleGenerator } from '../../src/generator';
+import { CosmeticRuleType } from '../../src/nodes';
+import { getCssInjectionMarkers } from '../../src/utils/css-injection-markers';
 import { growthExponents, measureNativeSearches, measureOperations } from '../setup/measure-operations';
 
 import { COMPLEXITY_SHAPES, type ComplexityShape } from './shapes';
@@ -17,6 +20,7 @@ const MAX_EXPONENT = 1.3;
 export enum ParserEntry {
     Rule = 'rule',
     List = 'list',
+    Consumers = 'consumers',
 }
 
 /**
@@ -45,6 +49,17 @@ export function runShape(shape: ComplexityShape, n: number, entry: ParserEntry):
     const input = shape.generate(n);
     if (entry === ParserEntry.Rule) {
         new RuleParserPipeline().parse(input);
+    } else if (entry === ParserEntry.Consumers) {
+        for (const isParsed of [false, true]) {
+            const rule = new RuleParserPipeline().parse(input, {
+                parseCssSelectorList: isParsed,
+                parseCssDeclarationList: isParsed,
+            });
+            if (rule.type === CosmeticRuleType.CssInjectionRule) {
+                getCssInjectionMarkers(rule.body);
+            }
+            RuleGenerator.generate(rule);
+        }
     } else {
         new FilterListPipeline().parse(`||a.com^\n${input}\n||b.com^`, {
             tolerant: true,

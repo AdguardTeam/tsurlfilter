@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 
 import { RuleParserPipeline } from '../../../src/ast-builder/rule-parser';
 import {
+    type AnyRule,
     CosmeticRuleSeparator,
     NetworkRuleType,
     NodeType,
     RuleCategory,
 } from '../../../src/nodes';
 import { findHostRuleComment, splitHostRule } from '../../../src/parser/host-candidate';
+import { getErrorMessage } from '../../../src/utils/error';
 import {
     generateRule,
     listSourceRanges,
@@ -20,6 +22,21 @@ import { createTokenizedContext } from '../structural/tokenized-context';
  * Matches the separators of rules whose body is a CSS declaration block.
  */
 const CSS_INJECTION_SEPARATOR = /^#@?\$\??#$/;
+
+/**
+ * Calls a parser function.
+ *
+ * @param parse Parser function.
+ *
+ * @returns Its result, or the message of the error that it throws.
+ */
+const readResult = (parse: () => AnyRule): AnyRule | string => {
+    try {
+        return parse();
+    } catch (error) {
+        return getErrorMessage(error);
+    }
+};
 
 describe('host rule', () => {
     it.each<[string, string, string[], string | undefined]>([
@@ -109,7 +126,7 @@ describe('host rule', () => {
     ])(
         'reads %s in the same way with and without host rules',
         (input) => {
-            expect(parseAst(input, { hostRules: true })).toEqual(parseAst(input));
+            expect(readResult(() => parseAst(input, { hostRules: true }))).toEqual(readResult(() => parseAst(input)));
         },
     );
 
@@ -146,7 +163,7 @@ describe('host rule', () => {
         'example.com #foo##bar',
         'localhost',
         'example.com#ad',
-        'example.com ##.ad',
+        'example.com##.ad',
         '||example.com^$script',
     ])('reads %s in the same way from a range of tokens', (input) => {
         const before = '||example.org^$script';

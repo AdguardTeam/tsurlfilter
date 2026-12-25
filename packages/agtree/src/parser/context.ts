@@ -451,7 +451,7 @@ export function skipWs(ctx: ParserContext, ti: number, end: number): number {
  *
  * @returns Token index of the first token after the literal.
  */
-function skipRegexFlagsAndWs(ctx: ParserContext, slashTi: number, end: number): number {
+export function skipRegexFlagsAndWs(ctx: ParserContext, slashTi: number, end: number): number {
     const { source, ends } = ctx;
     const flagsEnd = skipRegexFlags(source, ends[slashTi], ends[end - 1]);
     let ti = slashTi + 1;

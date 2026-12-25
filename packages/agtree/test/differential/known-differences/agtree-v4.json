@@ -1337,18 +1337,18 @@
             "id": "V4-D024",
             "match": [
                 {
-                    "field": "released.facts",
-                    "family": "cosmetic/scriptlet",
-                    "signature": "-+'",
-                    "inputPattern": "\\+js\\(aeld, , '\\\\'\\)",
-                    "aspect": "facts"
-                },
-                {
                     "field": "scr.args",
                     "family": "cosmetic/scriptlet",
                     "signature": "-+'; scr.quotes: -'+",
                     "inputPattern": "\\+js\\(aeld, , '\\\\'\\)",
                     "aspect": "canonical"
+                },
+                {
+                    "field": "released.facts",
+                    "family": "cosmetic/scriptlet",
+                    "signature": "-+' -+,\"a\":a",
+                    "inputPattern": "\\+js\\(aeld, , '\\\\'\\)",
+                    "aspect": "facts"
                 }
             ],
             "class": "reference-defect",
@@ -2167,6 +2167,45 @@
             "changelog": "CHANGELOG.md#The modifier validator accepts more valid values, e.g. extension names in"
         },
         {
+            "id": "V4-D045",
+            "match": [
+                {
+                    "field": "accepted",
+                    "family": "cosmetic/scriptlet",
+                    "signature": "candidate-rejects: AdblockSyntaxError: Unexpected content after the declaration block",
+                    "inputPattern": "#@?\\$#@media .*\\}.*(?:,domain=example\\.com|\\$important)$",
+                    "aspect": "canonical"
+                },
+                {
+                    "field": "released.verdict",
+                    "family": "cosmetic/scriptlet",
+                    "signature": "accepted->rejected",
+                    "inputPattern": "#@?\\$#@media .*\\}.*(?:,domain=example\\.com|\\$important)$",
+                    "aspect": "verdict"
+                }
+            ],
+            "class": "reference-defect",
+            "explanation": "A media query block has text after its end, so the rule is rejected. The previous version reads the rule as an Adblock Plus snippet.",
+            "references": [
+                "https://adguard.com/kb/general/ad-filtering/create-own-filters/#cosmetic-css-rules"
+            ],
+            "justification": "The rule is not a snippet call.",
+            "regressionTest": "test/unit/released-differences.test.ts#text after a media query block is an error",
+            "count": {
+                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 9
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "7.0.0"
+            },
+            "example": {
+                "input": "wunderground.com#$#@media (min-width: 1024px) { body .content-wrap #inner-wrap { height: calc(100vh - 53px) !important; } },domain=example.com",
+                "old": "accepted",
+                "new": "rejected"
+            },
+            "changelog": "CHANGELOG.md#**BREAKING:** an `#$#` rule with an empty block, e.g. `#$#body { ; }` or"
+        },
+        {
             "id": "V4-D051",
             "match": [
                 {
@@ -2204,6 +2243,108 @@
                 "new": "rejected"
             },
             "changelog": "CHANGELOG.md#`$replace`, `$urltransform` and `$uritransform` values end at the correct `/`,"
+        },
+        {
+            "id": "V4-D055",
+            "match": {
+                "field": "released.facts",
+                "family": "cosmetic/scriptlet",
+                "signature": "-+a\":a,\"a",
+                "inputPattern": "#@?%#//scriptlet\\(|#@?\\$#|##?\\+js\\(|##script:inject\\(|#@#\\+js\\(",
+                "aspect": "facts"
+            },
+            "class": "normalization-difference",
+            "explanation": "The body of a scriptlet rule has a trailingSemicolon flag. The previous version does not have the flag.",
+            "references": [
+                "https://adguard.com/kb/general/ad-filtering/create-own-filters/#scriptlets"
+            ],
+            "justification": "The generator needs the flag to keep the last semicolon.",
+            "regressionTest": "test/unit/released-differences.test.ts#a scriptlet rule records its trailing semicolon: %s",
+            "count": {
+                "fixtures@8899ddd89e88999bb5b95023edb706feac0ea336b017d6e9cfb36e8a79775d1d": 2446,
+                "fixtures@a706fcceb34cec72a10d0dc4939f5f32fa68d200bbe5e2389dc744a1a1b8b595": 5059,
+                "mutants@75f94b0712350eb35bf3b391077feb959f471105f50ff63be5b608fb7424aa3b": 1850,
+                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 4219,
+                "padding@2fbf56bf06a17916f98d2f700a5b0f161d140f919b0526a33c23071261cd0d8a": 2446,
+                "padding@e52f8c1624cdf4f14ae8b50ecdac59e512b9cd5f823e7cb3b909f48e9c8c6a59": 5059
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "7.0.0"
+            },
+            "example": {
+                "input": "yts.*##+js(nowoif)",
+                "old": {
+                    "body": {
+                        "children": [
+                            {
+                                "children": [
+                                    {
+                                        "type": "Value",
+                                        "value": "nowoif"
+                                    }
+                                ],
+                                "type": "ParameterList"
+                            }
+                        ],
+                        "type": "ScriptletInjectionRuleBody"
+                    },
+                    "category": "Cosmetic",
+                    "domains": {
+                        "children": [
+                            {
+                                "exception": false,
+                                "type": "Domain",
+                                "value": "yts.*"
+                            }
+                        ],
+                        "separator": ",",
+                        "type": "DomainList"
+                    },
+                    "exception": false,
+                    "separator": {
+                        "type": "Value",
+                        "value": "##"
+                    },
+                    "type": "ScriptletInjectionRule"
+                },
+                "new": {
+                    "body": {
+                        "children": [
+                            {
+                                "children": [
+                                    {
+                                        "type": "Value",
+                                        "value": "nowoif"
+                                    }
+                                ],
+                                "type": "ParameterList"
+                            }
+                        ],
+                        "trailingSemicolon": false,
+                        "type": "ScriptletInjectionRuleBody"
+                    },
+                    "category": "Cosmetic",
+                    "domains": {
+                        "children": [
+                            {
+                                "exception": false,
+                                "type": "Domain",
+                                "value": "yts.*"
+                            }
+                        ],
+                        "separator": ",",
+                        "type": "DomainList"
+                    },
+                    "exception": false,
+                    "separator": {
+                        "type": "Value",
+                        "value": "##"
+                    },
+                    "type": "ScriptletInjectionRule"
+                }
+            },
+            "changelog": "CHANGELOG.md#`CssDeclarationList` and `ScriptletInjectionRuleBody` have a"
         },
         {
             "id": "V4-D059",

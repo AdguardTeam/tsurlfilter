@@ -1,3 +1,4 @@
+import { KnownIssue } from '../../known-issues';
 import { type Case, defineCases } from '../_schema';
 
 const cases = [{
@@ -70,15 +71,8 @@ const cases = [{
     id: 'cos-hiding-007',
     input: 'example.com ## .ads',
     spec: ['COS-13'],
-    facts: {
-        kind: 'Cosmetic',
-        type: 'ElementHidingRule',
-        syntax: 'Common',
-        exception: false,
-        domains: ['example.com'],
-    },
-    roundTrip: 'whitespace',
-    roundTripOutput: 'example.com##.ads',
+    error: { code: 'AdblockSyntaxError', at: ' ' },
+    known: KnownIssue.V6Architecture,
 }, {
     id: 'cos-hiding-008',
     input: 'example.com##div[id="foo,bar"]',

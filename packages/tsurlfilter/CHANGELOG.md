@@ -12,12 +12,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **BREAKING:** rules with white space around the `$`, `,`, `~` or `=` of a
-  modifier list, e.g. `||example.org^ $third-party`, are not loaded.
+  modifier list, e.g. `||example.org^ $third-party`, or in a cosmetic domain
+  list, e.g. `example.com, example.org##.ad`, are not loaded.
 - **BREAKING:** a line that is not a valid hostname, e.g. `_prebid._`, is not a
   host rule.
 - **BREAKING:** a line that is only a hostname, e.g. `file-ad`, is a host rule, so
   `DnsEngine` blocks only this host.
 - **BREAKING:** `HostRule.getHostnames()` returns the hostnames in lower case.
+- **BREAKING:** a CSS injection rule with an empty block, e.g. `#$#body { ; }`,
+  with an `@media` in another `@media`, or with a second block, e.g.
+  `#$#.ad { top: 0; } .b { top: 0; }`, is not loaded.
+- **BREAKING:** a rule with an argument in `:remove()`, e.g. `##.ad:remove(1)`, or
+  without an argument in `:matches-media()` is not loaded.
+- **BREAKING:** a network rule is not loaded if a domain of its `$domain` ends with
+  a `~`, has two `~`, e.g. `$domain=example.com~~example.net`, or starts with a
+  `/` and is not a regular expression, e.g. `$domain=/example|example.com`.
+- A CSS injection rule with `remove: true` keeps its `debug` declaration, e.g. in
+  `#$#.ad { remove: true; debug: true; }`.
+- **BREAKING:** an empty `#%#//scriptlet()` is loaded only as an exception rule.
+- **BREAKING:** a line such as `## .ad` is loaded as an element hiding rule, not
+  as a comment.
 
 ### Deprecated
 
@@ -36,6 +50,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `$script,domain=/^[a-z]{1,2}\.com$/` or `$script,domain=example.org | example.com`.
 - `Engine` loads rules with a cosmetic separator in a regular expression, e.g.
   `||example.com^$removeparam=/^id$$/` or `[$path=/a|b##c/]example.com##.ad`.
+- `Engine` loads CSS injection rules with a comment next to `remove: true`, e.g.
+  `#$?#.ad { remove: true /* comment */; }`.
 - `Engine` loads network rules with a `$` in the pattern, e.g.
   `||example.com/ad$script.js`.
 - `Engine` applies HTML filtering rules with a separator in the body, e.g.

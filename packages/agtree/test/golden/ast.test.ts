@@ -15,6 +15,8 @@ import { goldenInputs } from './inputs';
 
 const UNPRODUCED_TYPES = new Set([
     NodeType.ConfigNode,
+    NodeType.CssAtRule,
+    NodeType.CssAtRulePrelude,
     CommentRuleType.ConfigCommentRule,
     NodeType.UboSelector,
 ]);

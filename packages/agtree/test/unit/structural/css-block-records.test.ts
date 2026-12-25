@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { CssAtRulePipeline } from '../../../src/ast-builder/cosmetic/atrule';
-import { NodeType } from '../../../src/nodes';
+import { AdblockSyntaxError } from '../../../src/errors/adblock-syntax-error';
 import { CTX_STATUS_OK, CTX_STATUS_OVERFLOW } from '../../../src/parser/context';
 import { CssAtRuleParser } from '../../../src/parser/css/atrule';
 import { AT_NO_VALUE } from '../../../src/parser/css/atrule/constants';
@@ -152,17 +151,22 @@ describe('CSS at-rule header', () => {
         )).toBe('padding: 0;');
     });
 
-    test('parseRange() reads an at-rule from a context that the caller tokenized', () => {
-        const ctx = createTokenizedContext(MEDIA_RULE, CssAtRuleParser.MIN_DATA_SLOTS);
-        const rule = new CssAtRulePipeline().parseRange(ctx, 0, ctx.tokenCount, 0);
+    test.each<[string, string, string, number, number]>([
+        ['a missing at sign', 'media screen { }', 'Expected "@" at the start of CSS at-rule', 0, 5],
+        ['a missing name', '@ { }', 'Expected at-rule name after "@"', 0, 2],
+        [
+            'an unclosed block',
+            '@media screen { div { padding: 0; }',
+            'Unclosed block in CSS at-rule — expected "}"',
+            14,
+            35,
+        ],
+        ['a lone at sign', '@', 'Expected at-rule name after "@"', 0, 1],
+    ])('rejects %s: "%s"', (_, input, message, start, end) => {
+        const ctx = createTokenizedContext(input, CssAtRuleParser.MIN_DATA_SLOTS);
+        const parse = () => CssAtRuleParser.parse(ctx, 0, ctx.tokenCount, 0);
 
-        expect(rule).toMatchObject({
-            type: NodeType.CssAtRule,
-            name: { value: 'media' },
-            prelude: { value: 'screen' },
-            block: { type: NodeType.CssBlock },
-            start: 0,
-            end: MEDIA_RULE.length,
-        });
+        expect(parse).toThrow(AdblockSyntaxError);
+        expect(parse).toThrow(expect.objectContaining({ message, start, end }));
     });
 });

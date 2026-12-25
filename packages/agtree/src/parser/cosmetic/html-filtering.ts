@@ -54,6 +54,7 @@ import {
     CR_BODY_START,
     CR_BODY_START_TI,
     CR_FLAG_BODY_UBO_RESPONSEHEADER,
+    CR_FLAG_EXCEPTION,
     CR_FLAGS_OFFSET,
     CR_SEP_KIND_ADG_HTML_FILTERING,
     CR_SEP_KIND_SHIFT,
@@ -220,8 +221,9 @@ function tryParseResponseHeader(
     }
     const argEnd = argEndTi > argStartTi ? ends[argEndTi - 1] : argStart;
 
-    // Validate argument is not empty
-    if (argEnd <= argStart) {
+    // Only an exception can have an empty header name: it disables every
+    // `responseheader()` rule.
+    if (argEnd <= argStart && (ctx.data[CR_FLAGS_OFFSET] & CR_FLAG_EXCEPTION) === 0) {
         throw new AdblockSyntaxError(
             `Empty parameter for '${RESPONSEHEADER}' function`,
             tokenStart(ctx, closeParenTi),

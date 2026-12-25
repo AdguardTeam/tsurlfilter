@@ -395,7 +395,7 @@ export class CssCursor {
         }
 
         // 12. Comment (/* ... */)
-        len = cssCommentLength(types, this.pos, tokenCount);
+        len = cssCommentLength(types, this.pos, tokenCount, source, ends);
         if (len > 0) {
             this.currentKind = CssTokenKind.Comment;
             this.currentStart = startOffset + this.initialOffset;

@@ -467,8 +467,6 @@ export const CONSTRUCTS: readonly Construct[] = [
         ],
         type: 'CssInjectionRule',
         ast: 'body.remove = true',
-        gap: 'other declarations (`debug`) are dropped',
-        disp: 'supported-defective',
     },
     {
         id: 'COS-06',
@@ -504,8 +502,6 @@ export const CONSTRUCTS: readonly Construct[] = [
         rej: ['~~example.com##.ad'],
         type: 'ElementHidingRule',
         ast: 'DomainList{separator, children: Domain{value, exception}}',
-        gap: '`~~example.com` and `~ example.com` accepted',
-        disp: 'supported-defective',
     },
     {
         id: 'COS-08',
@@ -595,7 +591,6 @@ export const CONSTRUCTS: readonly Construct[] = [
         resp: 'syntax',
         ex: ['## .ad'],
         type: 'ElementHidingRule',
-        disp: 'supported-defective',
         note: 'A reviewed edge case pins a generic cosmetic rule.',
     },
     {
@@ -667,8 +662,6 @@ export const CONSTRUCTS: readonly Construct[] = [
             'example.com#$?#.banner { remove: true; debug: true; }',
         ],
         type: 'CssInjectionRule',
-        gap: 'debug dropped next to remove',
-        disp: 'supported-defective',
     },
 
     // ============================================================== uBO action operators / procedural specifics
@@ -881,7 +874,6 @@ export const CONSTRUCTS: readonly Construct[] = [
         ex: [],
         rej: ["example.org#%#//scriptlet ('a')", 'example.org#%#//scriptlet()', 'example.org#%#//scriptletX'],
         type: 'AdblockSyntaxError',
-        disp: 'supported-defective',
         note: 'Reviewed edge cases pin the valid and invalid forms.',
     },
 
@@ -1022,8 +1014,6 @@ export const CONSTRUCTS: readonly Construct[] = [
         resp: 'syntax',
         rej: ['example.com##+js', 'example.com##+js (a)'],
         type: 'AdblockSyntaxError',
-        gap: 'fall through to ElementHidingRule',
-        disp: 'supported-defective',
     },
     {
         id: 'SCRG-11',
@@ -1065,8 +1055,6 @@ export const CONSTRUCTS: readonly Construct[] = [
             "example.com#$#abort-on-property-read Object.prototype.loadImage; hide-if-contains-visible-text 'Sponsored'; prevent-listener beforeunload ();",
         ],
         type: 'ScriptletInjectionRule',
-        gap: 'trailing `;` dropped on generation (round-trip diff); `#$#;` parses but generation throws',
-        disp: 'supported-defective',
     },
     {
         id: 'SCRG-14',
@@ -1119,7 +1107,6 @@ export const CONSTRUCTS: readonly Construct[] = [
         ex: ['example.com#$#abort-on-property-read alert', 'example.org#$#body { remove: true; }'],
         rej: ['#$#body{', '#$#body { color: red;', 'example.com#$#;'],
         type: null,
-        disp: 'supported-defective',
         note: 'Structure selects CSS or a non-empty snippet chain. Invalid bodies cannot change family.',
     },
 

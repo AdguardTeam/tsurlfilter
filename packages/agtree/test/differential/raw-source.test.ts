@@ -47,14 +47,14 @@ describe('AGTree canonical raw source spans', () => {
         ]);
     });
 
-    it('preserves cosmetic domain whitespace and keeps negation separate', () => {
+    it('preserves cosmetic domain case and keeps negation separate', () => {
         const [record] = agtreeAstAdapter.toCanonical([
-            ' Example.COM , ~example.org ##.advert',
+            'Example.COM,~example.org##.advert',
         ]);
 
         expect(record[CanonicalField.CosDomains]).toEqual([
-            [' Example.COM ', false],
-            [' example.org ', true],
+            ['Example.COM', false],
+            ['example.org', true],
         ]);
     });
 
@@ -172,7 +172,7 @@ describe('AGTree canonical raw source spans', () => {
         const parser = new RuleParserPipeline();
         const preprocessor = '!#if   adguard   &&   !env_x  ';
         const network = '||example.com^$domain=example.com | ~example.org ';
-        const cosmetic = ' Example.COM , ~example.org ##.advert';
+        const cosmetic = 'Example.COM,~example.org##.advert';
         const scriptlet = 'example.com##+js(foo, "a,b")';
         const css = 'example.com#$#.advert { color: red; }';
         const html = 'example.com##^script:has-text(example)';

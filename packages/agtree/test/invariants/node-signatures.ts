@@ -47,7 +47,9 @@ export const NODE_SIGNATURES: Readonly<Record<string, readonly (readonly string[
     ],
     CssInjectionRuleBody: [
         ['type', 'selectorList', 'declarationList'],
+        ['type', 'selectorList', 'declarationList', 'remove'],
         ['type', 'selectorList', 'mediaQueryList', 'declarationList'],
+        ['type', 'selectorList', 'mediaQueryList', 'declarationList', 'remove'],
         ['type', 'selectorList', 'mediaQueryList', 'mediaQueryNegated', 'declarationList'],
         ['type', 'selectorList', 'mediaQueryList', 'mediaQueryNegated', 'remove'],
         ['type', 'selectorList', 'remove'],

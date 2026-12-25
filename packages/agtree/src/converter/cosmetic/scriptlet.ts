@@ -250,6 +250,7 @@ export class ScriptletRuleConverter extends RuleConverterBase {
                 body: {
                     type: rule.body.type,
                     children: [],
+                    trailingSemicolon: false,
                 },
             };
             if (rule.modifiers) {
@@ -274,6 +275,7 @@ export class ScriptletRuleConverter extends RuleConverterBase {
                     body: {
                         type: rule.body.type,
                         children: [scriptlet],
+                        trailingSemicolon: false,
                     },
                 };
 
@@ -472,6 +474,7 @@ export class ScriptletRuleConverter extends RuleConverterBase {
                 body: {
                     type: rule.body.type,
                     children: [],
+                    trailingSemicolon: false,
                 },
             };
 
@@ -493,6 +496,7 @@ export class ScriptletRuleConverter extends RuleConverterBase {
                     body: {
                         type: rule.body.type,
                         children: [scriptlet],
+                        trailingSemicolon: false,
                     },
                 };
 

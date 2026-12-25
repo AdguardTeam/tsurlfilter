@@ -102,6 +102,7 @@ export class DeclarationListAstBuilder {
         const result: CssDeclarationList = {
             type: NodeType.CssDeclarationList,
             children,
+            trailingSemicolon: DeclarationListParser.trailingSemicolon(data, dataOffset),
         };
 
         if (isLocIncluded) {

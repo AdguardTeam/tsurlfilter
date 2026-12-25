@@ -29,6 +29,11 @@ describe('scriptlet capacity without growth', () => {
         expect(() => parser.parse(build(names(LIMIT + 1)))).toThrow(OVERFLOW);
     });
 
+    it('counts an empty last uBO argument', () => {
+        expect(() => parser.parse(`##+js(${names(LIMIT - 1).join(',')},)`)).not.toThrow();
+        expect(() => parser.parse(`##+js(${names(LIMIT).join(',')},)`)).toThrow(OVERFLOW);
+    });
+
     it('counts the arguments of every ABP snippet call', () => {
         const call = names(14).join(' ');
 

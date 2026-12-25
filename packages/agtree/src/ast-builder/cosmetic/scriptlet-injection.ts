@@ -33,6 +33,7 @@ import {
     CR_DOMAIN_COUNT,
     CR_FLAG_EXCEPTION,
     CR_FLAG_HAS_ADG_MODS,
+    CR_FLAG_HAS_UBO_MODS,
     CR_FLAGS_OFFSET,
     CR_MODIFIER_COUNT_OFFSET,
     CR_MODIFIER_RECORDS_OFFSET,
@@ -43,7 +44,7 @@ import {
 } from '../../parser/cosmetic/constants';
 import { NO_VALUE } from '../../parser/network/constants';
 import { QuoteType, QuoteUtils } from '../../utils';
-import { ESCAPE_CHARACTER } from '../../utils/constants';
+import { ESCAPE_CHARACTER, SEMICOLON } from '../../utils/constants';
 import {
     SYNTAX_ABP,
     SYNTAX_ADG,
@@ -53,6 +54,8 @@ import {
 import { DomainListAstBuilder } from '../misc/domain-list';
 import { ModifierListAstBuilder } from '../misc/modifier-list';
 import type { ParseOptions } from '../options';
+
+import { ElementHidingAstBuilder } from './element-hiding';
 
 /**
  * Determines the quote type of a raw scriptlet parameter.
@@ -80,6 +83,26 @@ function getParameterQuoteType(raw: string): QuoteType {
     }
 
     return backslashes % 2 === 0 ? quoteType : QuoteType.None;
+}
+
+/**
+ * Checks whether a quoted argument has the same quote also between its first and
+ * last character, e.g. `'a'b'c'`. Escaped quotes do not count.
+ *
+ * @param raw Raw parameter text.
+ *
+ * @returns Whether the argument has an inner quote.
+ */
+function hasInnerQuote(raw: string): boolean {
+    for (let i = 1; i < raw.length - 1; i += 1) {
+        if (raw[i] === ESCAPE_CHARACTER) {
+            i += 1;
+        } else if (raw[i] === raw[0]) {
+            return QuoteUtils.getStringQuoteType(raw) !== QuoteType.None;
+        }
+    }
+
+    return false;
 }
 
 /**
@@ -147,6 +170,18 @@ export class ScriptletInjectionAstBuilder {
                 dataOffset + CR_MODIFIER_COUNT_OFFSET,
                 dataOffset + CR_MODIFIER_RECORDS_OFFSET,
             );
+        }
+
+        if ((flags & CR_FLAG_HAS_UBO_MODS) !== 0) {
+            modifiers = ElementHidingAstBuilder.buildUboModifiers(
+                source,
+                data,
+                data[dataOffset + CR_MODIFIER_COUNT_OFFSET],
+                data[dataOffset + CR_BODY_START],
+                data[dataOffset + CR_BODY_END],
+                isLocIncluded,
+                dataOffset,
+            ).modifierList;
         }
 
         // Read separator position and build separator Value
@@ -240,6 +275,7 @@ export class ScriptletInjectionAstBuilder {
         const result: ScriptletInjectionRuleBody = {
             type: NodeType.ScriptletInjectionRuleBody,
             children: [],
+            trailingSemicolon: false,
         };
 
         if (isLocIncluded) {
@@ -330,6 +366,7 @@ export class ScriptletInjectionAstBuilder {
         const result: ScriptletInjectionRuleBody = {
             type: NodeType.ScriptletInjectionRuleBody,
             children: [],
+            trailingSemicolon: false,
         };
 
         if (isLocIncluded) {
@@ -361,7 +398,9 @@ export class ScriptletInjectionAstBuilder {
                     parameterList.children.push(null);
                 } else {
                     const raw = source.slice(pStart, pEnd);
-                    const quoteType = getParameterQuoteType(raw);
+                    // Adblock Plus joins quoted and other parts of an argument,
+                    // e.g. `'a'b'c'`. Such an argument keeps its text.
+                    const quoteType = hasInnerQuote(raw) ? QuoteType.None : getParameterQuoteType(raw);
                     const param: Parameter = {
                         type: NodeType.Parameter,
                         value: quoteType !== QuoteType.None ? QuoteUtils.removeQuotesAndUnescape(raw) : raw,
@@ -390,6 +429,9 @@ export class ScriptletInjectionAstBuilder {
 
             result.children.push(parameterList);
         }
+
+        // Only white space and the separator can follow the last parameter
+        result.trailingSemicolon = source.slice(data[di - 1], bodyEnd).includes(SEMICOLON);
 
         return result;
     }

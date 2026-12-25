@@ -4,11 +4,11 @@
  * @file CSS declaration list parser.
  *
  * `DeclarationListParser.parse()` consumes adblock tokens directly and
- * writes structural offset records to a region of `ctx.data` with zero heap
- * allocations.
+ * writes structural offset records to a region of `ctx.data`. It does not copy
+ * text, but it creates one small scanner object for a list.
  *
  * Architecture:
- *   - One header slot: declaration count.
+ *   - Two header slots: declaration count and trailing semicolon flag.
  *   - One record (6 slots) per declaration: property start/end, value
  *     start/end, important flag, and full declaration end (including !important).
  *   - Fixed stride for O(1) indexed access.
@@ -16,9 +16,11 @@
  * @see {@link https://www.w3.org/TR/css-syntax-3/#consume-list-of-declarations}
  */
 
+import { skipTokensBefore } from '../../../css/tokenizer/css-token-mapping';
 import { consumeCssIdentRun, isCssIdentStart, isCssWhitespace } from '../../../css/tokenizer/css-token-utils';
 import { AdblockSyntaxError } from '../../../errors/adblock-syntax-error';
 import { TokenType } from '../../../tokenizer/token-types';
+import { CssScanner } from '../../../utils/css-text';
 import type { ParserContext } from '../../context';
 import { CTX_STATUS_OVERFLOW, regionEqualsCI, tokenStart } from '../../context';
 import type { StructuralParser } from '../../types';
@@ -35,6 +37,7 @@ import {
     DL_COUNT_OFFSET,
     DL_HEADER_SIZE,
     DL_MIN_DATA_SLOTS,
+    DL_TRAILING_SEMICOLON_OFFSET,
 } from './constants';
 
 /**
@@ -55,7 +58,7 @@ export class DeclarationListParser implements StructuralParser {
      *
      * Reads tokens from `ctx.types`/`ctx.ends` in the range
      * `[startTi, endTi)` and writes:
-     *   - A 1-slot header at `dataOffset` (declaration count).
+     *   - A header at `dataOffset` (declaration count, trailing semicolon flag).
      *   - Up to `maxDeclarations` declaration records at
      *     `dataOffset + DL_HEADER_SIZE`.
      *
@@ -83,6 +86,8 @@ export class DeclarationListParser implements StructuralParser {
 
         let ti = startTi;
         let declCount = 0;
+        let trailingSemicolon = 0;
+        const scanner = new CssScanner(source, tokenStart(ctx, startTi), ends[endTi - 1]);
 
         // Main loop: consume declarations separated by semicolons (CSS §5.4.5)
         while (ti < endTi) {
@@ -90,6 +95,9 @@ export class DeclarationListParser implements StructuralParser {
 
             // Skip whitespace and semicolons between declarations
             if (type === TokenType.Semicolon || isCssWhitespace(type)) {
+                if (type === TokenType.Semicolon && declCount > 0) {
+                    trailingSemicolon = 1;
+                }
                 ti += 1;
                 continue;
             }
@@ -146,32 +154,26 @@ export class DeclarationListParser implements StructuralParser {
 
             // --- Consume value tokens (with balanced bracket tracking) ---
             const valueStartTi = ti;
-            let depth = 0;
 
             while (ti < endTi) {
                 const vt = types[ti];
-                if (vt === TokenType.Semicolon && depth === 0) {
+                if (vt === TokenType.Semicolon && scanner.isTopLevel) {
                     break;
                 }
-                if (vt === TokenType.OpenParen || vt === TokenType.OpenSquare) {
-                    depth += 1;
-                } else if (vt === TokenType.CloseParen || vt === TokenType.CloseSquare) {
-                    if (depth === 0) {
-                        throw new AdblockSyntaxError(
-                            'Unmatched closing bracket in declaration value',
-                            tokenStart(ctx, ti),
-                            ends[ti],
-                        );
-                    }
-                    depth -= 1;
+                if ((vt === TokenType.CloseParen || vt === TokenType.CloseSquare) && scanner.depth === 0) {
+                    throw new AdblockSyntaxError(
+                        'Unmatched closing bracket in declaration value',
+                        tokenStart(ctx, ti),
+                        ends[ti],
+                    );
                 }
-                ti += 1;
+                ti = skipTokensBefore(ends, ti, endTi, scanner.read(tokenStart(ctx, ti)));
             }
 
             // exclusive — ti points at semicolon or endTi
             const valueEndTi = ti;
 
-            if (depth > 0) {
+            if (scanner.depth > 0) {
                 throw new AdblockSyntaxError(
                     'Unclosed bracket in declaration value',
                     tokenStart(ctx, valueStartTi),
@@ -260,10 +262,24 @@ export class DeclarationListParser implements StructuralParser {
             data[base + DECL_FIELD_DECL_END] = declEndOffset;
 
             declCount += 1;
+            trailingSemicolon = 0;
         }
 
         // Write header
         data[dataOffset + DL_COUNT_OFFSET] = declCount;
+        data[dataOffset + DL_TRAILING_SEMICOLON_OFFSET] = trailingSemicolon;
+    }
+
+    /**
+     * Whether a semicolon follows the last declaration.
+     *
+     * @param data Output buffer.
+     * @param dataOffset Base offset for declaration-list data.
+     *
+     * @returns Whether the list ends with a semicolon.
+     */
+    public static trailingSemicolon(data: Int32Array, dataOffset: number): boolean {
+        return data[dataOffset + DL_TRAILING_SEMICOLON_OFFSET] === 1;
     }
 
     /**

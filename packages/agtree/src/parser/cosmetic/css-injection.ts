@@ -6,25 +6,37 @@
  * Parses CSS injection rule bodies of the forms:
  *   `selector { declarations }` and `@media prelude { selector { declarations } }`.
  *
- * Writes structural offsets to ctx.data without heap allocations. The only
- * exception is a regular expression in a raw Extended CSS argument, see
- * {@link findRawArgumentEnd}.
+ * Writes structural offsets to ctx.data. The parser does not copy text, but it
+ * creates a small scanner object for a block, and an array for a regular
+ * expression in a raw Extended CSS argument, see {@link findRawArgumentEnd}.
  */
 
-import { cssStringLength, isCssStringUnterminated } from '../../css/tokenizer/css-token-mapping';
+import {
+    cssCommentLength,
+    cssStringLength,
+    isCssStringUnterminated,
+    skipTokensBefore,
+} from '../../css/tokenizer/css-token-mapping';
 import { isCssIdentRun } from '../../css/tokenizer/css-token-utils';
 import { AdblockSyntaxError } from '../../errors/adblock-syntax-error';
-import { EmptyDeclarationListError } from '../../errors/empty-declaration-list-error';
+import { findCssCommentEnd, isCssCommentClosed } from '../../tokenizer/css-comment';
 import { TokenType } from '../../tokenizer/token-types';
+import { CssScanner, isUnquotedUrlStart } from '../../utils/css-text';
 import type { ParserContext } from '../context';
 import {
     lastNonWs,
     regionEquals,
     regionEqualsCI,
+    skipUntil,
     skipWs,
     tokenStart,
 } from '../context';
-import { findRawArgumentEnd, NOT_RAW_ARGUMENT, UNCLOSED_RAW_ARGUMENT } from '../css/extended-css-argument';
+import {
+    findRawArgumentEnd,
+    isExtendedCssCall,
+    NOT_RAW_ARGUMENT,
+    UNCLOSED_RAW_ARGUMENT,
+} from '../css/extended-css-argument';
 import type { StructuralParser } from '../types';
 
 import {
@@ -49,132 +61,59 @@ import {
 } from './constants';
 
 const MEDIA_KEYWORD = 'media';
+const EMPTY_DECLARATION_LIST_ERROR = 'CSS injection declaration list is empty';
 
 /**
- * Scan forward for an OpenBrace token at a target brace depth, skipping
- * CSS strings via {@link cssStringLength} (handles bad-string, unterminated
- * strings, and `Escaped` tokens correctly).
+ * Finds the first `{` or `}` that is not nested in another block. Braces in CSS
+ * strings, in comments and in parentheses are text, e.g. in
+ * `:contains(/[\w\W]{30,}/)`.
  *
  * An unterminated string is tolerated only inside parentheses, where a
  * real-world `:contains(blockId: 'R-A)` typo lives: there the opening quote
- * is treated as a delimiter so the declaration block's brace is still found.
- * Outside parentheses the whole unterminated string is skipped, so a stray
- * quote cannot make an ABP snippet (e.g. `log 'a{b`) look like CSS injection.
+ * is treated as a delimiter so the braces after it are still found. Outside
+ * parentheses the whole unterminated string is skipped, so a stray quote cannot
+ * make an ABP snippet (e.g. `log 'a{b`) look like CSS injection, and a `}` in
+ * it cannot close the declaration block. An unterminated comment is handled in
+ * the same way.
  *
  * @param ctx Parser context.
  * @param startTi Start token index.
  * @param endTi Exclusive end.
- * @param targetDepth The brace depth level at which to match (0 = first brace).
+ * @param braceType `{` to find the start of a block, or `}` to find the end of
+ * the block whose content starts at `startTi`.
  *
- * @returns Token index of matching OpenBrace, or -1.
+ * @returns Token index of the brace, or -1.
  */
-function findOpenBrace(
+function findBrace(
     ctx: ParserContext,
     startTi: number,
     endTi: number,
-    targetDepth: number,
+    braceType: TokenType.OpenBrace | TokenType.CloseBrace,
 ): number {
-    const { types } = ctx;
+    const { types, source, ends } = ctx;
+    const start = tokenStart(ctx, startTi);
+    const end = tokenStart(ctx, endTi);
     let depth = 0;
-    // Parenthesis depth: braces inside pseudo-class arguments (e.g.
-    // `:contains(/[\w\W]{30,}/)`) must not be treated as the declaration
-    // block, so only braces at parenthesis depth 0 are considered.
     let parenDepth = 0;
-    // Do not scan to the end again after an unclosed raw argument: this keeps
-    // the scan linear.
+    // Depth of the parentheses in which `/*` is text, e.g. in
+    // `:xpath(//*[@id])` or in `url(a/*b)`
+    let textDepth = 0;
+    // Do not scan to the end again after an unclosed raw argument or comment:
+    // this keeps the scan linear.
     let hasUnclosedRawArgument = false;
+    let hasNoCommentEnd = false;
     let ti = startTi;
-    while (ti < endTi) {
-        // Skip CSS strings (Quote/Apostrophe delimited) — reuse the shared
-        // utility so we correctly handle Escaped tokens, bad-string (LineBreak),
-        // and unterminated strings.
-        const strLen = cssStringLength(types, ti, endTi);
-        if (strLen > 0) {
-            // See the JSDoc above for why the unterminated-string tolerance is
-            // limited to parenthesis arguments.
-            if (parenDepth > 0 && isCssStringUnterminated(types, ti, strLen)) {
-                ti += 1;
-                continue;
-            }
-            ti += strLen;
-            continue;
-        }
-        const tt = types[ti];
-        if (tt === TokenType.OpenParen) {
-            const rawArgumentEndTi: number = hasUnclosedRawArgument
-                ? NOT_RAW_ARGUMENT
-                : findRawArgumentEnd(ctx, ti, endTi);
-            if (rawArgumentEndTi >= 0) {
-                ti = rawArgumentEndTi + 1;
-                continue;
-            }
-            hasUnclosedRawArgument ||= rawArgumentEndTi === UNCLOSED_RAW_ARGUMENT;
-            parenDepth += 1;
-        } else if (tt === TokenType.CloseParen) {
-            if (parenDepth > 0) {
-                parenDepth -= 1;
-            }
-        } else if (parenDepth === 0) {
-            if (tt === TokenType.OpenBrace) {
-                if (depth === targetDepth) {
-                    return ti;
-                }
-                depth += 1;
-            } else if (tt === TokenType.CloseBrace) {
-                depth -= 1;
-            }
-        }
-        ti += 1;
-    }
-    return -1;
-}
 
-/**
- * Scan forward for a CloseBrace token at a target brace depth, skipping
- * CSS strings via {@link cssStringLength}.
- *
- * Like {@link findOpenBrace}, an unterminated string is tolerated only inside
- * parentheses: in `@media` mode the outer close-brace scan crosses the
- * selector, and an unterminated `:contains(blockId: 'R-A)` quote must not hide
- * the wrapper's closing brace. Outside parentheses the unterminated string is
- * skipped as a whole, so a `}` inside it (e.g. `content: '}'`) cannot close
- * the declaration block.
- *
- * @param ctx Parser context.
- * @param startTi Start token index (should be after the corresponding OpenBrace).
- * @param endTi Exclusive end.
- * @param targetDepth The brace depth at which to stop (e.g. 0 for outermost close).
- *
- * @returns Token index of matching CloseBrace, or -1.
- */
-function findCloseBrace(
-    ctx: ParserContext,
-    startTi: number,
-    endTi: number,
-    targetDepth: number,
-): number {
-    const { types } = ctx;
-    let depth = targetDepth + 1; // we are inside the brace we want to close
-    // Parenthesis depth: braces inside pseudo-class arguments must be ignored.
-    let parenDepth = 0;
-    // Do not scan to the end again after an unclosed raw argument: this keeps
-    // the scan linear.
-    let hasUnclosedRawArgument = false;
-    let ti = startTi;
     while (ti < endTi) {
-        // Skip CSS strings — see the JSDoc above for the parenthesis-limited
-        // unterminated-string tolerance.
+        const type = types[ti];
         const strLen = cssStringLength(types, ti, endTi);
+
         if (strLen > 0) {
-            if (parenDepth > 0 && isCssStringUnterminated(types, ti, strLen)) {
-                ti += 1;
-                continue;
-            }
-            ti += strLen;
+            ti += parenDepth > 0 && isCssStringUnterminated(types, ti, strLen) ? 1 : strLen;
             continue;
         }
-        const tt = types[ti];
-        if (tt === TokenType.OpenParen) {
+
+        if (type === TokenType.OpenParen) {
             const rawArgumentEndTi: number = hasUnclosedRawArgument
                 ? NOT_RAW_ARGUMENT
                 : findRawArgumentEnd(ctx, ti, endTi);
@@ -184,19 +123,36 @@ function findCloseBrace(
             }
             hasUnclosedRawArgument ||= rawArgumentEndTi === UNCLOSED_RAW_ARGUMENT;
             parenDepth += 1;
-        } else if (tt === TokenType.CloseParen) {
-            if (parenDepth > 0) {
-                parenDepth -= 1;
+
+            const parenOffset = tokenStart(ctx, ti);
+            if (
+                textDepth === 0
+                && (isExtendedCssCall(source, parenOffset) || isUnquotedUrlStart(source, start, parenOffset, end))
+            ) {
+                textDepth = parenDepth;
             }
-        } else if (parenDepth === 0) {
-            if (tt === TokenType.OpenBrace) {
-                depth += 1;
-            } else if (tt === TokenType.CloseBrace) {
-                depth -= 1;
-                if (depth === targetDepth) {
-                    return ti;
+        } else if (type === TokenType.CloseParen) {
+            parenDepth = Math.max(0, parenDepth - 1);
+            if (parenDepth < textDepth) {
+                textDepth = 0;
+            }
+        } else if (type === TokenType.Slash) {
+            const offset = tokenStart(ctx, ti);
+            const commentEnd = textDepth > 0 || (parenDepth > 0 && hasNoCommentEnd)
+                ? offset
+                : findCssCommentEnd(source, offset, end);
+            if (commentEnd > offset) {
+                if (parenDepth === 0 || isCssCommentClosed(source, offset, commentEnd)) {
+                    ti = skipTokensBefore(ends, ti, endTi, commentEnd);
+                    continue;
                 }
+                hasNoCommentEnd = true;
             }
+        } else if (parenDepth === 0 && (type === TokenType.OpenBrace || type === TokenType.CloseBrace)) {
+            if (type === braceType && depth === 0) {
+                return ti;
+            }
+            depth += type === TokenType.OpenBrace ? 1 : -1;
         }
         ti += 1;
     }
@@ -232,20 +188,74 @@ function assertNoTrailingContent(ctx: ParserContext, closeBraceTi: number, endTi
 }
 
 /**
- * Scan declaration tokens for `remove: true` pattern.
- * Also validates that `remove:` is only followed by `true`.
+ * Skips white space and CSS comments.
  *
- * Uses token types from the adblock tokenizer to locate candidates,
- * then falls back to source-text comparison (via `regionEquals`) only
- * for the actual keyword check — consistent with how other parsers
- * handle ident matching.
+ * @param ctx Parser context.
+ * @param ti Token index.
+ * @param endTi Exclusive end of the range.
  *
- * CSS strings are skipped as a whole, so a quoted value such as
- * `content: 'remove: true'` does not set the removal flag.
+ * @returns Index of the first other token, or `endTi`.
+ */
+function skipWsAndComments(ctx: ParserContext, ti: number, endTi: number): number {
+    const { types, source, ends } = ctx;
+    while (ti < endTi) {
+        const length = types[ti] === TokenType.Whitespace ? 1 : cssCommentLength(types, ti, endTi, source, ends);
+        if (length === 0) {
+            return ti;
+        }
+        ti += length;
+    }
+    return endTi;
+}
+
+/**
+ * Checks whether a token is the given word, and not a part of a longer name,
+ * e.g. of `true-ish`.
  *
- * Guards against partial-ident false positives (e.g. `no-remove: true`)
- * by checking that the `Letter` token for "remove" is not preceded by
- * a CSS ident-run token ({@link isCssIdentRun}).
+ * @param ctx Parser context.
+ * @param ti Token index.
+ * @param endTi Exclusive end of the range.
+ * @param word Word to compare with.
+ *
+ * @returns Whether the token is the word.
+ */
+function isWord(ctx: ParserContext, ti: number, endTi: number, word: string): boolean {
+    return ti < endTi
+        && regionEquals(ctx.source, tokenStart(ctx, ti), ctx.ends[ti], word)
+        && (ti + 1 >= endTi || !isCssIdentRun(ctx.types[ti + 1]));
+}
+
+/**
+ * Checks whether a removal declaration ends at a token. An `!important` can
+ * stand before the end.
+ *
+ * @param ctx Parser context.
+ * @param ti Token index after the value.
+ * @param endTi Exclusive end of the declaration list.
+ *
+ * @returns Whether the declaration has no other text.
+ */
+function isRemovalEnd(ctx: ParserContext, ti: number, endTi: number): boolean {
+    const { types, source, ends } = ctx;
+
+    let next = skipWsAndComments(ctx, ti, endTi);
+    if (next < endTi && types[next] === TokenType.ExclamationMark) {
+        next = skipWsAndComments(ctx, next + 1, endTi);
+        if (next >= endTi || !regionEqualsCI(source, tokenStart(ctx, next), ends[next], 'important')) {
+            return false;
+        }
+        next = skipWsAndComments(ctx, next + 1, endTi);
+    }
+
+    return next >= endTi || types[next] === TokenType.Semicolon;
+}
+
+/**
+ * Checks whether a declaration list has the removal declaration `remove: true`.
+ *
+ * Only a whole declaration counts, so `content: 'remove: true'` and
+ * `(remove: true)` do not remove the element. The declaration can have an
+ * `!important`. A longer value, e.g. `true-ish`, is an ordinary declaration.
  *
  * @param ctx Parser context.
  * @param dlStartTi Declaration list start token index.
@@ -261,92 +271,50 @@ function detectRemoveTrue(
     dlEndTi: number,
 ): boolean {
     const { types, ends, source } = ctx;
-    const REMOVE = 'remove';
-    const TRUE = 'true';
 
-    for (let ti = dlStartTi; ti < dlEndTi; ti += 1) {
-        // Skip CSS strings as a whole: a quoted value such as
-        // `content: 'remove: true'` must not be detected as the `remove`
-        // property.
-        const strLen = cssStringLength(types, ti, dlEndTi);
-        if (strLen > 0) {
-            ti += strLen - 1;
-            continue;
+    const scanner = new CssScanner(source, tokenStart(ctx, dlStartTi), ends[dlEndTi - 1]);
+    let isDeclarationStart = true;
+    let ti = dlStartTi;
+
+    while (ti < dlEndTi) {
+        const type = types[ti];
+        if (isDeclarationStart && isWord(ctx, ti, dlEndTi, 'remove')) {
+            const colonTi = skipWsAndComments(ctx, ti + 1, dlEndTi);
+
+            if (colonTi < dlEndTi && types[colonTi] === TokenType.Colon) {
+                const valueTi = skipWsAndComments(ctx, colonTi + 1, dlEndTi);
+                if (isWord(ctx, valueTi, dlEndTi, 'true') && isRemovalEnd(ctx, valueTi + 1, dlEndTi)) {
+                    return true;
+                }
+
+                if (valueTi < dlEndTi && types[valueTi] !== TokenType.Letter) {
+                    throw new AdblockSyntaxError(
+                        "Invalid 'remove' property value: the 'remove' property only accepts the value 'true'",
+                        tokenStart(ctx, valueTi),
+                        ends[valueTi],
+                    );
+                }
+
+                if (valueTi < dlEndTi && !(valueTi + 1 < dlEndTi && isCssIdentRun(types[valueTi + 1]))) {
+                    const valueStart = tokenStart(ctx, valueTi);
+                    const nextTi = skipUntil(ctx, valueTi, dlEndTi, TokenType.Semicolon);
+                    const valueEnd = ends[lastNonWs(ctx, valueTi, nextTi)];
+                    throw new AdblockSyntaxError(
+                        `Invalid 'remove' property value '${source.slice(valueStart, valueEnd)}': `
+                        + "the 'remove' property only accepts the value 'true'",
+                        valueStart,
+                        valueEnd,
+                    );
+                }
+            }
         }
 
-        // Look for Letter token
-        if (types[ti] !== TokenType.Letter) {
-            // eslint-disable-next-line no-continue
-            continue;
+        ti = skipTokensBefore(ends, ti, dlEndTi, scanner.read(tokenStart(ctx, ti)));
+        if (type === TokenType.Semicolon) {
+            isDeclarationStart = scanner.isTopLevel;
+        } else if (type !== TokenType.Whitespace && !scanner.isComment) {
+            isDeclarationStart = false;
         }
-
-        // Guard: "remove" must be a standalone CSS ident, not a substring
-        // of a larger ident like "no-remove". Check the preceding token is
-        // not an ident-run token (Letter, Hyphen, Digit, Underscore,
-        // NonAscii, Escaped).
-        if (ti > dlStartTi && isCssIdentRun(types[ti - 1])) {
-            // eslint-disable-next-line no-continue
-            continue;
-        }
-
-        // Check if ident is exactly "remove" — regionEquals already
-        // verifies length equality, but we add an explicit length guard
-        // so correctness is self-evident without tracing into that helper.
-        const identStart = ti === 0 ? ctx.sourceStart : ends[ti - 1];
-        const identEnd = ends[ti];
-
-        if (identEnd - identStart !== REMOVE.length
-            || !regionEquals(source, identStart, identEnd, REMOVE)) {
-            // eslint-disable-next-line no-continue
-            continue;
-        }
-
-        // Next non-whitespace must be Colon
-        let next = ti + 1;
-        if (next < dlEndTi && types[next] === TokenType.Whitespace) {
-            next += 1;
-        }
-
-        if (next >= dlEndTi || types[next] !== TokenType.Colon) {
-            // eslint-disable-next-line no-continue
-            continue;
-        }
-
-        // Skip past colon and optional whitespace
-        next += 1;
-        if (next < dlEndTi && types[next] === TokenType.Whitespace) {
-            next += 1;
-        }
-
-        if (next >= dlEndTi) {
-            // eslint-disable-next-line no-continue
-            continue;
-        }
-
-        // Check value — must be an ident
-        if (types[next] !== TokenType.Letter) {
-            throw new AdblockSyntaxError(
-                "Invalid 'remove' property value: the 'remove' property only accepts the value 'true'",
-                tokenStart(ctx, next),
-                ends[next],
-            );
-        }
-
-        const valStart = ends[next - 1];
-        const valEnd = ends[next];
-
-        // Exact length + content match for "true".
-        if (valEnd - valStart === TRUE.length
-            && regionEquals(source, valStart, valEnd, TRUE)) {
-            return true;
-        }
-
-        throw new AdblockSyntaxError(
-            `Invalid 'remove' property value '${source.slice(valStart, valEnd)}': `
-            + "the 'remove' property only accepts the value 'true'",
-            valStart,
-            valEnd,
-        );
     }
 
     return false;
@@ -387,6 +355,108 @@ function matchAtMedia(ctx: ParserContext, ti: number, endTi: number): number {
 }
 
 /**
+ * Rejects an at-rule where a selector must stand. Only `@media` is supported.
+ *
+ * @param ctx Parser context.
+ * @param ti Token index where the selector starts, before `endTi`.
+ * @param endTi Exclusive end of the range.
+ *
+ * @throws {AdblockSyntaxError} If the text at `ti` is an at-rule.
+ */
+function rejectAtRule(ctx: ParserContext, ti: number, endTi: number): void {
+    if (ctx.types[ti] !== TokenType.AtSign) {
+        return;
+    }
+
+    let nameEndTi = ti + 1;
+    while (nameEndTi < endTi && isCssIdentRun(ctx.types[nameEndTi])) {
+        nameEndTi += 1;
+    }
+
+    const start = tokenStart(ctx, ti);
+    const end = ctx.ends[nameEndTi - 1];
+    throw new AdblockSyntaxError(
+        matchAtMedia(ctx, ti, endTi) > 0
+            ? "A nested '@media' is not supported"
+            : `Unsupported at-rule '${ctx.source.slice(start, end)}', only '@media' is supported`,
+        start,
+        end,
+    );
+}
+
+/**
+ * Checks whether a text starts as an ABP snippet call: a snippet name and then
+ * white space, a `;` or the end.
+ *
+ * @param ctx Parser context.
+ * @param startTi First token of the body.
+ * @param endTi Exclusive end of the body.
+ *
+ * @returns Whether the text can be a snippet call.
+ */
+function startsWithSnippetName(ctx: ParserContext, startTi: number, endTi: number): boolean {
+    const { types } = ctx;
+    let ti = startTi;
+
+    // Letter, Hyphen, Digit and Underscore
+    while (ti < endTi && types[ti] <= TokenType.Underscore) {
+        ti += 1;
+    }
+
+    return ti > startTi && (ti >= endTi || types[ti] === TokenType.Whitespace || types[ti] === TokenType.Semicolon);
+}
+
+/**
+ * Checks whether the body of a `#$#` rule is a CSS injection, and not an ABP
+ * snippet call.
+ *
+ * A CSS injection ends with the block of its rule. A body that starts with an
+ * at-rule is also handled as CSS, and so is a body that opens a block without
+ * closing it, if it does not start as a snippet call. The CSS parser reports
+ * the error of these. The arguments of a snippet can contain any brace, e.g.
+ * `hide-if-contains /[/{]/ .ad`.
+ *
+ * @param ctx Parser context.
+ * @param startTi First token of the body.
+ * @param endTi Exclusive end of the body.
+ *
+ * @returns Whether the CSS injection parser owns the body.
+ */
+export function isCssInjectionBody(ctx: ParserContext, startTi: number, endTi: number): boolean {
+    const { types, source, ends } = ctx;
+
+    if (startTi < endTi && types[startTi] === TokenType.AtSign) {
+        return true;
+    }
+
+    const lastTi = lastNonWs(ctx, startTi, endTi);
+    if (types[lastTi] === TokenType.CloseBrace) {
+        return findBrace(ctx, startTi, endTi, TokenType.OpenBrace) !== -1;
+    }
+
+    if (startsWithSnippetName(ctx, startTi, endTi)) {
+        return false;
+    }
+
+    // Look for a block without a closing brace
+    let depth = 0;
+    for (let ti = startTi; ti < endTi; ti += 1) {
+        const type = types[ti];
+        if (type === TokenType.OpenBrace) {
+            depth += 1;
+        } else if (type === TokenType.CloseBrace) {
+            depth = Math.max(0, depth - 1);
+        } else if (type === TokenType.Quote || type === TokenType.Apostrophe) {
+            ti += cssStringLength(types, ti, endTi) - 1;
+        } else if (type === TokenType.Slash) {
+            ti += Math.max(cssCommentLength(types, ti, endTi, source, ends) - 1, 0);
+        }
+    }
+
+    return depth > 0;
+}
+
+/**
  * Structural parser for AdGuard CSS injection rule bodies.
  *
  * Handles:
@@ -394,13 +464,14 @@ function matchAtMedia(ctx: ParserContext, ti: number, endTi: number): number {
  * - `@media prelude { selector { declarations } }` — @media wrapped.
  *
  * Writes 15-slot CSS injection header to ctx.data at dataOffset.
- * It allocates only for a regular expression in a raw Extended CSS argument.
+ * It does not copy text, see the comment at the top of the file for the objects
+ * that it creates.
  *
  * Returns `true` when the body was successfully parsed as CSS injection.
- * When `required` is `false` and the body has no top-level brace (and no
- * `@media` prefix), returns `false` without writing any output — this
- * allows the caller to fall back to ABP snippet parsing **without a
- * separate disambiguation scan** (no double work).
+ * The parser of `##` rules passes `false` as `required`: if the body has no
+ * block, the result is `false` without any output, and the rule is an element
+ * hiding rule. The bodies of `#$#` rules are checked with
+ * {@link isCssInjectionBody} first, so they always need a block.
  */
 export class AdgCssInjectionParser implements StructuralParser {
     /**
@@ -416,8 +487,8 @@ export class AdgCssInjectionParser implements StructuralParser {
      * @param endTi Exclusive end token index. Defaults to ctx.tokenCount.
      * @param dataOffset Offset in ctx.data to write output. Defaults to 0.
      * @param required When `true` (default), throws if the body has no
-     *   opening brace. When `false`, returns `false` instead — the caller
-     *   can use this for `#$#` disambiguation without a separate brace scan.
+     *   opening brace. When `false`, returns `false` instead, so that
+     *   `##selector` can be read as an element hiding rule.
      *
      * @returns `true` if the body was parsed as CSS injection, `false` if
      *   `required` is `false` and no top-level brace was found.
@@ -429,7 +500,7 @@ export class AdgCssInjectionParser implements StructuralParser {
         dataOffset = 0,
         required = true,
     ): boolean {
-        const { ends, data } = ctx;
+        const { types, ends, data } = ctx;
         const bodyStart = startTi > 0 ? ends[startTi - 1] : ctx.sourceStart;
         const bodyEnd = endTi > 0 && endTi <= ctx.tokenCount ? ends[endTi - 1] : bodyStart;
 
@@ -447,7 +518,7 @@ export class AdgCssInjectionParser implements StructuralParser {
         if (atMediaLen > 0) {
             // --- @media mode ---
             // @media always means CSS injection — even with required=false we
-            // commit here (ABP snippets never start with @media).
+            // commit here.
 
             // Initialize header now (we're committed to CSS injection)
             data[dataOffset + CSS_INJ_FLAGS] = CSS_INJ_FLAG_HAS_MEDIA;
@@ -460,7 +531,7 @@ export class AdgCssInjectionParser implements StructuralParser {
             const mqStartTi = skipWs(ctx, afterKeyword, endTi);
 
             // Find outer open brace: @media prelude { ... }
-            const outerOpenBraceTi = findOpenBrace(ctx, mqStartTi, endTi, 0);
+            const outerOpenBraceTi = findBrace(ctx, mqStartTi, endTi, TokenType.OpenBrace);
             if (outerOpenBraceTi < 0) {
                 throw new AdblockSyntaxError(
                     'Missing opening brace after @media prelude',
@@ -486,7 +557,7 @@ export class AdgCssInjectionParser implements StructuralParser {
             data[dataOffset + CSS_INJ_MEDIA_QUERY_END] = ends[mqEndTi];
 
             // Find outer close brace
-            outerCloseBraceTi = findCloseBrace(ctx, outerOpenBraceTi + 1, endTi, 0);
+            outerCloseBraceTi = findBrace(ctx, outerOpenBraceTi + 1, endTi, TokenType.CloseBrace);
             if (outerCloseBraceTi < 0) {
                 throw new AdblockSyntaxError(
                     'Missing closing brace for @media block',
@@ -505,11 +576,13 @@ export class AdgCssInjectionParser implements StructuralParser {
 
         // --- Parse CSS rule: selector { declarations } ---
 
+        rejectAtRule(ctx, ruleStartTi, endTi);
+
         // Find the rule's open brace
-        const innerOpenBraceTi = findOpenBrace(ctx, ruleStartTi, endTi, 0);
+        const innerOpenBraceTi = findBrace(ctx, ruleStartTi, endTi, TokenType.OpenBrace);
         if (innerOpenBraceTi < 0) {
             // No brace found. If not required (and no @media), return false
-            // so the caller can fall back to ABP snippet parsing.
+            // so the caller can read the body as an element hiding rule.
             if (!required && atMediaLen === 0) {
                 return false;
             }
@@ -551,7 +624,7 @@ export class AdgCssInjectionParser implements StructuralParser {
         // Find the rule's close brace
         // When inside @media, search only up to outer close brace
         const closeBraceEndTi = outerCloseBraceTi >= 0 ? outerCloseBraceTi : endTi;
-        const innerCloseBraceTi = findCloseBrace(ctx, innerOpenBraceTi + 1, closeBraceEndTi, 0);
+        const innerCloseBraceTi = findBrace(ctx, innerOpenBraceTi + 1, closeBraceEndTi, TokenType.CloseBrace);
         if (innerCloseBraceTi < 0) {
             throw new AdblockSyntaxError(
                 'Missing closing brace in CSS injection body',
@@ -569,8 +642,15 @@ export class AdgCssInjectionParser implements StructuralParser {
         const dlCandidateStartTi = skipWs(ctx, innerOpenBraceTi + 1, endTi);
         const dlEndTi = lastNonWs(ctx, dlCandidateStartTi, innerCloseBraceTi);
 
-        if (dlEndTi < 0) {
-            throw new EmptyDeclarationListError(
+        // A block with only `;` and comments has no declaration either
+        let firstTextTi = skipWsAndComments(ctx, dlCandidateStartTi, innerCloseBraceTi);
+        while (firstTextTi < innerCloseBraceTi && types[firstTextTi] === TokenType.Semicolon) {
+            firstTextTi = skipWsAndComments(ctx, firstTextTi + 1, innerCloseBraceTi);
+        }
+
+        if (firstTextTi >= innerCloseBraceTi) {
+            throw new AdblockSyntaxError(
+                EMPTY_DECLARATION_LIST_ERROR,
                 ends[innerOpenBraceTi],
                 ends[innerCloseBraceTi],
             );

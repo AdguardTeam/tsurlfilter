@@ -798,7 +798,9 @@ export class InvariantChecker {
             case NodeType.CssDeclaration:
                 return cloneCssBlock({
                     type: NodeType.CssBlock,
-                    declarationList: { type: NodeType.CssDeclarationList, children: [root] },
+                    declarationList: {
+                        type: NodeType.CssDeclarationList, children: [root], trailingSemicolon: false,
+                    },
                 }).declarationList.children[0];
             case NodeType.CssBlock:
                 return cloneCssBlock(root);

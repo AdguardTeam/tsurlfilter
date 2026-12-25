@@ -87,6 +87,10 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   `sensors-analytics.js`, `noop-vast2.xml`, `noop-vast3.xml`,
   `noop-vast4.xml`, and `noeval-silent.js`, together with their aliases and
   resource types.
+- `getCssInjectionMarkers()` is exported from `@adguard/agtree/utils`. It reads
+  the `remove` and `debug` markers of a CSS injection rule.
+- `CssDeclarationList` and `ScriptletInjectionRuleBody` have a
+  `trailingSemicolon` flag, so the last `;` is kept when a rule is generated.
 - `FilterList.byteOrderMark` tells whether a filter list starts with a byte order
   mark. The mark is kept when the list is generated.
 - Modifier compatibility data for more modifiers: `$xmlprune`, `$reason`,
@@ -117,6 +121,28 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   with 64 parts in total.
 - **BREAKING:** a rule with more than 65,536 modifiers or domains, 262,144 tokens
   or 32,767 scriptlet arguments throws a `CapacityOverflowError`.
+- **BREAKING:** a line such as `## .ad` or `#@# .ad` is an element hiding rule,
+  not a comment.
+- **BREAKING:** white space in a comma-separated domain list, e.g.
+  `example.com, example.org##.ad`, is an `AdblockSyntaxError`.
+- **BREAKING:** a `~` at the end of a domain, e.g. `example.com~##.ad`, or two
+  `~` in it, e.g. `example.com~~example.net##.ad`, are an `AdblockSyntaxError`.
+- **BREAKING:** an unknown flag of a regexp domain is an `AdblockSyntaxError` if
+  another domain follows, e.g. `/a/z,example.com##.ad`.
+- **BREAKING:** an `#$#` rule with an empty block, e.g. `#$#body { ; }` or
+  `#$#log {}`, or with an `@media` in another `@media` is an
+  `AdblockSyntaxError`. So is a rule with an unclosed block, e.g.
+  `#$#.ad { color: red`, if it does not start with a word that can be a snippet
+  name.
+- **BREAKING:** an empty `#%#//scriptlet()` call is allowed only in an exception
+  rule.
+- **BREAKING:** `:remove()` with an argument, e.g. `##.ad:remove(1)`, is an
+  `AdblockSyntaxError`. So is `:matches-path()` or `:matches-media()` without an
+  argument.
+- A CSS injection rule with `remove: true` keeps its block in
+  `declarationList`, so other declarations, e.g. `debug: true`, are not lost. The
+  generated rule has no comments in this block, and `remove: true !important` is
+  generated as `remove: true`, because Extended CSS accepts only this form.
 - The modifier compatibility data now follows the behavior of each product, so
   the validator can give other results: some modifiers are no longer valid for
   products which do not support them, e.g. `$redirect-rule` for the MV3 browser
@@ -284,6 +310,17 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Fixed
 
+- A uBlock Origin scriptlet rule with `:matches-path()`, e.g.
+  `##+js(aopr, a):matches-path(/page)`, is generated without changes.
+- **BREAKING:** `:matches-media()`, `:style()` and `:remove()` after a uBlock
+  Origin scriptlet are a part of its last argument, as in uBlock Origin, e.g. the
+  argument is `a):matches-media(print` in `##+js(aopr, a):matches-media(print)`.
+- **BREAKING:** another modifier after the `:matches-path()` of a uBlock Origin
+  scriptlet, e.g. `##+js(aopr, a):matches-path(/page):matches-media(print)`, is
+  an `AdblockSyntaxError`.
+- A scriptlet argument can end with a backslash, e.g. `##+js(x, b\)`.
+- Only a whole `remove: true` declaration makes a removal rule, so
+  `(remove: true)` does not.
 - Commas in a regular expression no longer split a modifier list, e.g. in
   `$requestheader=x-name:/a{1,2}/`, `$domain=example.com|/a,b/,script` or
   `$removeparam=~/a,b/`.

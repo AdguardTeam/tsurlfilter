@@ -7,14 +7,13 @@
 
 import { UboPseudoName } from '../common/ubo-selector-common';
 import { AdblockSyntaxError } from '../errors/adblock-syntax-error';
-import { EmptyDeclarationListError } from '../errors/empty-declaration-list-error';
 import { TokenType } from '../tokenizer/token-types';
+import { UBO_SCRIPTLET_MASK } from '../utils/constants';
 
 import { RuleClassifier, RuleKind } from './classifier';
 import { CommentParser } from './comment/classifier';
 import type { ParserContext } from './context';
 import {
-    lastNonWs,
     regionEquals,
     scriptletBodyDataOffset,
     skipWs,
@@ -43,7 +42,7 @@ import {
     UBO_MODIFIER_RECORD_STRIDE,
 } from './cosmetic/constants';
 import { parseCommonCosmeticHeader } from './cosmetic/cosmetic-common';
-import { AdgCssInjectionParser } from './cosmetic/css-injection';
+import { AdgCssInjectionParser, isCssInjectionBody } from './cosmetic/css-injection';
 import { ElementHidingParser } from './cosmetic/element-hiding';
 import { AdgHtmlFilteringParser, UboHtmlFilteringParser } from './cosmetic/html-filtering';
 import { ScriptletBodyParser } from './cosmetic/scriptlet-body';
@@ -56,7 +55,6 @@ export { RuleKind } from './classifier';
 
 // Body prefix strings for zero-allocation charCode comparison via regionEquals
 const ADG_SCRIPTLET_PREFIX = '//scriptlet';
-const UBO_SCRIPTLET_PREFIX = '+js(';
 const UBO_SCRIPTLET_LEGACY_PREFIX = 'script:inject(';
 
 /**
@@ -78,21 +76,38 @@ function detectAdgScriptletPrefix(source: string, bodyStart: number): boolean {
 }
 
 /**
+ * Checks whether a character continues a name, e.g. the `n` in `+jsname`.
+ *
+ * @param code Character code.
+ *
+ * @returns Whether the character is an ASCII letter, a digit, `-`, or `_`.
+ */
+function isNameChar(code: number): boolean {
+    return (code >= 0x61 && code <= 0x7a)
+        || (code >= 0x41 && code <= 0x5a)
+        || (code >= 0x30 && code <= 0x39)
+        || code === 0x2d
+        || code === 0x5f;
+}
+
+/**
  * Detect whether the body starting at `bodyStart` has a uBO scriptlet
- * prefix (`+js(` or `script:inject(`) using charCode comparison (no
+ * prefix (`+js` or `script:inject(`) using charCode comparison (no
  * string allocation).
+ *
+ * No selector starts with `+js`, so a missing `(` is reported by the scriptlet
+ * parser.
  *
  * @param source Source string.
  * @param bodyStart Source index where body starts.
  *
- * @returns True if body starts with `+js(` or `script:inject(`.
+ * @returns True if body starts with `+js` or `script:inject(`.
  */
 function detectUboScriptletPrefix(source: string, bodyStart: number): boolean {
-    return regionEquals(
-        source,
-        bodyStart,
-        bodyStart + UBO_SCRIPTLET_PREFIX.length,
-        UBO_SCRIPTLET_PREFIX,
+    const maskEnd = bodyStart + UBO_SCRIPTLET_MASK.length;
+
+    return (regionEquals(source, bodyStart, maskEnd, UBO_SCRIPTLET_MASK)
+        && (maskEnd >= source.length || !isNameChar(source.charCodeAt(maskEnd)))
     ) || regionEquals(
         source,
         bodyStart,
@@ -304,7 +319,17 @@ export class StructuralRuleParser implements RootParser<RuleParserOptions> {
                             return RuleKind.Cosmetic;
                         }
 
-                        // No ^: normal element hiding / scriptlet flow
+                        // The arguments of a scriptlet are not a selector, so
+                        // the prefix is checked before the selector is parsed.
+                        if (peekTi < endTi && detectUboScriptletPrefix(ctx.source, tokenStart(ctx, peekTi))) {
+                            parseCommonCosmeticHeader(ctx, classified, 'Scriptlet injection rule', startTi, endTi);
+                            // eslint-disable-next-line no-bitwise
+                            ctx.data[CR_FLAGS_OFFSET] |= CR_FLAG_BODY_UBO_SCRIPTLET;
+                            ScriptletBodyParser.parse(ctx, classified, endTi);
+                            return RuleKind.Cosmetic;
+                        }
+
+                        // No ^: normal element hiding flow
                         // Always run modifier detection so we can throw
                         // symmetrically when parseUboSpecificRules is disabled.
                         ElementHidingParser.parse(ctx, classified, { parseUboSpecificRules: true }, startTi, endTi);
@@ -366,52 +391,21 @@ export class StructuralRuleParser implements RootParser<RuleParserOptions> {
                             }
                         }
 
-                        // Detect +js( or script:inject( prefix
-                        if (detectUboScriptletPrefix(ctx.source, ctx.data[CR_BODY_START])) {
-                            // eslint-disable-next-line no-bitwise
-                            ctx.data[CR_FLAGS_OFFSET] |= CR_FLAG_BODY_UBO_SCRIPTLET;
-                            ScriptletBodyParser.parse(ctx, classified, endTi);
-                        }
                         return RuleKind.Cosmetic;
                     }
 
                     case CR_SEP_KIND_ABP_SNIPPET: {
-                        // #$# / #@$# — ambiguous: CSS injection when the body ends
-                        // with a declaration block, ABP snippet otherwise (4.x rule).
-                        // Snippet arguments routinely contain `{`/`}` (regex
-                        // quantifiers such as `{5,11}` and `{}` literals), so a brace
-                        // anywhere in the body is not enough to commit to CSS.
+                        // #$# / #@$# — ambiguous. The structure decides: the
+                        // body is a CSS injection if it ends with a block, and
+                        // an ABP snippet otherwise. A brace anywhere in the
+                        // body is not enough, because snippet arguments
+                        // contain braces, e.g. the `{5,11}` quantifier.
                         parseCommonCosmeticHeader(ctx, classified, 'CSS injection rule', startTi, endTi);
 
                         const bodyStartTi = ctx.data[CR_BODY_START_TI];
-                        const lastBodyTi = lastNonWs(ctx, bodyStartTi, endTi);
-                        const endsWithDeclarationBlock = lastBodyTi >= bodyStartTi
-                            && ctx.types[lastBodyTi] === TokenType.CloseBrace;
 
-                        let parsed = false;
-                        if (endsWithDeclarationBlock) {
-                            try {
-                                parsed = AdgCssInjectionParser.parse(
-                                    ctx,
-                                    bodyStartTi,
-                                    endTi,
-                                    scriptletBodyDataOffset(ctx),
-                                    false, // not required — fall back to ABP if no brace found
-                                );
-                            } catch (error) {
-                                // `{}` is snippet argument text, not an empty
-                                // declaration block: 4.x falls back to the snippet
-                                // parser. Any other CSS error (e.g. `remove: false`)
-                                // is a real CSS-injection problem and propagates.
-                                if (!(error instanceof EmptyDeclarationListError)) {
-                                    throw error;
-                                }
-                                parsed = false;
-                            }
-                        }
-
-                        if (parsed) {
-                            // CSS injection block found
+                        if (isCssInjectionBody(ctx, bodyStartTi, endTi)) {
+                            AdgCssInjectionParser.parse(ctx, bodyStartTi, endTi, scriptletBodyDataOffset(ctx));
                             // eslint-disable-next-line no-bitwise
                             ctx.data[CR_FLAGS_OFFSET] |= CR_SEP_KIND_ADG_CSS_INJECTION << CR_SEP_KIND_SHIFT;
                             return RuleKind.Cosmetic;

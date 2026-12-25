@@ -63,7 +63,7 @@ const cases = [{
         exception: false,
         domains: [],
     },
-    roundTripKnown: KnownIssue.LibraryDefect,
+    roundTripKnown: KnownIssue.V6Architecture,
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: ':matches-path' },
@@ -297,7 +297,7 @@ const cases = [{
         exception: false,
         domains: ['dawn.fi'],
     },
-    roundTripKnown: KnownIssue.LibraryDefect,
+    roundTripKnown: KnownIssue.V6Architecture,
     dialects: {
         adguard: {
             error: { code: 'DialectNotAccepted', at: ':matches-path' },

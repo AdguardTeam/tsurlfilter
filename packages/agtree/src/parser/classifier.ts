@@ -9,6 +9,7 @@
  * Classification order (first match wins):
  *   1. Leading `!`                         → Comment
  *   2. Cosmetic separator in token stream  → Cosmetic
+ *      (a `#` line with a blank body, `# …` and `####…` are comments)
  *   3. Leading `#` (no cosmetic sep)       → Comment (host-style)
  *   4. `[…]` or `[$…` with no cosmetic sep → Comment (agent)
  *   5. Otherwise                           → Network.
@@ -45,6 +46,11 @@ const SEP_COUNT_SHIFT = 24;
 const SEP_IDX_MASK = 0x00ff_ffff;
 
 /**
+ * Number of leading `#` characters which always start a comment.
+ */
+const HASH_COMMENT_LENGTH = 4;
+
+/**
  * Zero-allocation rule type classifier.
  *
  * Call `classify` on an initialized {@link ParserContext} to get a
@@ -76,26 +82,8 @@ export class RuleClassifier {
         const sep = findRuleSeparator(ctx, ti, endTi);
 
         if (sep !== -1) {
-            // Host-style (#-started) rules require a valid selector after the
-            // cosmetic separator; otherwise the rule is a comment. This mirrors
-            // legacy `SimpleCommentParser.isSimpleComment`, so rules like
-            // `#####` are treated as comments, while `###selector` stays cosmetic.
-            if (types[ti] === TokenType.HashMark) {
-                const afterTi = cosmeticSepStartIndex(sep) + cosmeticSepTokenCount(sep);
-
-                // A space right after the leading `#` makes the whole line a
-                // comment: `# START HOSTS LIST ###` is not an element hiding
-                // rule whose domain is `# START HOSTS LIST ` (F-078).
-                const invalidSelector = (ti + 1 < endTi && types[ti + 1] === TokenType.Whitespace)
-                    || afterTi >= endTi
-                    || types[afterTi] === TokenType.Whitespace
-                    || (types[afterTi] === TokenType.HashMark
-                        && afterTi + 1 < endTi
-                        && types[afterTi + 1] === TokenType.HashMark);
-
-                if (invalidSelector) {
-                    return RuleClassifier.pack(RuleKind.Comment, 0, 0);
-                }
+            if (types[ti] === TokenType.HashMark && RuleClassifier.isHashComment(ctx, ti, endTi, sep)) {
+                return RuleClassifier.pack(RuleKind.Comment, 0, 0);
             }
 
             return RuleClassifier.pack(
@@ -118,6 +106,40 @@ export class RuleClassifier {
 
         // 5. Network (default)
         return RuleClassifier.pack(RuleKind.Network, 0, 0);
+    }
+
+    /**
+     * Checks whether a rule that starts with `#` and has a cosmetic separator is
+     * a comment.
+     *
+     * It is a comment if the first `#` is followed by white space, e.g.
+     * `# START HOSTS LIST ###`, if it starts with `####`, or if only white space
+     * follows the separator.
+     *
+     * @param ctx Parser context.
+     * @param ti Token index of the leading `#`.
+     * @param endTi Exclusive end token index.
+     * @param sep Packed cosmetic separator.
+     *
+     * @returns Whether the rule is a comment.
+     */
+    private static isHashComment(ctx: ParserContext, ti: number, endTi: number, sep: number): boolean {
+        const { types } = ctx;
+
+        if (types[ti + 1] === TokenType.Whitespace) {
+            return true;
+        }
+
+        if (
+            ti + HASH_COMMENT_LENGTH <= endTi
+            && types[ti + 1] === TokenType.HashMark
+            && types[ti + 2] === TokenType.HashMark
+            && types[ti + 3] === TokenType.HashMark
+        ) {
+            return true;
+        }
+
+        return skipWs(ctx, cosmeticSepStartIndex(sep) + cosmeticSepTokenCount(sep), endTi) >= endTi;
     }
 
     /**

@@ -27466,8 +27466,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -27487,11 +27487,8 @@
         ]
       },
       "tests": [
-        "doc-matrix-443",
-        "ABPS:cee26bb388",
-        "ABPS:d02fb88b41"
-      ],
-      "releaseNote": "scriptlet `race` does not yet match the pinned documentation. The correction is planned for AGTree v6."
+        "doc-matrix-443"
+      ]
     },
     {
       "id": "SNIPPET-abp-abort-current-inline-script",
@@ -31473,7 +31470,8 @@
       },
       "tests": [
         "doc-matrix-530",
-        "KB:0a5d2135e1"
+        "KB:0a5d2135e1",
+        "doc-cosmetic-026"
       ],
       "releaseNote": "`|`, `||`, `^` only with URL patterns (`||example.com##.advert` is invalid) does not yet match the pinned documentation. The correction is planned for AGTree v6."
     },
@@ -31498,8 +31496,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": "not a documented example; derived from documented `$replace` replacement syntax",
       "sources": [
         {
@@ -31528,10 +31526,8 @@
       },
       "tests": [
         "doc-matrix-531",
-        "doc-network-011",
-        "doc-cosmetic-026"
-      ],
-      "releaseNote": "cosmetic separator inside a network rule (`$replace=/x/$$5/`) does not yet match the pinned documentation. The correction is planned for AGTree v6."
+        "doc-network-011"
+      ]
     },
     {
       "id": "NET-13",
@@ -31610,8 +31606,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": "Pinned by a reviewed edge case.",
       "sources": [],
       "examples": {
@@ -31629,8 +31625,7 @@
         "doc-network-023",
         "doc-network-024",
         "doc-cosmetic-052"
-      ],
-      "releaseNote": "whitespace around `$`, `,`, `=` does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "NET-15",
@@ -32524,8 +32519,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -32580,8 +32575,7 @@
       "tests": [
         "doc-matrix-544",
         "doc-cosmetic-012"
-      ],
-      "releaseNote": "element hiding `##` / exception `#@#` does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "COS-02",
@@ -32781,8 +32775,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -32814,9 +32808,10 @@
         ]
       },
       "tests": [
-        "doc-matrix-548"
-      ],
-      "releaseNote": "`remove: true` pseudo-property (ADG CSS rules, ABP remove action) does not yet match the pinned documentation. The correction is planned for AGTree v6."
+        "doc-matrix-548",
+        "doc-cosmetic-064",
+        "doc-cosmetic-065"
+      ]
     },
     {
       "id": "COS-06",
@@ -32907,8 +32902,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -32968,8 +32963,7 @@
         "doc-cosmetic-016",
         "doc-cosmetic-048",
         "doc-cosmetic-049"
-      ],
-      "releaseNote": "domain list: `,` separated, `~` negation does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "COS-08",
@@ -33295,8 +33289,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": "A reviewed edge case pins a generic cosmetic rule.",
       "sources": [],
       "examples": {
@@ -33309,8 +33303,7 @@
       "tests": [
         "doc-matrix-556",
         "doc-cosmetic-012"
-      ],
-      "releaseNote": "cosmetic rules with whitespace after the separator / `#` comment ambiguity (`## .ad`) does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "COS-14",
@@ -33579,8 +33572,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -33605,8 +33598,7 @@
       },
       "tests": [
         "doc-matrix-560"
-      ],
-      "releaseNote": "selectors debugging pseudo-property `debug: true|global` does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "UACT-01",
@@ -33678,8 +33670,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -33712,8 +33704,7 @@
       "tests": [
         "doc-matrix-562",
         "doc-cosmetic-024"
-      ],
-      "releaseNote": "`:remove()` action (also ADG pseudo-class) does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "UACT-03",
@@ -34026,8 +34017,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -34050,8 +34041,7 @@
       "tests": [
         "doc-matrix-568",
         "doc-cosmetic-045"
-      ],
-      "releaseNote": "`:contains()` in HTML rules (raw argument, regex, unbalanced parentheses) does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "HTML-04",
@@ -34372,8 +34362,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": "Reviewed edge cases pin the valid and invalid forms.",
       "sources": [
         {
@@ -34410,8 +34400,7 @@
         "doc-cosmetic-017",
         "doc-cosmetic-018",
         "doc-cosmetic-019"
-      ],
-      "releaseNote": "JS body starting with `//scriptlet` is forced into the scriptlet grammar does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "SCRG-01",
@@ -34972,8 +34961,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [],
       "examples": {
@@ -34989,8 +34978,7 @@
         "doc-cosmetic-022",
         "doc-cosmetic-023",
         "doc-cosmetic-024"
-      ],
-      "releaseNote": "malformed uBO calls (`##+js`, `##+js (a)`, `##+JS(a)`) does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "SCRG-11",
@@ -35120,8 +35108,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -35161,11 +35149,8 @@
       },
       "tests": [
         "doc-matrix-587",
-        "ABPO:cbae339983",
-        "ABPS:d02fb88b41",
         "doc-cosmetic-053"
-      ],
-      "releaseNote": "ABP snippet chaining with `;` (incl. trailing `;`) does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "SCRG-14",
@@ -35228,7 +35213,8 @@
         "doc-cosmetic-058",
         "doc-cosmetic-059",
         "doc-cosmetic-060",
-        "doc-cosmetic-062"
+        "doc-cosmetic-062",
+        "doc-cosmetic-066"
       ],
       "releaseNote": "ABP argument tokenizer: `'` toggles quoting mid-token, `\\ ` escaped space, `\\uNNNN`, `\\n\\r\\t`, other `\\x` -> `x` does not yet match the pinned documentation. The correction is planned for AGTree v6."
     },

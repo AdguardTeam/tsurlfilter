@@ -102,7 +102,7 @@ const cases = [{
     spec: [],
     origin: 'released-diff:modifier-text',
     error: { code: 'UnexpectedText', at: '}x' },
-    known: KnownIssue.LibraryDefect,
+    known: KnownIssue.V6Architecture,
 }, {
     id: 'cos-scriptlet-quote-001',
     input: String.raw`example.com##+js(aeld, , '\')`,

@@ -441,7 +441,7 @@ const TO_ADG_ROWS: ConversionRow[] = [
     // case without spaces in css pseudo property
     {
         actual: '##.banner {remove:true;}',
-        expected: ['#$?#.banner { remove: true; }'],
+        expected: ['#$?#.banner { remove:true; }'],
     },
     {
         actual: '##div[foo="yay{"]',
@@ -478,6 +478,17 @@ const TO_ADG_ROWS: ConversionRow[] = [
     {
         actual: '##selector',
         expected: ['##selector'],
+        shouldConvert: false,
+    },
+    // An extended pseudo-class in a comment does not count
+    {
+        actual: 'example.com##a /* :contains(b) */ c',
+        expected: ['example.com##a /* :contains(b) */ c'],
+        shouldConvert: false,
+    },
+    {
+        actual: 'example.com##a /*:xpath(//b)',
+        expected: ['example.com##a /*:xpath(//b)'],
         shouldConvert: false,
     },
 

@@ -42,6 +42,21 @@ describe('parsing differences from released versions', () => {
         expect(rule.modifiers?.children.map((modifier) => modifier.name.value)).toEqual(['matches-path']);
     });
 
+    test.each([
+        ['example.com#$#log a', false],
+        ['example.com#$#log a;', true],
+    ])('a scriptlet rule records its trailing semicolon: %s', (source, expected) => {
+        const rule = parser.parse(source) as ScriptletInjectionRule;
+
+        expect(rule.body.trailingSemicolon).toBe(expected);
+    });
+
+    test('text after a media query block is an error', () => {
+        expect(() => parser.parse('#$#@media (min-width: 1px) { .ad { color: red; } }$important')).toThrow(
+            'Unexpected content after the declaration block',
+        );
+    });
+
     test('a pattern without a closing slash has kind Pattern', () => {
         const rule = parser.parse('/api/events$xhr') as NetworkRule;
 

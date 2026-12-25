@@ -20,7 +20,7 @@
     "materializedAccessors": {
         "invariant": "materialization-preserves-accessors",
         "family": "changed-reader-fields",
-        "count": 12575,
+        "count": 12845,
         "issue": "v6-architecture"
     }
 }

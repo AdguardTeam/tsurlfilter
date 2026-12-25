@@ -23,6 +23,7 @@
 import { sprintf } from 'sprintf-js';
 
 import { AbpSnippetInjectionBodyCommon } from '../../common/abp-snippet-injection-body-common';
+import { UboPseudoName } from '../../common/ubo-selector-common';
 import { AdblockSyntaxError } from '../../errors/adblock-syntax-error';
 import { REGION_SCRIPTLET_BODY } from '../../errors/capacity-overflow-error';
 import { CHAR_BACKSLASH } from '../../tokenizer/char-codes';
@@ -34,6 +35,7 @@ import {
     UBO_SCRIPTLET_MASK,
     UBO_SCRIPTLET_MASK_LEGACY,
 } from '../../utils/constants';
+import { isRegexPattern } from '../../utils/regex-pattern';
 import type { ParserContext } from '../context';
 import {
     CTX_STATUS_HARD_CAP,
@@ -54,11 +56,42 @@ import {
     CR_BODY_START_TI,
     CR_FLAG_BODY_ADG_SCRIPTLET,
     CR_FLAG_BODY_UBO_SCRIPTLET,
+    CR_FLAG_EXCEPTION,
+    CR_FLAG_HAS_ADG_MODS,
+    CR_FLAG_HAS_UBO_MODS,
     CR_FLAGS_OFFSET,
+    CR_MODIFIER_COUNT_OFFSET,
     CR_SEP_KIND_ABP_SNIPPET,
     CR_SEP_KIND_MASK,
     CR_SEP_KIND_SHIFT,
+    CR_UBO_MODS_OFFSET,
+    UBO_MOD_FIELD_FLAGS,
+    UBO_MOD_FIELD_NAME_END,
+    UBO_MOD_FIELD_NAME_START,
+    UBO_MOD_FIELD_SRC_END,
+    UBO_MOD_FIELD_SRC_START,
+    UBO_MOD_FIELD_VALUE_END,
+    UBO_MOD_FIELD_VALUE_START,
 } from './constants';
+
+/**
+ * Starts of the uBO modifiers that cannot follow a scriptlet call.
+ */
+const UBO_MODIFIER_CALLS: readonly string[] = [
+    UboPseudoName.MatchesMedia,
+    UboPseudoName.Style,
+    UboPseudoName.Remove,
+].map((name) => `${name}(`);
+
+/**
+ * Tokens that can quote an argument of a uBO scriptlet call.
+ */
+const QUOTE_TYPES: ReadonlySet<number> = new Set([TokenType.Apostrophe, TokenType.Quote, TokenType.Backtick]);
+
+/**
+ * Start of the only uBO modifier that a scriptlet call can have.
+ */
+const UBO_MATCHES_PATH_CALL = `:${UboPseudoName.MatchesPath}(`;
 
 // ---------------------------------------------------------------------------
 // Error message constants (same as the AST parser used to emit)
@@ -67,6 +100,7 @@ const ADG_ERRORS = {
     NO_SCRIPTLET_MASK: `Invalid ADG scriptlet call, no scriptlet call mask '${ADG_SCRIPTLET_MASK}' found`,
     NO_OPENING_PARENTHESIS: `Invalid ADG scriptlet call, no opening parentheses '${OPEN_PARENTHESIS}' found`,
     NO_CLOSING_PARENTHESIS: `Invalid ADG scriptlet call, no closing parentheses '${CLOSE_PARENTHESIS}' found`,
+    EMPTY_CALL: 'Invalid ADG scriptlet call, no scriptlet name specified',
     WHITESPACE_AFTER_MASK: 'Invalid ADG scriptlet call, whitespace is not allowed after the scriptlet call mask',
     NO_INCONSISTENT_QUOTES: 'Invalid ADG scriptlet call, inconsistent quotes',
     NO_UNCLOSED_PARAMETER: 'Invalid ADG scriptlet call, unclosed parameter',
@@ -79,6 +113,10 @@ const UBO_ERRORS = {
     NO_OPENING_PARENTHESIS: `Invalid uBO scriptlet call, no opening parentheses '${OPEN_PARENTHESIS}' found`,
     NO_CLOSING_PARENTHESIS: `Invalid uBO scriptlet call, no closing parentheses '${CLOSE_PARENTHESIS}' found`,
     NO_SCRIPTLET_NAME: 'Invalid uBO scriptlet call, no scriptlet name specified',
+    NO_MATCHES_PATH_VALUE: 'Invalid uBO scriptlet call, :matches-path() needs a value',
+    DUPLICATE_MATCHES_PATH: `Duplicate uBO modifier: :${UboPseudoName.MatchesPath}()`,
+    SECOND_SUFFIX: 'Invalid uBO scriptlet call, only a :matches-path() can stand after it',
+    MIXED_MODIFIERS: 'Cannot mix AdGuard modifier list [$...] with uBO pseudo-class modifiers',
     WHITESPACE_AFTER_MASK: 'Invalid uBO scriptlet call, whitespace is not allowed after the scriptlet call mask',
 };
 
@@ -160,7 +198,6 @@ export class ScriptletBodyParser implements CosmeticBodyParser {
         const { source, types, ends } = ctx;
         let { data } = ctx;
         const base = scriptletBodyDataOffset(ctx);
-        let limit = base + ctx.maxScriptletBody;
         let di = base;
 
         // Skip leading whitespace tokens
@@ -211,6 +248,16 @@ export class ScriptletBodyParser implements CosmeticBodyParser {
         // Check for empty call — skip whitespace inside parens
         const innerTi = skipWs(ctx, ti, closeParenTi);
         if (innerTi === closeParenTi) {
+            // Only an exception can have no arguments: it disables every
+            // scriptlet.
+            // eslint-disable-next-line no-bitwise
+            if ((data[CR_FLAGS_OFFSET] & CR_FLAG_EXCEPTION) === 0) {
+                throw new AdblockSyntaxError(
+                    ADG_ERRORS.EMPTY_CALL,
+                    tokenStart(ctx, openParenTi),
+                    ends[closeParenTi],
+                );
+            }
             data[di] = 0; // paramCount = 0
             return;
         }
@@ -273,25 +320,11 @@ export class ScriptletBodyParser implements CosmeticBodyParser {
                 }
 
                 // Write param boundary (including quotes)
-                if (di + 1 >= limit) {
-                    if (!ctx.grow) {
-                        data[paramCountSlot] = paramCount;
-                        ctx.status = CTX_STATUS_OVERFLOW;
-                        return;
-                    }
-                    const relativeSlot = di - base;
-                    const requested = Math.max(ctx.maxScriptletBody * 2, relativeSlot + 4);
-                    if (!growCtxRegion(ctx, REGION_SCRIPTLET_BODY, requested)) {
-                        data[paramCountSlot] = paramCount;
-                        ctx.overflowRegion = REGION_SCRIPTLET_BODY;
-                        ctx.status = CTX_STATUS_HARD_CAP;
-                        return;
-                    }
-                    // base is unchanged; only limit and data need updating.
-                    data = ctx.data;
-                    limit = base + ctx.maxScriptletBody;
-                    di = base + relativeSlot;
+                if (!ScriptletBodyParser.ensureParameterSlots(ctx, di - base)) {
+                    ctx.data[paramCountSlot] = paramCount;
+                    return;
                 }
+                data = ctx.data;
                 data[di] = quoteStart;
                 data[di + 1] = ends[closeQuoteTi];
                 di += 2;
@@ -363,43 +396,57 @@ export class ScriptletBodyParser implements CosmeticBodyParser {
 
         // No whitespace after mask
         if (ti < bodyEndTi && types[ti] === TokenType.Whitespace) {
-            throw new AdblockSyntaxError(UBO_ERRORS.WHITESPACE_AFTER_MASK, tokenStart(ctx, ti), bodyEnd);
+            throw new AdblockSyntaxError(UBO_ERRORS.WHITESPACE_AFTER_MASK, maskStart, maskEnd);
         }
 
         // Opening paren
         if (ti >= bodyEndTi || types[ti] !== TokenType.OpenParen) {
-            throw new AdblockSyntaxError(
-                UBO_ERRORS.NO_OPENING_PARENTHESIS,
-                ti < bodyEndTi ? tokenStart(ctx, ti) : bodyEnd,
-                bodyEnd,
-            );
+            throw new AdblockSyntaxError(UBO_ERRORS.NO_OPENING_PARENTHESIS, maskStart, maskEnd);
         }
         const openParenTi = ti;
         ti += 1;
 
-        // Find closing paren — scan backward from end, skip trailing whitespace
-        const closeParenTi = skipWsBack(ctx, bodyEndTi - 1, openParenTi + 1);
-        if (types[closeParenTi] !== TokenType.CloseParen) {
+        // The call ends at the last `)`, or at the `)` before the first
+        // `:matches-path(`. uBO does not know escaped parentheses, so the `\)`
+        // at the end is a backslash and the closing parenthesis.
+        const lastTi = skipWsBack(ctx, bodyEndTi - 1, openParenTi + 1);
+        if (!ScriptletBodyParser.endsWithParenthesis(ctx, lastTi)) {
             throw new AdblockSyntaxError(
                 UBO_ERRORS.NO_CLOSING_PARENTHESIS,
                 tokenStart(ctx, openParenTi),
                 bodyEnd,
             );
         }
+        const matchesPathTi = ScriptletBodyParser.findMatchesPath(ctx, openParenTi, lastTi);
+        const closeParenTi = matchesPathTi === -1 ? lastTi : matchesPathTi - 1;
+        if (matchesPathTi !== -1) {
+            ScriptletBodyParser.writeMatchesPath(ctx, matchesPathTi, lastTi);
+        }
+
+        // An escaped closing parenthesis is one token with its backslash,
+        // which belongs to the last argument.
+        const paramsEndTi = types[closeParenTi] === TokenType.CloseParen ? closeParenTi : closeParenTi + 1;
 
         // Write snippetCallCount = 1
         data[di] = 1;
         di += 1;
 
         // Empty call check — skip whitespace inside parens
-        const innerTi = skipWs(ctx, ti, closeParenTi);
-        if (innerTi === closeParenTi) {
+        const innerTi = skipWs(ctx, ti, paramsEndTi);
+        if (innerTi === paramsEndTi) {
             data[di] = 0;
             return;
         }
 
         // Parse UBO parameter list inside parens using token indices
-        di = ScriptletBodyParser.parseUboParamListTokens(ctx, base, di, innerTi, closeParenTi);
+        di = ScriptletBodyParser.parseUboParamListTokens(
+            ctx,
+            base,
+            di,
+            innerTi,
+            paramsEndTi,
+            ends[closeParenTi] - 1,
+        );
 
         // Validate first param is not null (scriptlet name required)
         data = ctx.data;
@@ -410,13 +457,208 @@ export class ScriptletBodyParser implements CosmeticBodyParser {
     }
 
     /**
+     * Makes sure that the data region has slots for one more parameter. This can
+     * replace `ctx.data`.
+     *
+     * @param ctx Parser context.
+     * @param usedSlots Number of the used slots in the scriptlet data region.
+     *
+     * @returns Whether there are slots. If not, the status of the context tells
+     * the reason.
+     */
+    private static ensureParameterSlots(ctx: ParserContext, usedSlots: number): boolean {
+        if (usedSlots + 1 < ctx.maxScriptletBody) {
+            return true;
+        }
+
+        if (!ctx.grow) {
+            ctx.status = CTX_STATUS_OVERFLOW;
+            return false;
+        }
+
+        if (!growCtxRegion(ctx, REGION_SCRIPTLET_BODY, Math.max(ctx.maxScriptletBody * 2, usedSlots + 4))) {
+            ctx.overflowRegion = REGION_SCRIPTLET_BODY;
+            ctx.status = CTX_STATUS_HARD_CAP;
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Checks whether a token ends with `)`.
+     *
+     * @param ctx Parser context.
+     * @param ti Token index.
+     *
+     * @returns Whether the token is `)` or `\)`.
+     */
+    private static endsWithParenthesis(ctx: ParserContext, ti: number): boolean {
+        return ctx.types[ti] === TokenType.CloseParen
+            || (ctx.types[ti] === TokenType.Escaped && ctx.source[ctx.ends[ti] - 1] === CLOSE_PARENTHESIS);
+    }
+
+    /**
+     * Finds the end of a quoted argument.
+     *
+     * @param ctx Parser context.
+     * @param quoteTi Token index of the opening quote.
+     * @param lastTi Token index of the last `)` of the body.
+     *
+     * @returns Token index of the closing quote, or `-1` if the quote is a plain
+     * character, because no closing quote stands before a `,` or a `)`.
+     */
+    private static findQuotedArgumentEnd(ctx: ParserContext, quoteTi: number, lastTi: number): number {
+        const { types } = ctx;
+        let ti = quoteTi + 1;
+        while (ti < lastTi && types[ti] !== types[quoteTi]) {
+            ti += 1;
+        }
+
+        const nextTi = skipWs(ctx, ti + 1, lastTi + 1);
+        return nextTi <= lastTi && (types[nextTi] === TokenType.Comma || types[nextTi] === TokenType.CloseParen)
+            ? ti
+            : -1;
+    }
+
+    /**
+     * Finds the first `:matches-path(` that directly follows a `)`. The text of a
+     * quoted argument does not count.
+     *
+     * @param ctx Parser context.
+     * @param openParenTi Token index of the opening parenthesis of the call.
+     * @param lastTi Token index of the last `)` of the body.
+     *
+     * @returns Token index of the `:`, or `-1`.
+     */
+    private static findMatchesPath(ctx: ParserContext, openParenTi: number, lastTi: number): number {
+        const { types, source, ends } = ctx;
+        if (types[lastTi] !== TokenType.CloseParen) {
+            return -1;
+        }
+
+        let isArgumentStart = true;
+        for (let ti = openParenTi + 1; ti < lastTi; ti += 1) {
+            const type = types[ti];
+            if (type === TokenType.Whitespace) {
+                continue;
+            }
+
+            if (isArgumentStart && QUOTE_TYPES.has(type)) {
+                ti = Math.max(ti, ScriptletBodyParser.findQuotedArgumentEnd(ctx, ti, lastTi));
+            } else if (
+                type === TokenType.Colon
+                && ScriptletBodyParser.endsWithParenthesis(ctx, ti - 1)
+                && source.startsWith(UBO_MATCHES_PATH_CALL, ends[ti - 1])
+            ) {
+                return ti;
+            }
+            isArgumentStart = type === TokenType.Comma;
+        }
+
+        return -1;
+    }
+
+    /**
+     * Writes the `:matches-path()` after a scriptlet call as a uBO modifier.
+     *
+     * @param ctx Parser context.
+     * @param colonTi Token index of the `:`.
+     * @param closeParenTi Token index of the closing parenthesis.
+     */
+    private static writeMatchesPath(ctx: ParserContext, colonTi: number, closeParenTi: number): void {
+        const { data } = ctx;
+        const start = tokenStart(ctx, colonTi);
+        const end = ctx.ends[closeParenTi];
+
+        // eslint-disable-next-line no-bitwise
+        if ((data[CR_FLAGS_OFFSET] & CR_FLAG_HAS_ADG_MODS) !== 0) {
+            throw new AdblockSyntaxError(UBO_ERRORS.MIXED_MODIFIERS, start, end);
+        }
+
+        const nameEnd = start + UBO_MATCHES_PATH_CALL.length - 1;
+        let valueStart = nameEnd + 1;
+        let valueStartTi = colonTi;
+        while (ctx.ends[valueStartTi] <= valueStart) {
+            valueStartTi += 1;
+        }
+        valueStartTi = skipWs(ctx, valueStartTi, closeParenTi);
+        valueStart = tokenStart(ctx, valueStartTi);
+        if (valueStartTi >= closeParenTi) {
+            throw new AdblockSyntaxError(UBO_ERRORS.NO_MATCHES_PATH_VALUE, start, end);
+        }
+        const valueEnd = ctx.ends[skipWsBack(ctx, closeParenTi - 1, valueStartTi)];
+        ScriptletBodyParser.rejectSecondSuffix(ctx, valueStartTi, closeParenTi, valueEnd);
+
+        data[CR_UBO_MODS_OFFSET + UBO_MOD_FIELD_NAME_START] = start + 1;
+        data[CR_UBO_MODS_OFFSET + UBO_MOD_FIELD_NAME_END] = nameEnd;
+        data[CR_UBO_MODS_OFFSET + UBO_MOD_FIELD_FLAGS] = 0;
+        data[CR_UBO_MODS_OFFSET + UBO_MOD_FIELD_VALUE_START] = valueStart;
+        data[CR_UBO_MODS_OFFSET + UBO_MOD_FIELD_VALUE_END] = valueEnd;
+        data[CR_UBO_MODS_OFFSET + UBO_MOD_FIELD_SRC_START] = start;
+        data[CR_UBO_MODS_OFFSET + UBO_MOD_FIELD_SRC_END] = end;
+        data[CR_MODIFIER_COUNT_OFFSET] = 1;
+        // eslint-disable-next-line no-bitwise
+        data[CR_FLAGS_OFFSET] |= CR_FLAG_HAS_UBO_MODS;
+    }
+
+    /**
+     * Rejects another uBO modifier after the `:matches-path()` of a scriptlet
+     * call, e.g. `:matches-path(/a):style(color: red)`. Without this check its
+     * text would be a part of the path.
+     *
+     * Only a `)` that closes no `(` of the path can end the modifier, so
+     * `/a(b):style(c)/` is one path.
+     *
+     * @param ctx Parser context.
+     * @param startTi First token of the path.
+     * @param endTi Token index of the parenthesis that closes the call.
+     * @param valueEnd Source offset after the path, without white space.
+     *
+     * @throws AdblockSyntaxError if there is another modifier.
+     */
+    private static rejectSecondSuffix(
+        ctx: ParserContext,
+        startTi: number,
+        endTi: number,
+        valueEnd: number,
+    ): void {
+        const { types, source, ends } = ctx;
+        const isRegex = isRegexPattern(source, tokenStart(ctx, startTi), valueEnd);
+        let isInClass = false;
+        let depth = 0;
+
+        for (let ti = startTi; ti < endTi; ti += 1) {
+            const type = types[ti];
+            if (isInClass) {
+                isInClass = type !== TokenType.CloseSquare;
+            } else if (type === TokenType.OpenSquare) {
+                isInClass = isRegex;
+            } else if (type === TokenType.OpenParen) {
+                depth += 1;
+            } else if (type === TokenType.CloseParen && depth > 0) {
+                depth -= 1;
+            } else if (type === TokenType.CloseParen && types[ti + 1] === TokenType.Colon) {
+                const nameStart = ends[ti + 1];
+                if (source.startsWith(UBO_MATCHES_PATH_CALL, ends[ti])) {
+                    throw new AdblockSyntaxError(UBO_ERRORS.DUPLICATE_MATCHES_PATH, ends[ti], ends[endTi]);
+                }
+                if (UBO_MODIFIER_CALLS.some((call) => source.startsWith(call, nameStart))) {
+                    throw new AdblockSyntaxError(UBO_ERRORS.SECOND_SUFFIX, ends[ti], ends[endTi]);
+                }
+            }
+        }
+    }
+
+    /**
      * Preparse a UBO-style comma-separated parameter list using token indices.
      *
      * @param ctx Parser context.
      * @param base Base offset of the scriptlet data region in `data`.
      * @param di Current write offset in data.
      * @param startTi First token index inside parens (after leading ws).
-     * @param endTi Token index of closing paren (exclusive boundary).
+     * @param endTi Exclusive end of the parameters.
+     * @param endOffset Source offset of the closing paren.
      *
      * @returns Updated data write offset.
      */
@@ -426,10 +668,10 @@ export class ScriptletBodyParser implements CosmeticBodyParser {
         di: number,
         startTi: number,
         endTi: number,
+        endOffset: number,
     ): number {
         const { types, ends } = ctx;
         let { data } = ctx;
-        let limit = base + ctx.maxScriptletBody;
         const paramCountSlot = di;
         di += 1;
         let paramCount = 0;
@@ -536,24 +778,13 @@ export class ScriptletBodyParser implements CosmeticBodyParser {
                 }
             }
 
-            if (di + 1 >= limit) {
-                // Overflow inside parseUboParamListTokens: grow or bail.
-                data[paramCountSlot] = paramCount;
-                if (!ctx.grow) {
-                    ctx.status = CTX_STATUS_OVERFLOW;
-                    return di;
-                }
-                const relativeSlot = di - base;
-                const requested = Math.max(ctx.maxScriptletBody * 2, relativeSlot + 4);
-                if (!growCtxRegion(ctx, REGION_SCRIPTLET_BODY, requested)) {
-                    ctx.overflowRegion = REGION_SCRIPTLET_BODY;
-                    ctx.status = CTX_STATUS_HARD_CAP;
-                    return di;
-                }
-                data = ctx.data;
-                limit = base + ctx.maxScriptletBody;
-                di = base + relativeSlot;
+            paramEndOffset = Math.min(paramEndOffset, endOffset);
+
+            if (!ScriptletBodyParser.ensureParameterSlots(ctx, di - base)) {
+                ctx.data[paramCountSlot] = paramCount;
+                return di;
             }
+            data = ctx.data;
             if (paramStartOffset < paramEndOffset) {
                 data[di] = paramStartOffset;
                 data[di + 1] = paramEndOffset;
@@ -566,24 +797,11 @@ export class ScriptletBodyParser implements CosmeticBodyParser {
         }
 
         if (extraNull) {
-            if (di + 1 >= limit) {
-                // Overflow on trailing null: grow or bail.
-                data[paramCountSlot] = paramCount;
-                if (!ctx.grow) {
-                    ctx.status = CTX_STATUS_OVERFLOW;
-                    return di;
-                }
-                const relativeSlot = di - base;
-                const requested = Math.max(ctx.maxScriptletBody * 2, relativeSlot + 4);
-                if (!growCtxRegion(ctx, REGION_SCRIPTLET_BODY, requested)) {
-                    ctx.overflowRegion = REGION_SCRIPTLET_BODY;
-                    ctx.status = CTX_STATUS_HARD_CAP;
-                    return di;
-                }
-                data = ctx.data;
-                limit = base + ctx.maxScriptletBody;
-                di = base + relativeSlot;
+            if (!ScriptletBodyParser.ensureParameterSlots(ctx, di - base)) {
+                ctx.data[paramCountSlot] = paramCount;
+                return di;
             }
+            data = ctx.data;
             data[di] = NO_VALUE;
             data[di + 1] = NO_VALUE;
             di += 2;
@@ -632,6 +850,14 @@ export class ScriptletBodyParser implements CosmeticBodyParser {
             // Find next unescaped semicolon outside strings/regexes
             const semiTi = ScriptletBodyParser.findUnescapedSemicolonOutsideStrings(ctx, ti, bodyEndTi);
             const callEndTi = semiTi === -1 ? bodyEndTi : semiTi;
+
+            if (callEndTi === callStartTi) {
+                throw new AdblockSyntaxError(
+                    AbpSnippetInjectionBodyCommon.ERROR_MESSAGES.EMPTY_SCRIPTLET_CALL,
+                    tokenStart(ctx, callStartTi),
+                    ctx.ends[callStartTi],
+                );
+            }
 
             // Trim trailing whitespace from call
             const trimmedCallEndTi = skipWsBack(ctx, callEndTi - 1, callStartTi) + 1;
@@ -751,9 +977,8 @@ export class ScriptletBodyParser implements CosmeticBodyParser {
         startTi: number,
         endTi: number,
     ): number {
-        const { types, ends } = ctx;
+        const { ends } = ctx;
         let { data } = ctx;
-        let limit = base + ctx.maxScriptletBody;
         const paramCountSlot = di;
         di += 1;
         let paramCount = 0;
@@ -778,24 +1003,11 @@ export class ScriptletBodyParser implements CosmeticBodyParser {
 
             const paramEndOffset = trimEndTi >= paramStartTi ? ends[trimEndTi] : paramStartOffset;
 
-            if (di + 1 >= limit) {
-                // Overflow inside parseAbpParamListTokens: grow or bail.
-                data[paramCountSlot] = paramCount;
-                if (!ctx.grow) {
-                    ctx.status = CTX_STATUS_OVERFLOW;
-                    return di;
-                }
-                const relativeSlot = di - base;
-                const requested = Math.max(ctx.maxScriptletBody * 2, relativeSlot + 4);
-                if (!growCtxRegion(ctx, REGION_SCRIPTLET_BODY, requested)) {
-                    ctx.overflowRegion = REGION_SCRIPTLET_BODY;
-                    ctx.status = CTX_STATUS_HARD_CAP;
-                    return di;
-                }
-                data = ctx.data;
-                limit = base + ctx.maxScriptletBody;
-                di = base + relativeSlot;
+            if (!ScriptletBodyParser.ensureParameterSlots(ctx, di - base)) {
+                ctx.data[paramCountSlot] = paramCount;
+                return di;
             }
+            data = ctx.data;
             if (paramStartOffset < paramEndOffset) {
                 data[di] = paramStartOffset;
                 data[di + 1] = paramEndOffset;
@@ -807,32 +1019,6 @@ export class ScriptletBodyParser implements CosmeticBodyParser {
             paramCount += 1;
 
             ti = sepTi === -1 ? endTi : sepTi + 1;
-        }
-
-        // Trailing space → extra null
-        if (endTi > startTi && types[endTi - 1] === TokenType.Whitespace) {
-            if (di + 1 >= limit) {
-                // Overflow on trailing null: grow or bail.
-                data[paramCountSlot] = paramCount;
-                if (!ctx.grow) {
-                    ctx.status = CTX_STATUS_OVERFLOW;
-                    return di;
-                }
-                const relativeSlot = di - base;
-                const requested = Math.max(ctx.maxScriptletBody * 2, relativeSlot + 4);
-                if (!growCtxRegion(ctx, REGION_SCRIPTLET_BODY, requested)) {
-                    ctx.overflowRegion = REGION_SCRIPTLET_BODY;
-                    ctx.status = CTX_STATUS_HARD_CAP;
-                    return di;
-                }
-                data = ctx.data;
-                limit = base + ctx.maxScriptletBody;
-                di = base + relativeSlot;
-            }
-            data[di] = NO_VALUE;
-            data[di + 1] = NO_VALUE;
-            di += 2;
-            paramCount += 1;
         }
 
         data[paramCountSlot] = paramCount;

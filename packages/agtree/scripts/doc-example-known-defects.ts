@@ -19,10 +19,6 @@ export const DOCUMENTATION_DEFECTS: Readonly<Record<string, readonly ExampleChec
     'example.com##+js(spoof-css, .ad, _debug, 1)': [ExampleCheck.Validator],
     'example.com##+js(spoof-css, .ad, clip-path, none)': [ExampleCheck.Validator],
     'example.com##+js(spoof-css, .ad, clip-path, none, display, block)': [ExampleCheck.Validator],
-    "example.com#$#abort-on-property-read Object.prototype.loadImage; hide-if-contains-visible-text 'Sponsored'; prevent-listener beforeunload ();":
-        [ExampleCheck.RoundTrip],
-    'example.com#$#race start 2; first 1; second 2; third 3; fourth 4; race stop;': [ExampleCheck.RoundTrip],
-    'example.com#$#race start; snippet 1 2 3; other 4 5 6; another 7 8 9; race stop;': [ExampleCheck.RoundTrip],
     'example.org#@#body { remove: true; }': [ExampleCheck.Type],
     'example.org#@#body{remove:true;}': [ExampleCheck.Type, ExampleCheck.RoundTrip],
     'example.org##body { remove: true; }': [ExampleCheck.Type],

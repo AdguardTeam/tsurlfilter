@@ -315,6 +315,7 @@ describe('cloneScriptletInjectionRuleBody', () => {
     it('clones body with multiple ParameterList children', () => {
         const original = {
             type: NodeType.ScriptletInjectionRuleBody,
+            trailingSemicolon: false,
             children: [
                 {
                     type: NodeType.ParameterList,
@@ -747,6 +748,7 @@ describe('cloneScriptletInjectionRule', () => {
             separator: { type: NodeType.Value, value: '#%#' },
             body: {
                 type: NodeType.ScriptletInjectionRuleBody,
+                trailingSemicolon: false,
                 children: [{
                     type: NodeType.ParameterList,
                     children: [
@@ -1235,6 +1237,7 @@ describe('cloneCssBlock', () => {
             type: NodeType.CssBlock,
             declarationList: {
                 type: NodeType.CssDeclarationList,
+                trailingSemicolon: false,
                 children: [{
                     type: NodeType.CssDeclaration,
                     property: { type: NodeType.Value, value: 'display' },

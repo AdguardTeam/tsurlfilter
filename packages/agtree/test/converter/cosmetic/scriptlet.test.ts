@@ -18,9 +18,9 @@ const TO_ADG_ROWS: ConversionRow[] = [
     // ABP to ADG
     // braces in snippet arguments are argument text, not CSS (F-023)
     {
-        actual: 'example.com#$#log {}',
+        actual: 'example.com#$#log /{}/',
         expected: [
-            "example.com#%#//scriptlet('abp-log', '{}')",
+            "example.com#%#//scriptlet('abp-log', '/{}/')",
         ],
     },
     {

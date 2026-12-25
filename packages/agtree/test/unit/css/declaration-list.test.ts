@@ -25,6 +25,7 @@ const expectDeclarations = (input: string, expected: ExpectedDeclaration[]): voi
             value: { type: NodeType.Value, value },
             important,
         })),
+        trailingSemicolon: expected.length > 0 && /;[;\s]*$/.test(input),
     });
 
     const located = parseDeclarationFragment(input, true);
@@ -112,6 +113,7 @@ describe('declaration list parsing', () => {
             ['background: url(foo.png) no-repeat center', [['background', 'url(foo.png) no-repeat center']]],
             ['background: url(foo.png) no-repeat', [['background', 'url(foo.png) no-repeat']]],
             ['font: bold 12px/1.5 Arial, sans-serif', [['font', 'bold 12px/1.5 Arial, sans-serif']]],
+            ['background: url(a/*b); color: red', [['background', 'url(a/*b)'], ['color', 'red']]],
             ["content: 'hello world'", [['content', "'hello world'"]]],
             ['border: 1px solid #ccc', [['border', '1px solid #ccc']]],
             ['margin: 10px 20px 30px 40px', [['margin', '10px 20px 30px 40px']]],

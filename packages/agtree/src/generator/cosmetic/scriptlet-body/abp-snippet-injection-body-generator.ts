@@ -1,6 +1,6 @@
 import { AbpSnippetInjectionBodyCommon } from '../../../common/abp-snippet-injection-body-common';
 import type { ScriptletInjectionRuleBody } from '../../../nodes';
-import { SEMICOLON, SPACE } from '../../../utils/constants';
+import { EMPTY, SEMICOLON, SPACE } from '../../../utils/constants';
 import { BaseGenerator } from '../../base-generator';
 import { ParameterListGenerator } from '../../misc/parameter-list-generator';
 
@@ -32,6 +32,6 @@ export class AbpSnippetInjectionBodyGenerator extends BaseGenerator {
             result.push(ParameterListGenerator.generate(scriptletCall, SPACE));
         }
 
-        return result.join(SEMICOLON + SPACE);
+        return result.join(SEMICOLON + SPACE) + (node.trailingSemicolon ? SEMICOLON : EMPTY);
     }
 }

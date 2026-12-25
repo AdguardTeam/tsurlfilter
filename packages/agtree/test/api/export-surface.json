@@ -985,8 +985,9 @@
                 "kind": "class",
                 "static": [
                     "MIN_DATA_SLOTS",
-                    "parse",
-                    "skipRegexpFlags"
+                    "checkExceptionMarker",
+                    "error",
+                    "parse"
                 ],
                 "instance": []
             },
@@ -1125,6 +1126,7 @@
                     "classify",
                     "cosmeticSepIndex",
                     "cosmeticSepTokenCount",
+                    "isHashComment",
                     "pack",
                     "ruleKind"
                 ],
@@ -1257,7 +1259,8 @@
             "CosmeticRuleGenerator": {
                 "kind": "class",
                 "static": [
-                    "generate"
+                    "generate",
+                    "generateUboModifiers"
                 ],
                 "instance": []
             },
@@ -1682,6 +1685,9 @@
             "getBitCount": {
                 "kind": "function"
             },
+            "getCssInjectionMarkers": {
+                "kind": "function"
+            },
             "hasNativeCssPseudoClass": {
                 "kind": "function"
             },
@@ -1998,6 +2004,7 @@
             "COMMA_DOMAIN_LIST_SEPARATOR": "const",
             "CosmeticRuleSeparatorFinderResult": "interface",
             "CosmeticRuleSeparatorUtils": "class",
+            "CssInjectionMarkers": "interface",
             "DomainUtils": "class",
             "HINT_MARKER": "const",
             "IF": "const",
@@ -2068,6 +2075,7 @@
             "collectRegexValueRegions": "function",
             "findNetworkRuleSeparatorIndex": "function",
             "getBitCount": "function",
+            "getCssInjectionMarkers": "function",
             "hasNativeCssPseudoClass": "const",
             "isModifierListStart": "function"
         },

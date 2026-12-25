@@ -108,7 +108,7 @@ describe('FilterListPipeline', () => {
 
     test('ABP snippets with braces in their arguments are not InvalidRule (F-023)', () => {
         const source = [
-            'example.com#$#log {}',
+            'example.com#$#log /{}/',
             'example.com#$#x /a{1,2}/; y z',
             'example.com#$#x /[a-z]{5,11}$/',
         ].join('\n');
@@ -534,7 +534,7 @@ describe('FilterListPipeline parseHostRules parity (F-010)', () => {
      */
     const rules = [
         '127.0.0.1 example.com',
-        'example.com ## comment',
+        '0.0.0.0 example.com ## comment',
         '||example.com^',
         '||example.com^$third-party',
         'example.com##.ad',

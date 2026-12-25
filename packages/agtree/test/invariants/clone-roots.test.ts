@@ -19,6 +19,8 @@ import { NODE_SIGNATURES } from './node-signatures';
  */
 const UNPRODUCED_TYPES = new Set<string>([
     NodeType.ConfigNode,
+    NodeType.CssAtRule,
+    NodeType.CssAtRulePrelude,
     CommentRuleType.ConfigCommentRule,
     NodeType.UboSelector,
 ]);
@@ -30,6 +32,19 @@ const UNPRODUCED_PROBES: [string, AnyNode][] = [
     [
         NodeType.ConfigNode,
         { type: NodeType.ConfigNode, value: { key: 'value' } },
+    ],
+    [
+        NodeType.CssAtRule,
+        {
+            type: NodeType.CssAtRule,
+            name: { type: NodeType.Value, value: 'media' },
+            prelude: { type: NodeType.CssAtRulePrelude, value: 'screen' },
+            block: null,
+        },
+    ],
+    [
+        NodeType.CssAtRulePrelude,
+        { type: NodeType.CssAtRulePrelude, value: 'screen' },
     ],
     [
         CommentRuleType.ConfigCommentRule,

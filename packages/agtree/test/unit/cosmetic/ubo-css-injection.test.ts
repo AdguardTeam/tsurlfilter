@@ -86,7 +86,6 @@ describe('uBO CSS injection', () => {
         ],
         ['##.ads:remove()', { selector: '.ads', remove: true }],
         ['gorhill.github.io###pcf #a18 .fail:remove()', { selector: '#pcf #a18 .fail', remove: true }],
-        ['##body:remove(something)', { selector: 'body', remove: true }],
         [
             '##body:matches-media((min-width: 1024px) and (max-width: 1920px)):style(padding: 0 !important;)',
             {
@@ -451,6 +450,7 @@ describe('uBO CSS injection', () => {
         ['##body:style(padding: 0) div', ':style() and :remove() can only be used at the end of the selector'],
         ['##body:style(padding: 0):remove()', ':style() and :remove() can only be used at the end of the selector'],
         ['##div:has(:style(color: red))', ':style() cannot be nested inside a pseudo-class'],
+        ['##body:remove(something)', ':remove() does not accept an argument'],
         ['##div:not(:style(color: red))', ':style() cannot be nested inside a pseudo-class'],
         ['##div:not(:style(color:red))', ':style() cannot be nested inside a pseudo-class'],
         [
@@ -502,6 +502,7 @@ describe('uBO CSS injection', () => {
     it.each<[string, 'selectorList' | 'declarationList', string]>([
         ['##h1::before:style(padding: 0;)', 'selectorList', 'h1::before'],
         ['##body:style(color red)', 'declarationList', 'color red'],
+        ["##body:style(background: url(can't.png))", 'declarationList', "background: url(can't.png)"],
     ])('keeps the part of %s that cannot be parsed raw: %s', (input, part, value) => {
         expect(parseRule(input, { bodies: PARSED }).body[part]).toEqual({ type: NodeType.Raw, value });
     });

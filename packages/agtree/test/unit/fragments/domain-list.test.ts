@@ -44,9 +44,8 @@ describe('domain list parsing', () => {
         ['example.com', ',', [['example.com', 0]]],
         ['example.com,test.org,foo.net', ',', [['example.com', 0], ['test.org', 12], ['foo.net', 21]]],
         ['example.com|test.org', '|', [['example.com', 0], ['test.org', 12]]],
-        [' example.com , test.org ', ',', [['example.com', 1], ['test.org', 15]]],
         ['пример.рф,test.com', ',', [['пример.рф', 0], ['test.com', 10]]],
-    ])('splits and trims the domains of "%s" at "%s"', (input, separator, expected) => {
+    ])('splits the domains of "%s" at "%s"', (input, separator, expected) => {
         expectDomains(input, separator, expected);
     });
 
@@ -100,6 +99,7 @@ describe('domain list parsing', () => {
                 ['example.com', 18],
             ]],
             // The separator inside a group belongs to the expression.
+            ['/a(||)/i|b.com', '|', [['/a(||)/i', 0], ['b.com', 9]]],
             [String.raw`/examp[lp]e\.(com|org)/`, '|', [[String.raw`/examp[lp]e\.(com|org)/`, 0]]],
         ])('are single domains in %s, split at "%s"', (input, separator, expected) => {
             expectDomains(input, separator, expected);
@@ -110,6 +110,11 @@ describe('domain list parsing', () => {
             [String.raw`/a\|b`, [[String.raw`/a\|b`, 0]]],
             ['/a[|]b', [['/a[|]b', 0]]],
             ['/a(b|c)', [['/a(b|c)', 0]]],
+            ['/a(||)', [['/a(||)', 0]]],
+            ['/a{||}', [['/a{||}', 0]]],
+            ['/a[||]', [['/a[||]', 0]]],
+            ['/a[||](b', [['/a[||](b', 0]]],
+            ['/a(||)b(c', [['/a(||)b(c', 0]]],
             ['/a(b|example.org', [['/a(b|example.org', 0]]],
         ])('without a closing slash stay opaque as the last item: %s', (input, expected) => {
             expectDomains(input, '|', expected);

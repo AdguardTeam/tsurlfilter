@@ -344,7 +344,7 @@ const cases = [{
         domains: [],
     },
     roundTrip: 'whitespace',
-    roundTripOutput: '#$?#.ad { remove: true; }',
+    roundTripOutput: '#$?#.ad { remove:   true ; }',
 }, {
     id: 'cos-css-remove-007',
     input: '#$?#.ad { remove: true; display: none; }',
@@ -356,7 +356,6 @@ const cases = [{
         exception: false,
         domains: [],
     },
-    roundTripKnown: KnownIssue.LibraryDefect,
 }, {
     id: 'cos-css-remove-008',
     input: "#$?#.banner { remove: true; content: '}' }",
@@ -368,7 +367,6 @@ const cases = [{
         exception: false,
         domains: [],
     },
-    roundTripKnown: KnownIssue.LibraryDefect,
 }, {
     id: 'cos-css-remove-009',
     input: "#$?#.x { content: 'remove: true' }",
@@ -451,14 +449,14 @@ const cases = [{
     input: '#$?#  body  {  padding: 0;  }',
     spec: ['COS-03'],
     facts: {
-        kind: 'Comment',
-        type: 'CommentRule',
-        syntax: 'Common',
-        marker: '#',
+        kind: 'Cosmetic',
+        type: 'CssInjectionRule',
+        syntax: 'AdGuard',
+        exception: false,
+        domains: [],
     },
-    loc: {
-        marker: ['#', 1],
-    },
+    roundTrip: 'whitespace',
+    roundTripOutput: '#$?#body { padding: 0; }',
 }, {
     id: 'cos-css-body-005',
     input: '#$?#.single-cta-wrapper { display: none !important: }',
@@ -611,28 +609,8 @@ const cases = [{
     id: 'cos-css-snippet-005',
     input: "#$#.banner { remove: true; content: '}'",
     spec: ['SCRG-17'],
-    facts: {
-        kind: 'Cosmetic',
-        type: 'ScriptletInjectionRule',
-        syntax: 'AdblockPlus',
-        exception: false,
-        domains: [],
-        args: ['.banner', '{', 'remove:', 'true', 'content:', '}'],
-    },
-    dialects: {
-        adguard: {
-            error: { code: 'DialectNotAccepted', at: '#$#' },
-            known: KnownIssue.V6Architecture,
-        },
-        ubo: {
-            error: { code: 'DialectNotAccepted', at: '#$#' },
-            known: KnownIssue.V6Architecture,
-        },
-        'adguard+ubo': {
-            error: { code: 'DialectNotAccepted', at: '#$#' },
-            known: KnownIssue.V6Architecture,
-        },
-    },
+    error: { code: 'AdblockSyntaxError', at: '.banner' },
+    known: KnownIssue.V6Architecture,
 }, {
     id: 'cos-css-snippet-006',
     input: "#$#log 'hello {world}",

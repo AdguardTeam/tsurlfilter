@@ -40,7 +40,7 @@ describe('fuzz oracle harness', () => {
     });
 
     it('compares cosmetic nonbody text exactly', () => {
-        const input = 'example.com, example.org#$#.ad { color: red }';
+        const input = '[$path=/p] example.com#$#.ad { color: red }';
         const result = evaluateFuzz(input, CorpusOption.Bodies, createFuzzState(true), []);
         expect(result.violations.filter((violation) => violation.invariant === InvariantId.RoundTrip)).toHaveLength(1);
     });

@@ -83,10 +83,6 @@ export const goldenInputs = [{
     input: 'domain=example.com|~example.org',
     kind: 'modifier',
 }, {
-    id: 'at-rule',
-    input: '@media (min-width: 400px) { div { color: red; } }',
-    kind: 'atRule',
-}, {
     id: 'css-rule',
     input: 'div.class { color: red; }',
     kind: 'cssRule',

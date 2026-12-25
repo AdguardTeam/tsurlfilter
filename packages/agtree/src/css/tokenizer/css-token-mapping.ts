@@ -27,6 +27,7 @@ import {
     CHAR_UPPER_F,
     CHAR_ZERO,
 } from '../../tokenizer/char-codes';
+import { findCssCommentEnd } from '../../tokenizer/css-comment';
 import { TokenType } from '../../tokenizer/token-types';
 
 import { isCssIdentPart, isCssIdentStart, isCssWhitespace } from './css-token-utils';
@@ -329,14 +330,36 @@ export function cssWhitespaceLength(
 }
 
 /**
+ * Finds the first token after an offset of the source.
+ *
+ * @param ends Token end-offset buffer.
+ * @param ti Token index that is before the result.
+ * @param endTi Exclusive end of the token range.
+ * @param offset Offset in the source.
+ *
+ * @returns Index of the first token after `ti` that does not start before the
+ * offset, or `endTi`.
+ */
+export function skipTokensBefore(ends: Uint32Array, ti: number, endTi: number, offset: number): number {
+    let next = ti + 1;
+    while (next < endTi && ends[next - 1] < offset) {
+        next += 1;
+    }
+    return next;
+}
+
+/**
  * Number of adblock tokens that form a CSS comment starting at `offset`.
  *
- * Matches `Slash` + `Asterisk`, then scans for `Asterisk` + `Slash`
- * terminator. Unterminated comments consume all remaining tokens.
+ * Unterminated comments consume all remaining tokens. The end is found in the
+ * text, because a comment has no escapes, but the tokenizer reads a backslash
+ * and the `*` after it as one escaped character.
  *
  * @param types Token type buffer.
  * @param offset Start index.
  * @param tokenCount Total valid tokens.
+ * @param source Source string.
+ * @param ends Token end-offset buffer.
  *
  * @returns Span length (0 if no comment starts at `offset`).
  */
@@ -344,6 +367,8 @@ export function cssCommentLength(
     types: Uint8Array,
     offset: number,
     tokenCount: number,
+    source: string,
+    ends: Uint32Array,
 ): number {
     // Need at least Slash + Asterisk
     if (offset + 1 >= tokenCount) {
@@ -353,17 +378,8 @@ export function cssCommentLength(
         return 0;
     }
 
-    // Scan for closing */ or end of tokens
-    let i = offset + 2;
-    while (i < tokenCount) {
-        if (types[i] === TokenType.Asterisk && i + 1 < tokenCount && types[i + 1] === TokenType.Slash) {
-            return (i + 2) - offset;
-        }
-        i += 1;
-    }
-
-    // Unterminated comment — consume everything
-    return tokenCount - offset;
+    const commentEnd = findCssCommentEnd(source, ends[offset] - 1, ends[tokenCount - 1]);
+    return skipTokensBefore(ends, offset, tokenCount, commentEnd) - offset;
 }
 
 /**

@@ -303,7 +303,8 @@
               }
             ]
           }
-        ]
+        ],
+        "trailingSemicolon": false
       }
     },
     "withLocations": {
@@ -364,6 +365,7 @@
             "end": 50
           }
         ],
+        "trailingSemicolon": false,
         "start": 14,
         "end": 51
       },
@@ -732,7 +734,8 @@
               },
               "important": true
             }
-          ]
+          ],
+          "trailingSemicolon": true
         }
       }
     },
@@ -870,6 +873,7 @@
               "end": 84
             }
           ],
+          "trailingSemicolon": true,
           "start": 63,
           "end": 85
         },
@@ -933,7 +937,8 @@
               },
               "important": false
             }
-          ]
+          ],
+          "trailingSemicolon": true
         }
       }
     },
@@ -1007,6 +1012,7 @@
               "end": 33
             }
           ],
+          "trailingSemicolon": true,
           "start": 23,
           "end": 34
         },
@@ -1710,87 +1716,6 @@
     }
   },
   {
-    "id": "at-rule",
-    "withoutLocations": {
-      "type": "CssAtRule",
-      "name": {
-        "type": "Value",
-        "value": "media"
-      },
-      "prelude": {
-        "type": "CssAtRulePrelude",
-        "value": "(min-width: 400px)"
-      },
-      "block": {
-        "type": "CssBlock",
-        "declarationList": {
-          "type": "CssDeclarationList",
-          "children": [
-            {
-              "type": "CssDeclaration",
-              "property": {
-                "type": "Value",
-                "value": "color"
-              },
-              "value": {
-                "type": "Value",
-                "value": "red"
-              },
-              "important": false
-            }
-          ]
-        }
-      }
-    },
-    "withLocations": {
-      "type": "CssAtRule",
-      "name": {
-        "type": "Value",
-        "value": "media",
-        "start": 1,
-        "end": 6
-      },
-      "prelude": {
-        "type": "CssAtRulePrelude",
-        "value": "(min-width: 400px)",
-        "start": 7,
-        "end": 25
-      },
-      "block": {
-        "type": "CssBlock",
-        "declarationList": {
-          "type": "CssDeclarationList",
-          "children": [
-            {
-              "type": "CssDeclaration",
-              "property": {
-                "type": "Value",
-                "value": "color",
-                "start": 34,
-                "end": 39
-              },
-              "value": {
-                "type": "Value",
-                "value": "red",
-                "start": 41,
-                "end": 44
-              },
-              "important": false,
-              "start": 34,
-              "end": 44
-            }
-          ],
-          "start": 34,
-          "end": 45
-        },
-        "start": 26,
-        "end": 49
-      },
-      "start": 0,
-      "end": 49
-    }
-  },
-  {
     "id": "css-rule",
     "withoutLocations": {
       "type": "CssRule",
@@ -1829,7 +1754,8 @@
               },
               "important": false
             }
-          ]
+          ],
+          "trailingSemicolon": true
         }
       }
     },
@@ -1885,6 +1811,7 @@
               "end": 22
             }
           ],
+          "trailingSemicolon": true,
           "start": 12,
           "end": 23
         },
