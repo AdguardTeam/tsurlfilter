@@ -4,7 +4,7 @@
 
 import { parseAppList } from '../../ast-utils/parsing';
 import { type AppList } from '../../nodes';
-import { SLASH, WILDCARD } from '../../utils/constants';
+import { PIPE, SLASH, WILDCARD } from '../../utils/constants';
 import { getErrorMessage } from '../../utils/error';
 import { RegExpSyntax } from '../../utils/regexp-syntax';
 import { UNESCAPED_COMMA } from '../../utils/unescaped-comma';
@@ -23,7 +23,7 @@ import { type ValidationContext, type Validator } from './types';
 const isValidAppModifierValue = (value: string): boolean => {
     // Also with an escaped `/` at the end, but then the regular expression is not valid
     if (value.startsWith(SLASH) && value.endsWith(SLASH)) {
-        return RegExpSyntax.isValidForApps(value.slice(1, -1));
+        return RegExpSyntax.isValidForApps(RegExpSyntax.unescape(value.slice(1, -1), PIPE));
     }
 
     // The products use any other text as a name, e.g. `Example App (x64).exe`. A comma

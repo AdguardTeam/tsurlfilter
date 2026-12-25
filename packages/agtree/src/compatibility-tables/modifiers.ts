@@ -270,7 +270,7 @@ class ModifiersCompatibilityTable extends CompatibilityTableBase<ModifierDataSch
         const listed = new Set(data.conflicts);
         const conflicts: string[] = [];
 
-        for (const other of new Set(ruleModifierNames)) {
+        for (const other of ruleModifierNames) {
             const isNegated = other.startsWith(NEGATION_MARKER);
             const mainName = this.getCanonicalName(
                 (isNegated ? other.slice(NEGATION_MARKER.length) : other).toLowerCase(),

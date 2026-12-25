@@ -8,8 +8,13 @@ import { RegExpUtils } from '../../utils';
 import { PIPE, WILDCARD } from '../../utils/constants';
 import { DomainUtils } from '../../utils/domain';
 import { getErrorMessage } from '../../utils/error';
-import { RegExpSyntax } from '../../utils/regexp-syntax';
-import { Platform, PlatformType, ProductCode } from '../platform';
+import { APP_ESCAPED_CHARACTERS, RegExpSyntax } from '../../utils/regexp-syntax';
+import {
+    Platform,
+    PlatformSpecific,
+    PlatformType,
+    ProductCode,
+} from '../platform';
 
 import { DomainChecks } from './domain-checks';
 import { ValueIssueId } from './messages';
@@ -22,6 +27,28 @@ import { type ValidationContext, type Validator } from './types';
 const UNESCAPED_DELIMITER = /(?:^|[^\\])[/|]/;
 
 /**
+ * Browsers whose extensions have Manifest V3.
+ */
+const MV3_BROWSERS: ReadonlySet<PlatformSpecific | undefined> = new Set([
+    PlatformSpecific.ChromeMv3,
+    PlatformSpecific.OperaMv3,
+    PlatformSpecific.EdgeMv3,
+    PlatformSpecific.FirefoxMv3,
+]);
+
+/**
+ * Checks whether the browser itself applies the network rules of a platform, as with Manifest V3 and in content
+ * blockers. Such rules support neither regular expressions nor `*` in domain lists.
+ *
+ * @param platform Platform to check.
+ *
+ * @returns `true` if the platform has only such rules, `false` otherwise, e.g. for `Platform.AdgAny`.
+ */
+const hasDeclarativeRules = (platform: Platform): boolean => (
+    platform.type === PlatformType.Cb || MV3_BROWSERS.has(platform.specific)
+);
+
+/**
  * Checks whether AdGuard apps can use a regular expression of the list.
  *
  * @param pattern Regular expression without the slashes around it.
@@ -30,7 +57,7 @@ const UNESCAPED_DELIMITER = /(?:^|[^\\])[/|]/;
  */
 const isValidForApps = (pattern: string): boolean => (
     !UNESCAPED_DELIMITER.test(pattern)
-    && RegExpSyntax.isValidForApps(RegExpSyntax.unescapeDollarSigns(pattern))
+    && RegExpSyntax.isValidForApps(RegExpSyntax.unescape(pattern, `${APP_ESCAPED_CHARACTERS}${PIPE}`))
 );
 
 /**
@@ -39,7 +66,7 @@ const isValidForApps = (pattern: string): boolean => (
  * @param regexp Regular expression between slashes.
  * @param platform Platform to validate against.
  *
- * @returns `true` if every product of the platform can use the regular expression, `false` otherwise.
+ * @returns `true` if the platform can use the regular expression, `false` otherwise.
  */
 const isValidRegexp = (regexp: string, platform: Platform): boolean => {
     const pattern = regexp.slice(1, -1);
@@ -49,33 +76,31 @@ const isValidRegexp = (regexp: string, platform: Platform): boolean => {
         return isValidForApps(pattern);
     }
 
-    if (platform.product === ProductCode.Ubo) {
-        return DomainChecks.isSingleRegexp(regexp) && RegExpSyntax.isValid(pattern);
-    }
+    const isSupported = platform.product === ProductCode.Ubo
+        ? DomainChecks.isSingleRegexp(regexp)
+        : platform.product === ProductCode.Adg && (!platform.matches(Platform.AdgOsAny) || isValidForApps(pattern));
 
-    return platform.product === ProductCode.Adg
-        && RegExpSyntax.isValid(pattern)
-        && (!platform.matches(Platform.AdgOsAny) || isValidForApps(pattern));
+    return isSupported
+        && !hasDeclarativeRules(platform)
+        && RegExpSyntax.isValid(RegExpSyntax.unescape(pattern, PIPE));
 };
 
 /**
- * Checks a domain of the list that is not a regular expression. The products ignore its letter case. All of them accept
- * `example.*`, but only AdGuard apps and browser extensions accept `*`, and only AdGuard apps accept `*.example.org`.
+ * Checks a domain of the list that is not a regular expression. The products ignore its letter case and accept
+ * `example.*`, but only AdGuard accepts `*`, and only its apps accept `*.example.org`.
  *
  * @param domain Domain.
  * @param platform Platform to validate against.
  *
- * @returns `true` if every product of the platform accepts the domain, `false` otherwise.
+ * @returns `true` if the platform accepts the domain, `false` otherwise.
  */
 const isValidHost = (domain: string, platform: Platform): boolean => {
-    // Only AdGuard has apps
-    const isApp = platform.type === PlatformType.Os;
-
     if (domain === WILDCARD) {
-        return isApp || (platform.product === ProductCode.Adg && platform.type === PlatformType.Ext);
+        return platform.product === ProductCode.Adg && !hasDeclarativeRules(platform);
     }
 
-    if (domain.startsWith(WILDCARD) && !isApp) {
+    // Only AdGuard has apps
+    if (domain.startsWith(WILDCARD) && platform.type !== PlatformType.Os) {
         return false;
     }
 
@@ -88,7 +113,8 @@ const isValidHost = (domain: string, platform: Platform): boolean => {
  *
  * @param value String value to validate.
  * @param ctx Validation context to collect issues into.
- * @param platform Platform to validate against. By default, the value must be valid for all products.
+ * @param platform Platform to validate against. By default, the value must be valid for all products. The limits of
+ * content blockers and of Manifest V3 count only for their own platforms.
  */
 const validatePipeSeparatedDomains = (value: string, ctx: ValidationContext, platform = Platform.Any): void => {
     if (!value) {

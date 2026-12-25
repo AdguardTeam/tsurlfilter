@@ -4,13 +4,14 @@
 
 import isIp from 'is-ip';
 
+import { COMMA, PIPE } from '../../utils/constants';
 import { RegExpSyntax } from '../../utils/regexp-syntax';
-import { type Platform, PlatformType } from '../platform';
+import { type Platform, PlatformType, ProductCode } from '../platform';
 
 /**
- * Matches a regular expression between slashes that has no other unescaped slash.
+ * Matches a domain between slashes that has no other unescaped slash.
  */
-const SINGLE_REGEXP = /^\/(?:\\.|[^\\/])+\/$/;
+const SINGLE_REGEXP = /^\/(?:\\.|[^\\/])*\/$/;
 
 /**
  * Checks of a domain that is not a plain host name.
@@ -40,7 +41,7 @@ export class DomainChecks {
     }
 
     /**
-     * Checks the syntax of a domain that is a regular expression.
+     * Checks the syntax of a regular expression in the domains of a cosmetic rule.
      *
      * @param regexp Regular expression between slashes.
      * @param platform Platform to validate against.
@@ -48,7 +49,8 @@ export class DomainChecks {
      * @returns `true` if the platform can use the regular expression, `false` otherwise.
      */
     public static isValidRegexp(regexp: string, platform: Platform): boolean {
-        const pattern = regexp.slice(1, -1);
+        // AdGuard unescapes the separator of these domains, and uBlock Origin unescapes `|`, as in `$domain`
+        const pattern = RegExpSyntax.unescape(regexp.slice(1, -1), platform.product === ProductCode.Ubo ? PIPE : COMMA);
 
         // Only AdGuard has apps
         return platform.type === PlatformType.Os

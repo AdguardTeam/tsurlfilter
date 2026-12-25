@@ -141,6 +141,18 @@ describe('modifier conflicts', () => {
         expect(issues).toEqual([`error: ${VALIDATION_ERROR_PREFIX.CONFLICTS_WITH}: 'csp', 'popup'`]);
     });
 
+    it.each([
+        [APP, ['network']],
+        [EXTENSION, []],
+        [UBO, ['cname', 'csp', 'mp4', 'permissions']],
+    ])('%s has a conflict with a negated type only for %j', (platform, expected) => {
+        const names = [...modifiersCompatibilityTable.getAll(platform).keys()];
+
+        expect(names.filter((name) => (
+            modifiersCompatibilityTable.findConflicts(name, [name, '~script'], platform).length > 0
+        )).sort()).toEqual(expected);
+    });
+
     it('names the modifiers as they are written', () => {
         expect(validate("||example.com^$csp=frame-src 'none',POPUP", Platform.AdgOsWindows)).toEqual([
             `error: ${VALIDATION_ERROR_PREFIX.CONFLICTS_WITH}: 'csp', 'POPUP'`,
@@ -264,8 +276,9 @@ describe('modifier combinations', () => {
         ['$removeparam=/x/ii', messages.INVALID_REMOVEPARAM_REGEXP, [EXTENSION]],
         ['$removeparam=/[/', messages.INVALID_REMOVEPARAM_REGEXP, [APP, EXTENSION, UBO]],
         ['$removeparam=~/[/i', messages.INVALID_REMOVEPARAM_REGEXP, [APP, EXTENSION, UBO]],
-        // The apps read `\$` as `$`, which cannot be repeated
+        // The apps read `\$` as `$`, which cannot be repeated, and `\,` as `,`
         [String.raw`$removeparam=/^\$?a/`, messages.INVALID_REMOVEPARAM_REGEXP, [APP]],
+        [String.raw`$removeparam=/a{2\,1}/`, messages.INVALID_REMOVEPARAM_REGEXP, [APP]],
         // Only the regular expressions of the apps have this syntax
         ['$removeparam=/(?i)utm/', messages.INVALID_REMOVEPARAM_REGEXP, [EXTENSION, UBO]],
         ['$removeparam=~/a++/i', messages.INVALID_REMOVEPARAM_REGEXP, [EXTENSION, UBO]],
@@ -294,8 +307,9 @@ describe('modifier combinations', () => {
         ['$urltransform=/a/b/is', INVALID_URLTRANSFORM_VALUE, []],
         ['$urltransform=/a/b/si', INVALID_URLTRANSFORM_VALUE, []],
         ['$urltransform=/a/b/g', INVALID_URLTRANSFORM_VALUE, [APP]],
-        // The products read `\$` as `$`, which cannot be repeated
+        // The products read `\$` as `$`, which cannot be repeated, and the apps also `\,` as `,`
         [String.raw`$urltransform=/a\$|b\$+/c/`, INVALID_URLTRANSFORM_VALUE, [APP, EXTENSION]],
+        [String.raw`$urltransform=/a{2\,1}/b/`, INVALID_URLTRANSFORM_VALUE, [APP]],
         [String.raw`$urltransform=/\(a/b/`, INVALID_URLTRANSFORM_VALUE, []],
         ['$urltransform=/a/b/x', INVALID_URLTRANSFORM_VALUE, [APP, EXTENSION]],
         ['$urltransform=/a$b/c/', INVALID_URLTRANSFORM_VALUE, []],
@@ -306,6 +320,7 @@ describe('modifier combinations', () => {
         ['*$header=a:b,removeheader=request:c', messages.HEADER_WITH_REQUEST_HEADER, [EXTENSION]],
         ['*$header=a:b,removeheader=REQUEST:c', messages.HEADER_WITH_REQUEST_HEADER, [EXTENSION]],
         ['*$header=a:b,removeheader=c', messages.HEADER_WITH_REQUEST_HEADER, []],
+        ['*$header=a:b,removeheader=c-request:d', messages.HEADER_WITH_REQUEST_HEADER, []],
         ['*$header=a:b,removeheader', messages.HEADER_WITH_REQUEST_HEADER, []],
         ['*$header=a:b', messages.HEADER_WITH_REQUEST_HEADER, []],
         ['||example.com/Ad$match-case', messages.MATCH_CASE_WITHOUT_REGEXP, [UBO]],
@@ -315,6 +330,18 @@ describe('modifier combinations', () => {
             const count = validate(text, platform).filter((issue) => issue === `error: ${message}`).length;
             expect([platform.toString(), count]).toEqual([platform.toString(), expected.includes(platform) ? 1 : 0]);
         }
+    });
+
+    it('AdGuard apps accept other repeated modifiers', () => {
+        const names = [...modifiersCompatibilityTable.getAll(APP).keys()];
+
+        expect(names.filter((name) => (
+            validate(`||example.com^$${name},${name}`, APP).includes(`error: ${REPEATED_MODIFIER}: '${name}'`)
+        )).sort()).toEqual(['denyallow', 'domain', 'from', 'to']);
+    });
+
+    it('content blockers accept two lists of domains', () => {
+        expect(validate('||example.com^$domain=a.com,domain=b.com', Platform.AdgCbSafari)).toEqual([]);
     });
 });
 
@@ -383,9 +410,11 @@ describe('regular expressions of AdGuard apps', () => {
         // They read `\$` as `$`, which cannot be repeated
         [String.raw`||example.com^$domain=/^\$?a/`, false],
         [String.raw`||example.com^$domain=/a\$/`, true],
-        // They do not change the name of an app
+        // In the name of an app, they do it only with `|`
         [String.raw`||example.com^$app=/^\$?a/`, true],
-    ])('an escaped `$` in %s: %s', (text, isValid) => {
+        [String.raw`||example.com^$app=/a{2\,1}/`, true],
+        [String.raw`||example.com^$app=/a\|*b/`, false],
+    ])('an escaped character in %s: %s', (text, isValid) => {
         expect(validate(text, APP).length === 0).toBe(isValid);
     });
 
@@ -480,6 +509,11 @@ describe('domains of cosmetic rules', () => {
         // AdGuard apps divide the list at an unescaped comma, also in a regular expression
         ['/a{1,2}/', [EXTENSION, UBO]],
         [String.raw`/a{1\,2}/`, [APP, EXTENSION, UBO]],
+        // AdGuard reads `\,` as `,`, and uBlock Origin reads `\|` as `|`
+        [String.raw`/a{2\,1}/`, [UBO]],
+        [String.raw`/example\.org\/a{2\,1}/`, [UBO]],
+        [String.raw`/a\|*b/`, [APP, EXTENSION]],
+        [String.raw`/example\.org\/a\|*b/`, [APP, EXTENSION]],
         // AdGuard apps add another `$` before the path
         [String.raw`/example\.org$\/x/`, [EXTENSION, UBO]],
         [String.raw`/example\.org\/x$/`, [APP, EXTENSION, UBO]],

@@ -2,7 +2,8 @@
  * @file Validators for URL values, transformations and query parameter removal.
  */
 
-import { RegExpSyntax } from '../../utils/regexp-syntax';
+import { DOLLAR_SIGN } from '../../utils/constants';
+import { APP_ESCAPED_CHARACTERS, RegExpSyntax } from '../../utils/regexp-syntax';
 
 import { ValueIssueId } from './messages';
 import { type ValidationContext, type Validator } from './types';
@@ -59,7 +60,7 @@ const validatePipeline = (value: string, ctx: ValidationContext, extension: bool
                 return;
             }
 
-            const source = RegExpSyntax.unescapeDollarSigns(pattern);
+            const source = RegExpSyntax.unescape(pattern, extension ? DOLLAR_SIGN : APP_ESCAPED_CHARACTERS);
             const isValid = extension ? RegExpSyntax.isValid(source, flags) : RegExpSyntax.isValidForApps(source);
 
             if (!isValid) {

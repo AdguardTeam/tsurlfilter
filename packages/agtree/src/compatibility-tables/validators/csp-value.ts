@@ -114,8 +114,8 @@ const validateCspValue = (value: string, ctx: ValidationContext, platform?: Plat
 
             // Check if directive is quoted
             if (!ALLOWED_CSP_DIRECTIVES.has(name)) {
-                const unquotedDirective = QuoteUtils.removeQuotes(name);
-                if (ALLOWED_CSP_DIRECTIVES.has(unquotedDirective)) {
+                const unquotedDirective = QuoteUtils.removeQuotes(directive);
+                if (ALLOWED_CSP_DIRECTIVES.has(unquotedDirective.toLowerCase())) {
                     ctx.addError(ValueIssueId.CspDirectiveQuoted, { directive: unquotedDirective });
                     return;
                 }
