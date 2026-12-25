@@ -39,7 +39,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   reported as an error.
 - The source rule of a declarative rule is found also if the filter has lone CR
   line breaks.
-- A rule after a byte order mark in the middle of a filter is converted correctly.
+- A rule after a byte order mark in the middle of a filter, or with other Unicode
+  white space around it, e.g. a no-break space, is converted correctly.
 
 ### Security
 
