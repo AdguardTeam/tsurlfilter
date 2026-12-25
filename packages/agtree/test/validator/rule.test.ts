@@ -11,6 +11,7 @@ import {
 import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
 import { Platform, scriptletsCompatibilityTable } from '../../src/compatibility-tables';
 import { modifiersCompatibilityTable } from '../../src/compatibility-tables/modifiers';
+import { PlatformSpecific, PlatformType, ProductCode } from '../../src/compatibility-tables/platform';
 import { type ModifierDataSchema } from '../../src/compatibility-tables/schemas';
 import { ValidationContext } from '../../src/compatibility-tables/validators/types';
 import { RuleConverter } from '../../src/converter';
@@ -109,6 +110,10 @@ describe('modifier conflicts', () => {
         const names = ['genericblock', '_', 'generichide', 'cname'];
 
         expect(modifiersCompatibilityTable.findConflicts('genericblock', names, EXTENSION)).toEqual(expected);
+    });
+
+    it('returns a repeated modifier once', () => {
+        expect(modifiersCompatibilityTable.findConflicts('csp', ['csp', 'popup', 'popup'], APP)).toEqual(['popup']);
     });
 
     it('ignores the modifier itself, its aliases and noop modifiers', () => {
@@ -463,6 +468,8 @@ describe('`$` that AdGuard apps read as the start of the modifiers', () => {
         ['||example.com^$cookie=a$.b,domain=/x$/', IN_COOKIE],
         ['||example.com^$~third-party,cookie=/a$b/,domain=x.com', IN_COOKIE],
         ['||example.com^$domain=/x$/,cookie=/a$b/', IN_COOKIE],
+        // The `$` at the end starts an empty list
+        ['||example.com/a$/b$cookie=a$', IN_COOKIE],
         ['/ads$/$domain=/x/', undefined],
         // There is no `/` between the two `$`
         ['||example.com/a$b^$domain=/x$/', undefined],
@@ -520,11 +527,139 @@ describe('domains of cosmetic rules', () => {
         // uBlock Origin ends the regular expression at the first unescaped slash
         ['/example.org/x/', [APP, EXTENSION]],
         [String.raw`/a\\/b/`, [APP, EXTENSION]],
+        // It looks for the path at the closing slash too
+        [String.raw`/a\\/`, [APP, EXTENSION]],
+        [String.raw`/a\/b\\/`, [APP, EXTENSION, UBO]],
     ])('%s', (domain, expected) => {
         for (const platform of [APP, EXTENSION, UBO]) {
             const isValid = validate(`${domain}##.ad`, platform).length === 0;
             expect([platform.toString(), isValid]).toEqual([platform.toString(), expected.includes(platform)]);
         }
+    });
+});
+
+describe('regular expressions whose path cannot be separated', () => {
+    const REGEXP = String.raw`/^example\.(org|com)(\/|$)/`;
+    const WARNING = `warn: ${RULE_VALIDATION_MESSAGE.PATH_NOT_SEPARATED}: '${REGEXP}'`;
+    const getError = (domain: string): string => `error: ${RULE_VALIDATION_MESSAGE.INVALID_DOMAIN}: '${domain}'`;
+
+    // The browser extension keeps the rule as it is, and compares the regular expression with the domain
+    it.each([
+        [`${REGEXP}##.ad`, [WARNING]],
+        [`${REGEXP}#%#a()`, [WARNING]],
+        [`~${REGEXP}##.ad`, [WARNING]],
+        [`${REGEXP},~a.example.org##.ad`, [WARNING]],
+        [`[$path=/x]${REGEXP}##.ad`, [WARNING]],
+        [`example.net,${REGEXP}##.ad`, [WARNING]],
+        // The other paths of the rule are not separated either
+        [`${REGEXP},example.net/x##.ad`, [WARNING, getError('example.net/x')]],
+        [String.raw`${REGEXP},/example\.net\/x/##.ad`, [WARNING, getError(String.raw`/example\.net\/x/`)]],
+        // It does not know the syntax of the other products
+        [`${REGEXP}##.ad:matches-path(/x)`, [getError(REGEXP)]],
+        [`${REGEXP}#$#log a`, [getError(REGEXP)]],
+        // The whole regular expression is not valid
+        [String.raw`/example\.org(\/|$/##.ad`, [getError(String.raw`/example\.org(\/|$/`)]],
+        [String.raw`/example\.org(\/|$){2\,1}/##.ad`, [getError(String.raw`/example\.org(\/|$){2\,1}/`)]],
+        // They are not regular expressions with a path
+        ['/a[^]b/##.ad', []],
+        ['x(a/b)c##.ad', [getError('x(a/b)c')]],
+    ])('%s for the browser extension', (text, issues) => {
+        for (const platform of [EXTENSION, Platform.AdgExtChromeMv3, Platform.AdgExtAny]) {
+            expect(validate(text, platform)).toEqual(issues);
+        }
+    });
+
+    it.each([APP, Platform.AdgAny, Platform.AdgCbSafari, UBO])('it is an error for %s', (platform) => {
+        expect(validate(`${REGEXP}##.ad`, platform)).toEqual([getError(REGEXP)]);
+    });
+});
+
+describe('length of the domains', () => {
+    // It is 252 bytes, but only 168 characters
+    const DOMAIN = 'é.'.repeat(84);
+    const REGEXP = 'é'.repeat(126);
+
+    it.each([
+        // The first text makes the domain 255 bytes long, the second one 256
+        [`||example.com^$domain=example.org|${DOMAIN}`, 'org', 'info'],
+        [`||example.com^$domain=~${DOMAIN}`, 'org', 'info'],
+        [`||example.com^$domain=/${REGEXP}`, 'a/', 'aa/'],
+        [`||example.com^$to=${DOMAIN}`, 'a.*', 'aa.*'],
+        [`*$domain=example.org,denyallow=${DOMAIN}`, 'org', 'info'],
+        [`example.org,${DOMAIN}`, 'org##.ad', 'info##.ad'],
+        [`~${DOMAIN}`, 'org##.ad', 'info##.ad'],
+        [`/${REGEXP}`, 'a/##.ad', 'aa/##.ad'],
+        // The path does not count, only the regular expression of the domain, which ends with `$`
+        [`${DOMAIN}`, `org/${DOMAIN}##.ad`, `info/${DOMAIN}##.ad`],
+        [`/${REGEXP}`, String.raw`\/${DOMAIN}/##.ad`, String.raw`a\/${DOMAIN}/##.ad`],
+    ])('%s has a limit only for AdGuard apps', (start, valid, invalid) => {
+        for (const platform of [APP, Platform.AdgOsAny, Platform.AdgAny]) {
+            expect(validate(start + valid, platform)).toEqual([]);
+            expect(validate(start + invalid, platform)).toHaveLength(1);
+        }
+        for (const platform of [EXTENSION, Platform.UboExtFirefox]) {
+            expect(validate(start + invalid, platform)).toEqual([]);
+        }
+    });
+});
+
+describe('domain lists of the rules that the browser applies', () => {
+    const MV3 = Object.values(PlatformSpecific).filter((browser) => browser.endsWith('_mv3'));
+
+    /**
+     * Checks the issues of a rule in every browser with Manifest V3.
+     *
+     * @param text Rule text.
+     * @param product Product.
+     * @param values Expected end of the error, if there is one: the modifier and the values that it cannot have.
+     */
+    const expectError = (text: string, product: ProductCode, values?: string): void => {
+        for (const browser of MV3) {
+            expect(validate(text, new Platform(product, PlatformType.Ext, browser)))
+                .toEqual(values ? [`error: ${VALIDATION_ERROR_PREFIX.MANIFEST_V3_VALUES}: ${values}`] : []);
+        }
+    };
+
+    it.each([
+        ['||example.com^$domain=/a/', "'domain': '/a/'"],
+        ['||example.com^$domain=example.org|~/a/|example.*|*', "'domain': '/a/', '*'"],
+        ['||example.com^$to=/a/|example.org', "'to': '/a/'"],
+        // It does not limit the rule
+        ['||example.com^$to=*', undefined],
+        ['||example.com^$script,domain=~*', "'domain': '*'"],
+        ['||example.com^$removeparam=a,domain=/a/', "'domain': '/a/'"],
+        ['@@||example.com^$document,domain=/a/', "'domain': '/a/'"],
+        // The browser extension applies these rules
+        ['||example.com^$cookie=a,domain=/a/|*', undefined],
+        ['||example.com^$popup,domain=/a/|*', undefined],
+        ['@@||example.com^$elemhide,domain=/a/|*', undefined],
+        ['@@||example.com^$ehide,domain=/a/|*', undefined],
+        ['@@||example.com^$generichide,domain=/a/|*', undefined],
+        ['@@||example.com^$specifichide,domain=/a/|*', undefined],
+        ['@@||example.com^$jsinject,domain=/a/|*', undefined],
+        // It is not a domain
+        ['||example.com^$urltransform=/a/b/', undefined],
+    ])('%s for AdGuard', (text, values) => {
+        expectError(text, ProductCode.Adg, values);
+        for (const platform of [EXTENSION, Platform.AdgExtAny, Platform.AdgAny]) {
+            expect(validate(text, platform)).toEqual([]);
+        }
+    });
+
+    it.each([
+        ['||example.com^$domain=example.org|~example.*', "'domain': 'example.*'"],
+        ['||example.com^$popup,domain=example.*', undefined],
+        ['@@||example.com^$elemhide,domain=example.*', undefined],
+        ['@@||example.com^$generichide,domain=example.*', undefined],
+    ])('%s for Adblock Plus', (text, values) => {
+        expectError(text, ProductCode.Abp, values);
+        expect(validate(text, Platform.AbpExtChrome)).toEqual([]);
+    });
+
+    it('does not report an invalid modifier again', () => {
+        expect(validate('||example.com^$domain=/a/|b..c', Platform.AdgExtChromeMv3)).toEqual([
+            `error: ${VALIDATION_ERROR_PREFIX.INVALID_LIST_VALUES}: 'domain': 'b..c'`,
+        ]);
     });
 });
 
@@ -778,8 +913,10 @@ describe('agreement of the validator and the converter on paths', () => {
                 rejected += 1;
             }
 
-            const isValid = !validate(text, EXTENSION)
-                .some((issue) => issue.includes(RULE_VALIDATION_MESSAGE.INVALID_DOMAIN));
+            const isValid = !validate(text, EXTENSION).some((issue) => (
+                issue.includes(RULE_VALIDATION_MESSAGE.INVALID_DOMAIN)
+                || issue.includes(RULE_VALIDATION_MESSAGE.PATH_NOT_SEPARATED)
+            ));
             if (isConverted !== isValid) {
                 differences.push(text);
             }

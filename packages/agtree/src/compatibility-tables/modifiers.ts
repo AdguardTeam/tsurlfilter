@@ -6,7 +6,12 @@ import { sprintf } from 'sprintf-js';
 
 import { parseModifier } from '../ast-utils/parsing';
 import { type Modifier } from '../nodes';
-import { NEGATION_MARKER, UNDERSCORE } from '../utils/constants';
+import {
+    CSP_MODIFIER,
+    NEGATION_MARKER,
+    NETWORK_MODIFIER,
+    UNDERSCORE,
+} from '../utils/constants';
 import { getErrorMessage } from '../utils/error';
 import { isValidNoopModifier } from '../utils/noop-modifier';
 import { isString } from '../utils/type-guards';
@@ -26,7 +31,13 @@ import { ValidationContext } from './validators/types';
 /**
  * Modifiers whose conflicts with a request type, e.g. `script`, include the negated type, e.g. `~script`.
  */
-const MODIFIERS_WITHOUT_TYPES: ReadonlySet<string> = new Set(['cname', 'csp', 'mp4', 'network', 'permissions']);
+const MODIFIERS_WITHOUT_TYPES: ReadonlySet<string> = new Set([
+    'cname',
+    CSP_MODIFIER,
+    'mp4',
+    NETWORK_MODIFIER,
+    'permissions',
+]);
 
 /**
  * Modifiers that are the same as a negated modifier, e.g. `first-party` for `~third-party`.
@@ -257,7 +268,7 @@ class ModifiersCompatibilityTable extends CompatibilityTableBase<ModifierDataSch
      * starts with `~`.
      * @param platform Platform to validate against.
      *
-     * @returns Names of the conflicting modifiers, as they are written in the rule.
+     * @returns Names of the conflicting modifiers, as they are written in the rule, without repetition.
      */
     public findConflicts(name: string, ruleModifierNames: Iterable<string>, platform: Platform): string[] {
         const data = this.query(name, platform);
@@ -270,7 +281,7 @@ class ModifiersCompatibilityTable extends CompatibilityTableBase<ModifierDataSch
         const listed = new Set(data.conflicts);
         const conflicts: string[] = [];
 
-        for (const other of ruleModifierNames) {
+        for (const other of new Set(ruleModifierNames)) {
             const isNegated = other.startsWith(NEGATION_MARKER);
             const mainName = this.getCanonicalName(
                 (isNegated ? other.slice(NEGATION_MARKER.length) : other).toLowerCase(),

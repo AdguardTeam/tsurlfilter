@@ -105,6 +105,10 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   Origin; `$addheader`, `$header` (Firefox), `$sitekey` and `$webbundle` in
   Adblock Plus.
 - Support for `$method` without negation in AdGuard for iOS and Safari.
+- `modifierValidator.validate()` has an `isDollarSignAllowed` parameter. Set it to
+  `true` if AdGuard apps do not read the `$` in the value as the start of the
+  modifiers because of the rest of the rule, e.g. for the `$cookie` modifier of
+  `||example.com^$cookie=/[a$b]/,domain=/example.org$/`.
 - `Platform` has the MV3 versions of the browser extensions, e.g.
   `Platform.AdgExtChromeMv3` and `Platform.UboExtChromeMv3`. Their modifier
   compatibility data has only what they support, e.g. no `$redirect-rule`.
@@ -377,6 +381,9 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - A cosmetic rule with a path in a regular expression of its domain list applies
   only to the end of the domain after its conversion, as in uBlock Origin, e.g.
   `/example\.org\/x/##.ad` converts to `[$path=/\/x/]/example\.org$/##.ad`.
+- Escaped characters in this path keep their meaning, e.g.
+  `/example\.org\/a\[b\]/##.ad` converts to
+  `[$path=/\/a\\[b\\]/]/example\.org$/##.ad`.
 - **BREAKING:** a cosmetic rule with a path in a group or a character class of a
   regular expression, e.g. `/(example\.org\/x)/##.ad`, is a conversion error.
 - A rule with `:matches-path()` applies to the same pages after its conversion,
@@ -603,9 +610,10 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   `$replace=/a{1,3}b//` is a single modifier.
 - The modifier validator accepts regular expressions in `$domain`, e.g.
   `$domain=/^ads\d+\.example\.com$/|example.org`, for AdGuard and uBlock Origin,
-  but not for content blockers and Manifest V3. For AdGuard apps, `/` and `|` must
-  be escaped in them, e.g. `$domain=/^example\.(com\|org)$/`, and for uBlock
-  Origin, `/`.
+  but not for the content blocker of Android and uBlock Origin with Manifest V3.
+  For Safari, they have a warning, because they need Safari 26. For AdGuard apps,
+  `/` and `|` must be escaped in them, e.g. `$domain=/^example\.(com\|org)$/`, and
+  for uBlock Origin, `/`.
 - ADG→uBO conversion decodes escaped quotes in scriptlet parameters, so
   `'a[title=\'x\']'` becomes `a[title='x']`.
 - `collectRegexValueRegions()` accepts spaces and tabs between `=` and the
@@ -722,8 +730,12 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - The modifier validator ignores the letter case of domains and `$csp`
   directives, e.g. `$domain=EXAMPLE.org`.
 - **BREAKING:** the modifier validator rejects a wildcard that a product does not
-  support in a domain list. Only AdGuard apps accept `$domain=*.example.org`, and
-  only AdGuard apps and Manifest V2 extensions accept `$domain=*`.
+  support in a domain list. Only AdGuard apps accept `$domain=*.example.org`, only
+  the apps and the browser extensions of AdGuard accept `$domain=*`, and uBlock
+  Origin with Manifest V3 does not accept `$domain=example.*`.
+- **BREAKING:** for AdGuard apps, the modifier validator rejects a domain or a
+  regular expression longer than 255 bytes in a domain list, because the apps drop
+  such a rule.
 - For AdGuard apps, the modifier validator accepts the syntax that JavaScript does
   not have in the regular expressions of `$app` and of domain lists, e.g.
   `$domain=/(?i)example\.org/`.

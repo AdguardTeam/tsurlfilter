@@ -16,12 +16,13 @@ provided `ValidationContext`.
 - `validatorName` - Name of the validator to use (see available validators below)
 - `value` - String value to validate
 - `ctx` - `ValidationContext` instance to collect issues into
-- `platform` - Optional `Platform` to validate against. `csp_value`,
-  `pipe_separated_domains` and `pipe_separated_methods` accept more values for
-  some products. For several products, e.g. for `Platform.AdgAny`, only the
-  values that all of them accept are valid, but the limits of content blockers
-  and of Manifest V3 count only for their own platforms, e.g. for
-  `Platform.AdgExtChromeMv3`. The default is `Platform.Any`.
+- `platform` - Optional `Platform` to validate against. The products do not
+  accept the same values in `csp_value`, `pipe_separated_domains`,
+  `pipe_separated_denyallow_domains` and `pipe_separated_methods`. For several
+  products, e.g. for `Platform.AdgAny`, only the values that all of them accept
+  are valid, but the limits of content blockers and of Manifest V3 count only for
+  their own platforms, e.g. for `Platform.UboExtChromeMv3`. The default is
+  `Platform.Any`.
 
 **Throws:** Error if the validator name is not recognized.
 
@@ -111,9 +112,9 @@ Validates domain names for the `$domain`, `$to` and `$top` modifiers.
 **Supports:**
 
 - Valid domain names and hostnames, in any letter case
-- Wildcard TLD (e.g., `example.*`)
+- Wildcard TLD (e.g., `example.*`), except for uBlock Origin with Manifest V3
 - Wildcard subdomain (e.g., `*.example.com`), only for AdGuard apps
-- `*`, only for AdGuard
+- `*`, only for the apps and the browser extensions of AdGuard
 - Regex patterns (e.g., `/^example\.(com\|org)$/`), only for AdGuard and uBlock
   Origin. For AdGuard apps, `/` and `|` must be escaped in them, and for uBlock
   Origin, `/`. The syntax that only the regular expressions of AdGuard apps have,
@@ -121,8 +122,15 @@ Validates domain names for the `$domain`, `$to` and `$top` modifiers.
 - IPv6 addresses in brackets
 - Negation with `~` prefix (e.g., `~example.com`)
 
-Content blockers and browser extensions with Manifest V3 support neither `*` nor
-regex patterns.
+Regex patterns are not valid for the content blocker of Android and for uBlock
+Origin with Manifest V3. For Safari content blockers, they have a warning, because
+only Safari 26 and later versions support them.
+
+With Manifest V3, the AdGuard extension supports `*` and regex patterns only in the
+rules that the browser does not apply, e.g. in rules with `$cookie`. This depends on
+the whole rule, so `RuleValidator` checks it.
+
+For AdGuard apps, a domain or a regex pattern can be at most 255 bytes long.
 
 **Valid examples:**
 
@@ -148,7 +156,8 @@ Validates domain names for the `$denyallow` modifier.
 
 **Supports:**
 
-- Valid domain names and hostnames, in any letter case
+- Valid domain names and hostnames, in any letter case. For AdGuard apps, they can
+  be at most 255 bytes long
 - IPv6 addresses in brackets
 
 **Does not support:**
@@ -380,6 +389,7 @@ a `messageId` and optional `data`:
 - **CSP errors**: `INVALID_CSP_DIRECTIVES`, `FORBIDDEN_CSP_DIRECTIVE`, `CSP_DIRECTIVE_QUOTED`, etc.
 - **Permissions errors**: `INVALID_PERMISSIONS_VALUE` with `{ message, permission }`
 - **Referrer-Policy errors**: `INVALID_REFERRER_POLICY_DIRECTIVE` with `{ value }`
+- **Safari warning**: `DOMAIN_REGEXP_IN_SAFARI` with `{ values }`
 
 ## Implementation Details
 

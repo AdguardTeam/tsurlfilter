@@ -245,7 +245,9 @@ class ModifierValidator {
      * It checks whether the modifier is supported by the product, deprecated, assignable, negatable, etc.
      *
      * It checks only this one modifier. It does not know the other modifiers of
-     * the rule, so it does not report modifiers that cannot be used together.
+     * the rule, so it does not report modifiers that cannot be used together. With
+     * Manifest V3, it does not report domains that only the browser does not
+     * support, e.g. `$domain=/ads/`, because the extension applies some rules itself.
      *
      * @param platforms Platforms to check the modifier for. Can be a specific platform (e.g., [AdgExtChrome])
      * or a generic platform (e.g., [AdgAny]), or combination of multiple products (e.g., [AdgAny, UboAny]).

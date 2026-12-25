@@ -45,7 +45,7 @@ const NEGATED_VALUES: ReadonlySet<string> = new Set([
  *
  * @returns Formatted string.
  */
-const formatValues = (values: unknown): string => {
+export const formatValues = (values: unknown): string => {
     if (!Array.isArray(values)) {
         return '';
     }
@@ -64,15 +64,15 @@ const PERMISSIONS_ERROR_PREFIXES: ReadonlyMap<unknown, string> = new Map([
 
 /**
  * Converts a structured validation issue from a sub-validator
- * into the human-readable error string expected by the legacy API.
+ * into the human-readable string expected by the legacy API.
  *
  * @param issue Validation issue from the sub-validator.
  * @param modifierName Modifier name for context.
  * @param modifierValue Raw modifier value string.
  *
- * @returns Formatted error string.
+ * @returns Formatted error or warning.
  */
-const formatIssueAsError = (issue: ValidationIssue, modifierName: string, modifierValue: string): string => {
+const formatIssue = (issue: ValidationIssue, modifierName: string, modifierValue: string): string => {
     const { messageId, data } = issue;
 
     // Parse errors: the actual parser error message is in data.message
@@ -83,6 +83,11 @@ const formatIssueAsError = (issue: ValidationIssue, modifierName: string, modifi
     // Invalid list values
     if (INVALID_VALUES.has(messageId)) {
         return `${VALIDATION_ERROR_PREFIX.INVALID_LIST_VALUES}: '${modifierName}': ${formatValues(data?.values)}`;
+    }
+
+    // Regular expressions in domain lists for Safari
+    if (messageId === ValueIssueId.DomainRegexpInSafari) {
+        return `${VALIDATION_ERROR_PREFIX.SAFARI_DOMAIN_REGEXP}: '${modifierName}': ${formatValues(data?.values)}`;
     }
 
     // Negated values
@@ -177,12 +182,12 @@ export const validateValue = (
         const ctx = new ValidationContext();
         validate(valueFormat, modifierValue ?? '', ctx, platform);
 
-        if (!ctx.valid && ctx.issues) {
-            const error = formatIssueAsError(ctx.issues[0], modifierName, modifierValue ?? '');
-            return getInvalidValidationResult(error);
+        if (!ctx.issues) {
+            return { valid: true };
         }
 
-        return { valid: true };
+        const message = formatIssue(ctx.issues[0], modifierName, modifierValue ?? '');
+        return ctx.valid ? { valid: true, warn: message } : getInvalidValidationResult(message);
     }
 
     if (!modifierValue) {

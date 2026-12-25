@@ -25,12 +25,17 @@ import {
 import {
     ADG_DOMAINS_MODIFIER,
     ADG_PATH_MODIFIER,
+    ADG_REMOVEHEADER_MODIFIER,
+    DENYALLOW_MODIFIER,
     DOLLAR_SIGN,
     ESCAPE_CHARACTER,
+    ESCAPED_SLASH,
     NEGATION_MARKER,
+    NETWORK_MODIFIER,
     NETWORK_RULE_SEPARATOR,
     PIPE,
     SLASH,
+    TO_MODIFIER,
     UBO_MATCHES_PATH_OPERATOR,
     UNDERSCORE,
     WILDCARD,
@@ -42,23 +47,32 @@ import { RegExpUtils } from '../utils/regexp';
 import { APP_ESCAPED_CHARACTERS, RegExpSyntax } from '../utils/regexp-syntax';
 import { AdgAttributeSelectors } from '../utils/special-attributes';
 import { SPECIAL_PSEUDO_CLASS_NAMES } from '../utils/special-pseudo-classes';
-import { SYNTAX_UBO } from '../utils/syntax-flags';
+import { hasProduct, SYNTAX_ADG, SYNTAX_UBO } from '../utils/syntax-flags';
 import { UNESCAPED_COMMA } from '../utils/unescaped-comma';
 
 import { RULE_VALIDATION_MESSAGE, VALIDATION_ERROR_PREFIX } from './constants';
 import { modifierValidator } from './modifier';
-
-/**
- * Name of the modifier that blocks a remote address.
- */
-const NETWORK_MODIFIER = 'network';
+import { formatValues } from './value';
 
 /**
  * Main names of the modifiers that can be in a rule of AdGuard apps only once.
  * The browser extension of AdGuard uses the last one, but it does not load a
  * rule with two different `$domain` lists.
  */
-const SINGLE_USE_MODIFIERS: ReadonlySet<string> = new Set([ADG_DOMAINS_MODIFIER, 'to', 'denyallow']);
+const SINGLE_USE_MODIFIERS: ReadonlySet<string> = new Set([ADG_DOMAINS_MODIFIER, TO_MODIFIER, DENYALLOW_MODIFIER]);
+
+/**
+ * Main names of the modifiers whose rules the browser extensions of AdGuard and Adblock Plus apply themselves, also
+ * with Manifest V3. The browser applies the other network rules.
+ */
+const EXTENSION_MODIFIERS: ReadonlySet<string | undefined> = new Set([
+    'cookie',
+    'elemhide',
+    'generichide',
+    'jsinject',
+    'popup',
+    'specifichide',
+]);
 
 /**
  * Main name of the modifier that removes query parameters.
@@ -184,6 +198,9 @@ export class RuleValidator {
         const uncheckedNames = new Set(names);
         const reportedConflicts = new Set<string>();
         const validModifiers = new Set<Modifier>();
+        const mainNames = names.map((name) => modifiersCompatibilityTable.query(name, platform)?.name);
+        const isAppliedByBrowser = DomainChecks.hasManifestV3(platform)
+            && !mainNames.some((name) => EXTENSION_MODIFIERS.has(name));
         const pattern = rule.pattern.value;
         const listStart = ModifierChecks.findListStart(pattern, modifiers);
 
@@ -252,11 +269,16 @@ export class RuleValidator {
 
         modifiers.forEach((modifier, index) => {
             // A modifier with an error is already reported
-            if (
-                validModifiers.has(modifier)
-                && modifiersCompatibilityTable.query(names[index], platform)?.name === REMOVEPARAM_MODIFIER
-            ) {
+            if (!validModifiers.has(modifier)) {
+                return;
+            }
+
+            const name = mainNames[index];
+
+            if (name === REMOVEPARAM_MODIFIER) {
                 RuleValidator.validateRemoveparamRegexp(modifier, platform, ctx);
+            } else if (isAppliedByBrowser && (name === ADG_DOMAINS_MODIFIER || name === TO_MODIFIER)) {
+                RuleValidator.validateDeclarativeDomains(modifier, name, platform, ctx);
             }
         });
 
@@ -334,13 +356,13 @@ export class RuleValidator {
         }
 
         // https://adguard.com/kb/general/ad-filtering/create-own-filters/#denyallow-modifier
-        if (isApp && names.includes('denyallow') && RuleValidator.isDomainPattern(rule.pattern.value)) {
+        if (isApp && names.includes(DENYALLOW_MODIFIER) && RuleValidator.isDomainPattern(rule.pattern.value)) {
             ctx.addErrorFromNode(RULE_VALIDATION_MESSAGE.DENYALLOW_PATTERN, rule.pattern);
         }
 
         // https://adguard.com/kb/general/ad-filtering/create-own-filters/#header-modifier
         if (isExtension && names.includes('header')) {
-            const removeHeader = modifiers[names.indexOf('removeheader')];
+            const removeHeader = modifiers[names.indexOf(ADG_REMOVEHEADER_MODIFIER)];
 
             if (removeHeader?.value?.value.toLowerCase().startsWith(REQUEST_HEADER_PREFIX)) {
                 ctx.addErrorFromNode(RULE_VALIDATION_MESSAGE.HEADER_WITH_REQUEST_HEADER, removeHeader);
@@ -351,7 +373,7 @@ export class RuleValidator {
             // https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#denyallow
             const isLimited = names.includes(ADG_DOMAINS_MODIFIER) || names.includes('from');
 
-            if (names.includes('denyallow') && !isLimited) {
+            if (names.includes(DENYALLOW_MODIFIER) && !isLimited) {
                 ctx.addErrorFromNode(RULE_VALIDATION_MESSAGE.DENYALLOW_WITHOUT_DOMAIN, rule);
             }
 
@@ -359,6 +381,31 @@ export class RuleValidator {
             if (names.includes('match-case') && !RegExpUtils.isRegexPattern(rule.pattern.value)) {
                 ctx.addErrorFromNode(RULE_VALIDATION_MESSAGE.MATCH_CASE_WITHOUT_REGEXP, rule.pattern);
             }
+        }
+    }
+
+    /**
+     * Validates the domain list of a rule that the browser applies, with Manifest V3.
+     *
+     * @param modifier `$domain` or `$to` modifier.
+     * @param mainName Main name of the modifier.
+     * @param platform Platform to validate against, with Manifest V3.
+     * @param ctx Validation context to collect issues into.
+     */
+    private static validateDeclarativeDomains(
+        modifier: Modifier,
+        mainName: string,
+        platform: Platform,
+        ctx: ValidationContext,
+    ): void {
+        const { name, value } = modifier;
+        const domains = DomainChecks.findUnsupportedByBrowser(value?.value ?? '', mainName, platform);
+
+        if (domains.length > 0) {
+            ctx.addErrorFromNode(
+                `${VALIDATION_ERROR_PREFIX.MANIFEST_V3_VALUES}: '${name.value}': ${formatValues(domains)}`,
+                modifier,
+            );
         }
     }
 
@@ -462,14 +509,24 @@ export class RuleValidator {
      * @param ctx Validation context to collect issues into.
      */
     private static validateCosmeticRule(rule: AnyCosmeticRule, platform: Platform, ctx: ValidationContext): void {
+        const domains = rule.domains.children;
+        const wholeRegexps = new Set(
+            // A rule in the syntax of another product needs conversion
+            hasProduct(rule.syntax, SYNTAX_ADG)
+                ? domains.filter(({ value }) => RuleValidator.isWholeRegexp(value, platform))
+                : [],
+        );
         // The converter to AdGuard rejects these combinations with a path too
         const isPathInvalid = platform.product === ProductCode.Adg && (
-            rule.domains.children.some(({ exception }) => exception)
+            wholeRegexps.size > 0
+            || domains.some(({ exception }) => exception)
             || (rule.modifiers?.children ?? []).some(({ name }) => PATH_MODIFIERS.has(name.value))
         );
 
-        for (const domain of rule.domains.children) {
-            if (!RuleValidator.isValidDomain(domain.value, platform, isPathInvalid)) {
+        for (const domain of domains) {
+            if (wholeRegexps.has(domain)) {
+                ctx.addWarningFromNode(`${RULE_VALIDATION_MESSAGE.PATH_NOT_SEPARATED}: '${domain.value}'`, domain);
+            } else if (!RuleValidator.isValidDomain(domain.value, platform, isPathInvalid)) {
                 ctx.addErrorFromNode(`${RULE_VALIDATION_MESSAGE.INVALID_DOMAIN}: '${domain.value}'`, domain);
             }
         }
@@ -479,6 +536,23 @@ export class RuleValidator {
         } else if (rule.type === CosmeticRuleType.HtmlFilteringRule) {
             RuleValidator.validateHtmlRule(rule, platform, ctx);
         }
+    }
+
+    /**
+     * Checks whether the browser extension of AdGuard compares a whole regular expression with the domain, although it
+     * contains `\/`. Its path cannot be separated, e.g. in `/example\.org(\/|$)/`, so the rule is not converted.
+     *
+     * @param domain Domain with the path.
+     * @param platform Platform to validate against.
+     *
+     * @returns Whether the platform is the browser extension, and the domain is such a regular expression.
+     */
+    private static isWholeRegexp(domain: string, platform: Platform): boolean {
+        return platform.product === ProductCode.Adg
+            && platform.type === PlatformType.Ext
+            && RegExpUtils.isRegexPattern(domain)
+            && !DomainPath.hasValidParts(domain)
+            && DomainChecks.isValidRegexp(domain, platform);
     }
 
     /**
@@ -493,7 +567,7 @@ export class RuleValidator {
     private static isValidDomain(domain: string, platform: Platform, isPathInvalid: boolean): boolean {
         const { domain: host, path } = DomainPath.split(domain);
 
-        if (path !== undefined && isPathInvalid) {
+        if ((path !== undefined && isPathInvalid) || DomainChecks.isTooLong(host, platform)) {
             return false;
         }
 
@@ -549,7 +623,8 @@ export class RuleValidator {
      * Checks whether a platform reads a domain between slashes as one regular expression.
      *
      * AdGuard apps divide the list of domains at every unescaped comma, and drop a rule whose domain has a `$` before
-     * its path.
+     * its path. For uBlock Origin, the closing slash can be the start of the path, e.g. in `/a\\/`, and then the rule
+     * has no effect.
      *
      * @param domain Domain between slashes.
      * @param platform Platform to validate against.
@@ -558,12 +633,15 @@ export class RuleValidator {
      */
     private static isOneRegexp(domain: string, platform: Platform): boolean {
         if (platform.type === PlatformType.Os) {
-            const [host] = domain.split(ESCAPE_CHARACTER + SLASH);
+            const [host] = domain.split(ESCAPED_SLASH);
 
             return !UNESCAPED_COMMA.test(domain) && !host.endsWith(DOLLAR_SIGN);
         }
 
-        return platform.product !== ProductCode.Ubo || DomainChecks.isSingleRegexp(domain);
+        return platform.product !== ProductCode.Ubo || (
+            DomainChecks.isSingleRegexp(domain)
+            && domain.indexOf(ESCAPED_SLASH) !== domain.length - ESCAPED_SLASH.length
+        );
     }
 
     /**
