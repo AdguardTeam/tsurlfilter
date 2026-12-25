@@ -450,14 +450,15 @@ export class Engine {
     }
 
     /**
-     * Retrieves a rule text by its filter list identifier and rule index.
-     *
-     * If there's no rule by that index or the rule structure is invalid, it will return null.
+     * Retrieves a rule text by its filter list identifier and rule index. It is the text after the conversion of the
+     * rule. A rule that was not converted keeps the white space around it. It is not checked whether the line is a
+     * valid rule.
      *
      * @param filterId Filter list identifier.
-     * @param ruleIndex Rule index.
+     * @param ruleIndex Rule index. It has to be the start of a line.
      *
-     * @returns Rule text or `null`.
+     * @returns Text of the line, or `null` if there is no such list, if the line is empty or has only white space, or
+     * if the index is outside of the list.
      */
     public retrieveRuleText(filterId: number, ruleIndex: number): string | null {
         return this.ruleStorage.retrieveRuleText(filterId, ruleIndex);
@@ -467,9 +468,9 @@ export class Engine {
      * Retrieves the original rule text by its filter list identifier and rule index.
      *
      * @param filterId Filter list identifier.
-     * @param ruleIndex Rule index.
+     * @param ruleIndex Rule index. It has to be the start of a line.
      *
-     * @returns Rule text or `null`.
+     * @returns Text before the conversion, or `null` if there is no such rule or it was not converted.
      */
     public retrieveOriginalRuleText(filterId: number, ruleIndex: number): string | null {
         return this.ruleStorage.retrieveOriginalRuleText(filterId, ruleIndex);

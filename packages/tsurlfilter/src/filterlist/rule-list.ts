@@ -2,11 +2,7 @@ import { type RuleScanner } from './scanner/rule-scanner';
 import { type ScannerType } from './scanner/scanner-type';
 
 /**
- * List identifier max value.
- * We use "number" type for storage indexes, so we have some limits for list
- * identifiers.
- * We use line number for rule index, so if we save 11 ranks for rules, then we
- * have 6 ranks left for list ids. Check RuleStorageScanner class for more info.
+ * Limit of list identifiers. An identifier has to be less than this value.
  */
 export const LIST_ID_MAX_VALUE = 10 ** 6;
 
@@ -35,14 +31,13 @@ export interface IRuleList {
     newScanner(scannerType: ScannerType): RuleScanner;
 
     /**
-     * Retrieves a rule node by its index.
+     * Finds the text of a line by its index. It does not check whether the line
+     * is a valid rule.
      *
-     * If there's no rule by that index or the rule is invalid, it will return
-     * null.
+     * @param ruleIdx Rule index. It has to be the start of a line.
      *
-     * @param ruleIdx Rule index.
-     *
-     * @returns Rule text or `null`.
+     * @returns Text of the line, or `null` if it is empty or has only white
+     * space, or if the index is outside of the list.
      */
     retrieveRuleText(ruleIdx: number): string | null;
 }

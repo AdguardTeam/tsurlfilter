@@ -3,9 +3,12 @@ import {
     describe,
     expect,
     it,
+    vi,
 } from 'vitest';
 
 import { StringLineReader } from '../../../src/filterlist/reader/string-line-reader';
+
+const LINE_COUNT = 1_000;
 
 describe('StringLineReader', () => {
     let reader: StringLineReader;
@@ -17,11 +20,8 @@ describe('StringLineReader', () => {
 
         it('reads lines correctly', () => {
             expect(reader.readLine()).toBe('line1');
-            expect(reader.getCurrentLineNumber()).toBe(2);
             expect(reader.readLine()).toBe('line2');
-            expect(reader.getCurrentLineNumber()).toBe(3);
             expect(reader.readLine()).toBe('line3');
-            expect(reader.getCurrentLineNumber()).toBe(4);
             expect(reader.readLine()).toBeNull();
             expect(reader.getCurrentPos()).toBe(-1);
         });
@@ -34,11 +34,8 @@ describe('StringLineReader', () => {
 
         it('reads lines correctly', () => {
             expect(reader.readLine()).toBe('line1');
-            expect(reader.getCurrentLineNumber()).toBe(2);
             expect(reader.readLine()).toBe('line2');
-            expect(reader.getCurrentLineNumber()).toBe(3);
             expect(reader.readLine()).toBe('line3');
-            expect(reader.getCurrentLineNumber()).toBe(4);
             expect(reader.readLine()).toBeNull();
             expect(reader.getCurrentPos()).toBe(-1);
         });
@@ -76,10 +73,36 @@ describe('StringLineReader', () => {
 
         it('immediately returns null', () => {
             expect(reader.readLine()).toBeNull();
-            expect(reader.getCurrentLineNumber()).toBe(1);
             expect(reader.getCurrentPos()).toBe(-1);
             expect(reader.getDataLength()).toBe(0);
         });
+    });
+
+    it.each([
+        // One search for each line, and one for the line break that is not in the list
+        ['\r', LINE_COUNT + 1],
+        ['\n', LINE_COUNT + 1],
+        // Both line breaks are searched for in each line
+        ['\r\n', LINE_COUNT * 2],
+    ])('searches for the line break %j in linear time', (lineBreak, searches) => {
+        const text = `a${lineBreak}`.repeat(LINE_COUNT);
+        const indexOf = vi.spyOn(String.prototype, 'indexOf');
+
+        try {
+            reader = new StringLineReader(text);
+            let count = 0;
+            while (reader.readLine() === 'a') {
+                count += 1;
+            }
+
+            // The reader is not the only code that uses this method
+            const calls = indexOf.mock.contexts.filter((context) => String(context) === text).length;
+
+            expect(count).toBe(LINE_COUNT);
+            expect(calls).toBe(searches);
+        } finally {
+            indexOf.mockRestore();
+        }
     });
 
     describe('getDataLength()', () => {

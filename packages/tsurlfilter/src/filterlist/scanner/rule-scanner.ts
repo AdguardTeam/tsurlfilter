@@ -69,7 +69,7 @@ export class RuleScanner {
     private currentRuleParts: RuleParts | null = null;
 
     /**
-     * Index of the beginning of the current rule (basically, a line number).
+     * Offset of the line of the current rule in the text of the list.
      */
     private currentRuleIndex = 0;
 
@@ -98,7 +98,7 @@ export class RuleScanner {
 
     /**
      * Scan advances the RuleScanner to the next rule, which will then be
-     * available through the getRule() method.
+     * available through the getRuleParts() method.
      *
      * @returns - False when the scan stops, either by reaching the end of the
      * input or an error. If there's a rule available, returns true.
@@ -116,7 +116,7 @@ export class RuleScanner {
             }
 
             lineIndex = this.reader.getCurrentPos();
-            line = this.reader.readLine();
+            line = this.readNextLine();
         }
 
         return false;
@@ -156,9 +156,9 @@ export class RuleScanner {
     }
 
     /**
-     * Reads the next line and returns it.
+     * Reads the next line without the white space around it.
      *
-     * @returns - Next line string or null.
+     * @returns Next line, or `null` if there are no more lines.
      */
     private readNextLine(): string | null {
         const line = this.reader.readLine();

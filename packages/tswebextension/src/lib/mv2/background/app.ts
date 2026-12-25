@@ -551,30 +551,12 @@ export class TsWebExtension implements AppInterface<
         return isBlockWebRTC;
     }
 
-    /**
-     * Retrieves a rule text by its filter list identifier and rule index.
-     *
-     * If there's no rule by that index or the rule structure is invalid, it will return null.
-     *
-     * @param filterId Filter list identifier.
-     * @param ruleIndex Rule index.
-     *
-     * @returns Rule text or `null`.
-     */
+    /** @inheritdoc */
     public retrieveRuleText(filterId: number, ruleIndex: number): string | null {
         return this.engineApi.retrieveRuleText(filterId, ruleIndex);
     }
 
-    /**
-     * Retrieves an original rule text by its filter list identifier and rule index.
-     *
-     * If there's no rule by that index or the rule structure is invalid, it will return null.
-     *
-     * @param filterId Filter list identifier.
-     * @param ruleIndex Rule index.
-     *
-     * @returns Rule text or `null`.
-     */
+    /** @inheritdoc */
     public retrieveOriginalRuleText(filterId: number, ruleIndex: number): string | null {
         return this.engineApi.retrieveOriginalRuleText(filterId, ruleIndex);
     }

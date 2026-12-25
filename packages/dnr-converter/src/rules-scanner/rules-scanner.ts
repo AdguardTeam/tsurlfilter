@@ -1,4 +1,11 @@
 import { type FilterListParseOptions, FilterListPipeline, RuleCategory } from '@adguard/agtree';
+import {
+    BOM,
+    findLineEnd,
+    firstLineStart,
+    LF,
+    skipLineBreak,
+} from '@adguard/agtree/utils';
 
 import { MaxScannedRulesError } from '../errors/limitation-errors';
 import { RuleScanError } from '../errors/scan-errors';
@@ -104,12 +111,15 @@ export interface ScanFiltersOptions {
  */
 interface LineSegment {
     /**
-     * Selected line.
+     * Selected line, or the whole content. A line that starts with a byte order
+     * mark has a line feed before it, see {@link RulesScanner.getSegments}.
      */
     text: string;
 
     /**
-     * Offset of the line in the filter content.
+     * Offset of the text in the filter content, so the offset of a rule is the
+     * sum of it and the start of the rule in the text. If a line feed was added
+     * before the line, it is one less than the start of the line.
      */
     offset: number;
 }
@@ -137,11 +147,6 @@ export class RulesScanner {
         parseUboSpecificRules: true,
         parseHostRules: false,
     };
-
-    /**
-     * Line separator in filter lists.
-     */
-    private static readonly LINE_BREAK = '\n';
 
     /**
      * Scans the list of filters for network rules.
@@ -243,16 +248,23 @@ export class RulesScanner {
         }
 
         const segments: LineSegment[] = [];
-        let offset = 0;
+        let offset = firstLineStart(content);
 
-        for (const line of content.split(RulesScanner.LINE_BREAK)) {
+        while (offset < content.length) {
+            const lineEnd = findLineEnd(content, offset);
+            const line = content.slice(offset, lineEnd);
+
             if (lineSelector(line)) {
                 // The line is a slice of the whole content and keeps it alive,
                 // so it is copied before it is stored.
-                segments.push({ text: copyString(line), offset });
+                // The parser removes a byte order mark from the start of a text. This line is
+                // not the start of the content, so it gets a line feed before the mark.
+                segments.push(line.startsWith(BOM)
+                    ? { text: copyString(`${LF}${line}`), offset: offset - LF.length }
+                    : { text: copyString(line), offset });
             }
 
-            offset += line.length + RulesScanner.LINE_BREAK.length;
+            offset = skipLineBreak(content, lineEnd);
         }
 
         return segments;

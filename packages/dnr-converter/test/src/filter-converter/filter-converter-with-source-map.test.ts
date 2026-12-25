@@ -7,6 +7,7 @@ import {
     NegativeNumberOfRulesError,
     ResourcesPathError,
 } from '../../../src/errors/converter-options-errors';
+import { Filter } from '../../../src/filter/filter';
 import { type IFilter } from '../../../src/filter/types';
 import { FilterConverter } from '../../../src/filter-converter/filter-converter';
 import { Rule } from '../../../src/rule/rule';
@@ -514,6 +515,40 @@ describe('FilterConverter (withSourceMap: true)', () => {
 
             // Three valid network rules should produce 3 declarative rules
             expect(declarativeRules).toHaveLength(3);
+        });
+
+        it.each<[string, string, [urlFilter: string, sourceRuleIndex: number, sourceRule: string][]]>([
+            [
+                'a byte order mark at the start',
+                '\uFEFF||a.com^\n||b.com^',
+                [['||a.com^', 1, '||a.com^'], ['||b.com^', 10, '||b.com^']],
+            ],
+            [
+                'a byte order mark in the middle',
+                '||a.com^\n\uFEFF||b.com^',
+                [['||a.com^', 0, '||a.com^'], ['||b.com^', 9, '\uFEFF||b.com^']],
+            ],
+            [
+                'a lone CR line break',
+                '||a.com^\r||b.com^',
+                [['||a.com^', 0, '||a.com^'], ['||b.com^', 9, '||b.com^']],
+            ],
+            [
+                'a form feed, which is not a line break',
+                '||a.com^\f||b.com^',
+                [['||a.com^\f||b.com^', 0, '||a.com^\f||b.com^']],
+            ],
+        ])('converts a filter with %s', async (_, content, expected) => {
+            const [{ ruleset, errors }] = await converter.convert([new Filter(1, content)], withSourceMapOptions);
+            const rules = await Promise.all((await ruleset.getDeclarativeRules()).map(async ({ id, condition }) => {
+                const [{ sourceRuleIndex }] = await ruleset.getSourceRuleIndexes(id);
+                const [{ sourceRule }] = await ruleset.getRulesById(id);
+
+                return [condition.urlFilter, sourceRuleIndex, sourceRule];
+            }));
+
+            expect(errors).toEqual([]);
+            expect(rules).toEqual(expected);
         });
 
         it('returns original rule text for specified declarative rule', async () => {

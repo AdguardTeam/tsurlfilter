@@ -4,6 +4,7 @@ import { type RegistrationResult } from './canvas-protection/contracts';
 import { type FilteringLogEvent } from './filtering-log';
 import { type Message } from './message';
 import { type EventChannelInterface } from './utils/channels';
+import { type RuleTextProvider } from './utils/rule-text-provider';
 
 export type MessageHandler = (
     message: Message,
@@ -14,7 +15,7 @@ export interface AppInterface<
     TConfiguration,
     TConfigurationContext,
     TConfigurationResult,
-> {
+> extends RuleTextProvider {
     /**
      * Configuration context.
      */
@@ -79,28 +80,6 @@ export interface AppInterface<
      * @returns Messages handler.
      */
     getMessageHandler: () => MessageHandler;
-
-    /**
-     * Retrieves a rule text by its filter list identifier and rule index.
-     *
-     * If there's no rule by that index or the rule structure is invalid, it will return null.
-     *
-     * @param filterId Filter list identifier.
-     * @param ruleIndex Rule index.
-     *
-     * @returns Rule text or `null`.
-     */
-    retrieveRuleText(filterId: number, ruleIndex: number): string | null;
-
-    /**
-     * Retrieves the original rule text by its filter list identifier and rule index.
-     *
-     * @param filterId Filter list identifier.
-     * @param ruleIndex Rule index.
-     *
-     * @returns Rule text or `null`.
-     */
-    retrieveOriginalRuleText(filterId: number, ruleIndex: number): string | null;
 
     /**
      * Updates canvas opt-in and waits for the browser registration result.

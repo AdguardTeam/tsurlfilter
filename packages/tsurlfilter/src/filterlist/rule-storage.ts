@@ -18,14 +18,11 @@ import { type ScannerType } from './scanner/scanner-type';
  * It can be scanned using RuleStorageScanner, and also it allows
  * retrieving rules by its index.
  *
- * The idea is to keep rules in a serialized format (even original format in the case of FileRuleList)
- * and create them in a lazy manner only when we really need them. When the filtering engine is
- * being initialized, we need to scan the rule lists once in order to fill up the lookup tables.
- * We use rule indexes as a unique rule identifier instead of the rule itself.
- * The rule is created (see RetrieveRule) only when there's a chance that it's needed.
- *
- * Rule index is an int64 value that actually consists of two int32 values:
- * One is the rule list identifier, and the second is the index of the rule inside of that list.
+ * The idea is to keep the text of the rules and create them in a lazy manner only when we really
+ * need them. When the filtering engine is being initialized, we need to scan the rule lists once
+ * in order to fill up the lookup tables. We use storage indexes as a unique rule identifier instead
+ * of the rule itself, see {@link RuleStorageScanner}.
+ * The rule is created (see {@link RuleStorage.retrieveRule}) only when there's a chance that it's needed.
  */
 export class RuleStorage {
     /**
@@ -71,14 +68,15 @@ export class RuleStorage {
     }
 
     /**
-     * Retrieves a rule text by its filter list identifier and rule index.
-     *
-     * If there's no rule by that index or the rule structure is invalid, it will return null.
+     * Retrieves the text of a line by its filter list identifier and rule index. The list decides what this text is,
+     * e.g. {@link FilterRuleList} gives the text after the conversion of the rule. It is not checked whether the line
+     * is a valid rule.
      *
      * @param filterId Filter list identifier.
-     * @param ruleIndex Rule index.
+     * @param ruleIndex Rule index. It has to be the start of a line.
      *
-     * @returns Rule text or `null`.
+     * @returns Text of the line, or `null` if there is no such list, if the line is empty or has only white space, or
+     * if the index is outside of the list.
      */
     public retrieveRuleText(filterId: number, ruleIndex: number): string | null {
         const list = this.listsMap.get(filterId);
@@ -94,9 +92,9 @@ export class RuleStorage {
      * Retrieves the original rule text by its filter list identifier and rule index.
      *
      * @param filterId Filter list identifier.
-     * @param ruleIndex Rule index.
+     * @param ruleIndex Rule index. It has to be the start of a line.
      *
-     * @returns Rule text or `null`.
+     * @returns Text before the conversion, or `null` if there is no such rule or it was not converted.
      */
     public retrieveOriginalRuleText(filterId: number, ruleIndex: number): string | null {
         const list = this.listsMap.get(filterId);

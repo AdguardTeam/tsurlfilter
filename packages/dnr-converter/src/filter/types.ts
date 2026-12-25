@@ -33,7 +33,8 @@ export interface IFilter {
      *
      * @param index Character offset of the rule's start in the original filter
      * text (i.e. `node.start` from the AGTree AST), **not** a line number or
-     * rule-list index.
+     * rule-list index. `0` also finds the rule in the first line after a byte
+     * order mark.
      *
      * @returns Original filtering rule at the given character offset.
      */

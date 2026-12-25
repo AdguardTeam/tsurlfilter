@@ -1,10 +1,16 @@
-import { CR, LF } from '../../common/constants';
+import {
+    CR,
+    firstLineStart,
+    LF,
+    skipLineBreak,
+} from '@adguard/agtree/utils';
 
 import { type ILineReader } from './line-reader';
 
 /**
  * StringLineReader is a class responsible for reading content line by line
- * from a string. It supports LF (`\n`) and CRLF (`\r\n`) line breaks.
+ * from a string. LF, CRLF and a lone CR end a line, as in the parser of AGTree. A
+ * byte order mark at the start of the text is not part of the first line.
  */
 export class StringLineReader implements ILineReader {
     /**
@@ -15,12 +21,21 @@ export class StringLineReader implements ILineReader {
     /**
      * Current read position or -1 when the reader is finished.
      */
-    private currentIndex = 0;
+    private currentIndex: number;
 
     /**
-     * Line number, 1-based.
+     * Offset of the last CR that was found, or the length of the text if there
+     * is no other CR. It is `-1` before the first search, and it can be before
+     * the current position until the next search. It is kept because most lists
+     * have no CR, and a search for it reads the whole text then.
      */
-    private currentLineNumber = 1;
+    private nextCrIndex = -1;
+
+    /**
+     * Offset of the last LF that was found, kept in the same way for lists that
+     * have only CR.
+     */
+    private nextLfIndex = -1;
 
     /**
      * Constructor of the `StringLineReader`.
@@ -29,6 +44,7 @@ export class StringLineReader implements ILineReader {
      */
     constructor(text: string) {
         this.text = text;
+        this.currentIndex = firstLineStart(text);
     }
 
     /** @inheritdoc */
@@ -38,39 +54,50 @@ export class StringLineReader implements ILineReader {
             return null;
         }
 
-        const startIndex = this.currentIndex;
-        const lfIndex = this.text.indexOf(LF, startIndex);
+        const lineEnd = this.findLineEnd(this.currentIndex);
+        const line = this.text.substring(this.currentIndex, lineEnd);
 
-        if (lfIndex === -1) {
-            const line = this.text.substring(startIndex);
-            this.currentIndex = -1;
-            this.currentLineNumber += 1;
-            return line;
-        }
-
-        let line: string;
-        if (lfIndex > 0 && this.text[lfIndex - 1] === CR) {
-            // CRLF: include \r in the break
-            line = this.text.substring(startIndex, lfIndex - 1);
-        } else {
-            // LF only
-            line = this.text.substring(startIndex, lfIndex);
-        }
-
-        this.currentIndex = lfIndex + 1;
-        this.currentLineNumber += 1;
+        this.currentIndex = lineEnd === this.text.length ? -1 : skipLineBreak(this.text, lineEnd);
 
         return line;
+    }
+
+    /**
+     * Finds the end of a line. It finds the same offset as `findLineEnd()` of
+     * AGTree, but the native search is faster for a whole list.
+     *
+     * @param startIndex Start of the line.
+     *
+     * @returns Offset of the LF or CR that ends the line, or the length of the
+     * text.
+     */
+    private findLineEnd(startIndex: number): number {
+        if (this.nextCrIndex < startIndex) {
+            this.nextCrIndex = this.findCharacter(CR, startIndex);
+        }
+        if (this.nextLfIndex < startIndex) {
+            this.nextLfIndex = this.findCharacter(LF, startIndex);
+        }
+
+        return Math.min(this.nextLfIndex, this.nextCrIndex);
+    }
+
+    /**
+     * Finds a character.
+     *
+     * @param character Character to find.
+     * @param startIndex Start of the search.
+     *
+     * @returns Offset of the character, or the length of the text.
+     */
+    private findCharacter(character: string, startIndex: number): number {
+        const index = this.text.indexOf(character, startIndex);
+        return index === -1 ? this.text.length : index;
     }
 
     /** @inheritdoc */
     public getCurrentPos(): number {
         return this.currentIndex;
-    }
-
-    /** @inheritdoc */
-    public getCurrentLineNumber(): number {
-        return this.currentLineNumber;
     }
 
     /** @inheritdoc */

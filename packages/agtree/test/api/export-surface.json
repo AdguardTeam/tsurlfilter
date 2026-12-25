@@ -1412,10 +1412,16 @@
                     "Ubo"
                 ]
             },
+            "BOM": {
+                "kind": "string"
+            },
             "COMMA": {
                 "kind": "string"
             },
             "COMMA_DOMAIN_LIST_SEPARATOR": {
+                "kind": "string"
+            },
+            "CR": {
                 "kind": "string"
             },
             "CosmeticRuleSeparatorUtils": {
@@ -1442,6 +1448,9 @@
                 "kind": "string"
             },
             "INCLUDE": {
+                "kind": "string"
+            },
+            "LF": {
                 "kind": "string"
             },
             "LogicalExpressionUtils": {
@@ -1674,7 +1683,13 @@
             "collectRegexValueRegions": {
                 "kind": "function"
             },
+            "findLineEnd": {
+                "kind": "function"
+            },
             "findNetworkRuleSeparatorIndex": {
+                "kind": "function"
+            },
+            "firstLineStart": {
                 "kind": "function"
             },
             "getBitCount": {
@@ -1687,6 +1702,9 @@
                 "kind": "function"
             },
             "isModifierListStart": {
+                "kind": "function"
+            },
+            "skipLineBreak": {
                 "kind": "function"
             }
         },
@@ -1992,8 +2010,10 @@
             "ADBLOCK_WILDCARD_REGEX": "const",
             "ADG_SCRIPTLET_MASK": "const",
             "AdblockSyntax": "const+type",
+            "BOM": "const",
             "COMMA": "const",
             "COMMA_DOMAIN_LIST_SEPARATOR": "const",
+            "CR": "const",
             "CosmeticRuleSeparatorFinderResult": "interface",
             "CosmeticRuleSeparatorUtils": "class",
             "CssInjectionMarkers": "interface",
@@ -2001,6 +2021,7 @@
             "HINT_MARKER": "const",
             "IF": "const",
             "INCLUDE": "const",
+            "LF": "const",
             "LogicalExpressionUtils": "class",
             "MODIFIERS_SEPARATOR": "const",
             "MODIFIER_ASSIGN_OPERATOR": "const",
@@ -2064,11 +2085,14 @@
             "cloneUboSelector": "function",
             "cloneValue": "function",
             "collectRegexValueRegions": "function",
+            "findLineEnd": "const",
             "findNetworkRuleSeparatorIndex": "function",
+            "firstLineStart": "const",
             "getBitCount": "function",
             "getCssInjectionMarkers": "function",
             "hasNativeCssPseudoClass": "const",
-            "isModifierListStart": "function"
+            "isModifierListStart": "function",
+            "skipLineBreak": "const"
         },
         "./walker": {
             "AnyWalkNode": "type",

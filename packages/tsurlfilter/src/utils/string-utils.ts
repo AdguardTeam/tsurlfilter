@@ -1,10 +1,6 @@
-import {
-    CR,
-    FF,
-    LF,
-    SPACE,
-    TAB,
-} from '../common/constants';
+import { findLineEnd, skipLineBreak } from '@adguard/agtree/utils';
+
+import { SPACE, TAB } from '../common/constants';
 
 /**
  * Splits the string by the delimiter, ignoring escaped delimiters
@@ -316,7 +312,7 @@ export function unescapeChar(str: string, char: string): string {
 
 /**
  * Finds the next line break index in the string starting from the specified index.
- * Supports LF, CR, FF and CRLF line breaks.
+ * LF, CRLF and a lone CR are line breaks, as in the parser of AGTree.
  *
  * @param str String to search in.
  * @param startIndex Start index. Default is 0.
@@ -325,24 +321,9 @@ export function unescapeChar(str: string, char: string): string {
  * If the line break is not found, returns the string length and 0.
  */
 export function findNextLineBreakIndex(str: string, startIndex = 0): [number, number] {
-    const { length } = str;
-    let offset = startIndex;
+    const lineEnd = findLineEnd(str, startIndex);
 
-    while (offset < length) {
-        const char = str[offset];
-
-        if (char === LF || char === FF) {
-            return [offset, 1];
-        }
-
-        if (char === CR) {
-            return str[offset + 1] === LF ? [offset, 2] : [offset, 1];
-        }
-
-        offset += 1;
-    }
-
-    return [length, 0];
+    return [lineEnd, skipLineBreak(str, lineEnd) - lineEnd];
 }
 
 /**

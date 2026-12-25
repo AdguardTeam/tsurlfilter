@@ -96,6 +96,10 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   the `remove` and `debug` markers of a CSS injection rule.
 - `CssDeclarationList` and `ScriptletInjectionRuleBody` have a
   `trailingSemicolon` flag, so the last `;` is kept when a rule is generated.
+- `firstLineStart()`, `findLineEnd()` and `skipLineBreak()` are exported from
+  `@adguard/agtree/utils`. They find the lines of a filter list text as the
+  parser does.
+- The constants `BOM`, `CR` and `LF` are exported from `@adguard/agtree/utils`.
 - `FilterList.byteOrderMark` tells whether a filter list starts with a byte order
   mark. The mark is kept when the list is generated.
 - Modifier compatibility data for more modifiers: `$xmlprune`, `$reason`,
