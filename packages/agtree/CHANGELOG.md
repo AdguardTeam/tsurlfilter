@@ -19,6 +19,10 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Fixed
 
+- Locations of `ConfigNode` in AGLint configuration comments now include
+  `baseOffset`, so `params.start` and `params.end` are absolute offsets when
+  the comment is not at offset 0. Previously they were relative to the rule.
+
 ### Security
 
 ## [5.0.1] - 2026-12-11
