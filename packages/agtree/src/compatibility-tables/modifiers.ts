@@ -6,20 +6,46 @@ import { sprintf } from 'sprintf-js';
 
 import { parseModifier } from '../ast-utils/parsing';
 import { type Modifier } from '../nodes';
-import { UNDERSCORE } from '../utils/constants';
+import {
+    CSP_MODIFIER,
+    NEGATION_MARKER,
+    NETWORK_MODIFIER,
+    UNDERSCORE,
+} from '../utils/constants';
 import { getErrorMessage } from '../utils/error';
 import { isValidNoopModifier } from '../utils/noop-modifier';
 import { isString } from '../utils/type-guards';
 import { SOURCE_DATA_ERROR_PREFIX, VALIDATION_ERROR_PREFIX } from '../validator/constants';
 
 import { CompatibilityTableBase } from './base';
+import { ModifierChecks } from './modifier-checks';
 import { modifiersCompatibilityTableData } from './modifiers-compatibility-table-data';
 import { type Platform, ProductCode } from './platform';
 import { redirectResourceTable } from './redirect-resource-bridge';
 import { type ModifierDataSchema } from './schemas';
 import { type CompatibilityTable } from './types';
+import { RESOURCE_TYPE_MODIFIERS } from './utils/resource-type-modifiers';
 import { isRegisteredValidator, REDIRECT_RESOURCE_VALIDATOR_NAME, validate } from './validators';
 import { ValidationContext } from './validators/types';
+
+/**
+ * Modifiers whose conflicts with a request type, e.g. `script`, include the negated type, e.g. `~script`.
+ */
+const MODIFIERS_WITHOUT_TYPES: ReadonlySet<string> = new Set([
+    'cname',
+    CSP_MODIFIER,
+    'mp4',
+    NETWORK_MODIFIER,
+    'permissions',
+]);
+
+/**
+ * Modifiers that are the same as a negated modifier, e.g. `first-party` for `~third-party`.
+ */
+const NEGATED_PARTIES: ReadonlyMap<string, string> = new Map([
+    ['first-party', 'third-party'],
+    ['third-party', 'first-party'],
+]);
 
 /**
  * Transforms the name of the modifier to a normalized form.
@@ -62,14 +88,15 @@ class ModifiersCompatibilityTable extends CompatibilityTableBase<ModifierDataSch
      * @param ctx Validation context to collect issues into.
      * @param platform Platform to validate against.
      * @param isExceptionRule Whether the modifier is used in an exception rule (default: false).
-     * @param ruleModifierNames Set of modifier names in the current rule (for conflict detection).
+     * @param ruleModifierNames Names of all modifiers in the current rule, see {@link findConflicts}. Conflicts are
+     * checked only if it is specified.
      */
     public validate(
         data: Modifier | string,
         ctx: ValidationContext,
         platform?: Platform,
         isExceptionRule?: boolean,
-        ruleModifierNames?: Set<string>,
+        ruleModifierNames: ReadonlySet<string> = new Set(),
     ): void {
         if (platform === undefined) {
             throw new Error('Platform is required for modifier validation');
@@ -86,6 +113,20 @@ class ModifiersCompatibilityTable extends CompatibilityTableBase<ModifierDataSch
             }
         } else {
             modifier = data;
+        }
+
+        const lowerCaseName = modifier.name.value.toLowerCase();
+
+        if (!this.has(modifier.name.value) && this.has(lowerCaseName)) {
+            const problem = ModifierChecks.checkNameCase(modifier.name.value, [platform]);
+
+            if (!problem.isWarning) {
+                ctx.addErrorFromNode(problem.message, modifier);
+                return;
+            }
+
+            ctx.addWarningFromNode(problem.message, modifier);
+            modifier = { ...modifier, name: { ...modifier.name, value: lowerCaseName } };
         }
 
         const normalizedName = this.nameTransformer
@@ -154,6 +195,13 @@ class ModifiersCompatibilityTable extends CompatibilityTableBase<ModifierDataSch
             );
         }
 
+        for (const conflict of this.findConflicts(normalizedName, ruleModifierNames, platform)) {
+            ctx.addErrorFromNode(
+                `${VALIDATION_ERROR_PREFIX.CONFLICTS_WITH}: '${conflict}'`,
+                modifier,
+            );
+        }
+
         if (specificBlockerData.assignable) {
             if (!modifier.value) {
                 // Some assignable modifiers may omit the value only in
@@ -176,6 +224,7 @@ class ModifiersCompatibilityTable extends CompatibilityTableBase<ModifierDataSch
                 throw new Error(`${SOURCE_DATA_ERROR_PREFIX.NO_VALUE_FORMAT_FOR_ASSIGNABLE}: '${normalizedName}'`);
             }
 
+            const issueCount = ctx.issues?.length ?? 0;
             this.validateValue(
                 modifier,
                 specificBlockerData.valueFormat,
@@ -183,6 +232,19 @@ class ModifiersCompatibilityTable extends CompatibilityTableBase<ModifierDataSch
                 ctx,
                 platform,
             );
+
+            // One error for a value is enough, e.g. a comma can make the format invalid too
+            if (ctx.issues?.slice(issueCount).some(({ type }) => type === 'error')) {
+                return;
+            }
+
+            for (const { message, isWarning } of ModifierChecks.checkListCharacters(modifier, platform)) {
+                if (isWarning) {
+                    ctx.addWarningFromNode(message, modifier.value);
+                } else {
+                    ctx.addErrorFromNode(message, modifier.value);
+                }
+            }
             return;
         }
 
@@ -192,18 +254,64 @@ class ModifiersCompatibilityTable extends CompatibilityTableBase<ModifierDataSch
                 modifier.value,
             );
         }
+    }
 
-        if (specificBlockerData.conflicts) {
-            for (const conflict of specificBlockerData.conflicts) {
-                const hasConflict = ruleModifierNames?.has(conflict);
-                if (specificBlockerData.inverseConflicts ? !hasConflict : hasConflict) {
-                    ctx.addErrorFromNode(
-                        `${VALIDATION_ERROR_PREFIX.CONFLICTS_WITH}: '${conflict}'`,
-                        modifier,
-                    );
-                }
+    /**
+     * Finds the modifiers of a rule that cannot be used together with the
+     * given modifier. Names and aliases of a modifier are equivalent, and so
+     * are `~third-party` and `first-party`. A negated request type, e.g.
+     * `~script`, conflicts only with {@link MODIFIERS_WITHOUT_TYPES}: for the
+     * other modifiers, it is not a type of the rule.
+     *
+     * @param name Name of the modifier whose compatibility data is checked.
+     * @param ruleModifierNames Names of all modifiers in the rule, in any letter case. The name of a negated modifier
+     * starts with `~`.
+     * @param platform Platform to validate against.
+     *
+     * @returns Names of the conflicting modifiers, as they are written in the rule, without repetition.
+     */
+    public findConflicts(name: string, ruleModifierNames: Iterable<string>, platform: Platform): string[] {
+        const data = this.query(name, platform);
+
+        if (!data) {
+            return [];
+        }
+
+        // Without a list, `inverseConflicts` allows no other modifier
+        const listed = new Set(data.conflicts);
+        const conflicts: string[] = [];
+
+        for (const other of new Set(ruleModifierNames)) {
+            const isNegated = other.startsWith(NEGATION_MARKER);
+            const mainName = this.getCanonicalName(
+                (isNegated ? other.slice(NEGATION_MARKER.length) : other).toLowerCase(),
+                platform,
+            );
+
+            if (isNegated && RESOURCE_TYPE_MODIFIERS.has(mainName) && !MODIFIERS_WITHOUT_TYPES.has(data.name)) {
+                continue;
+            }
+
+            const otherName = (isNegated && NEGATED_PARTIES.get(mainName)) || mainName;
+
+            if (otherName !== data.name && listed.has(otherName) !== data.inverseConflicts) {
+                conflicts.push(other);
             }
         }
+
+        return conflicts;
+    }
+
+    /**
+     * Gets the main name of a modifier on a platform.
+     *
+     * @param name Name or alias of the modifier.
+     * @param platform Platform.
+     *
+     * @returns Main name, or the given name if the platform does not know the modifier.
+     */
+    private getCanonicalName(name: string, platform: Platform): string {
+        return this.query(name, platform)?.name ?? noopModifierNameNormalizer(name);
     }
 
     /**

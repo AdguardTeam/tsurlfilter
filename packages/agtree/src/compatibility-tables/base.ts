@@ -5,13 +5,13 @@
 import { type Node } from '../nodes';
 import { type AdblockProduct } from '../utils/adblockers';
 
+import { LegacyPlatformMapper } from './legacy-platform-mapper';
 import {
     getValidAdblockProducts,
     getValidProductCodes,
     Platform,
     WILDCARD_ANY,
 } from './platform';
-import { GenericPlatform, SpecificPlatform } from './platform-compat';
 import { type BaseCompatibilityDataSchema } from './schemas';
 import { type CompatibilityTable, type HybridCompatibilityTableRow } from './types';
 import { type ValidationContext } from './validators/types';
@@ -20,10 +20,11 @@ import { type ValidationContext } from './validators/types';
  * Name transformer function type.
  *
  * @param name Compatibility data name.
+ * @param platform Platform of the lookup, if the lookup has one.
  *
  * @returns Normalized name.
  */
-type NameTransformer = (name: string) => string;
+type NameTransformer = (name: string, platform?: Platform) => string;
 
 /**
  * Base compatibility table class with hierarchical platform queries.
@@ -56,22 +57,22 @@ export abstract class CompatibilityTableBase<T extends BaseCompatibilityDataSche
      * Normalizes a feature name using the transformer if available.
      *
      * @param name Feature name.
+     * @param platform Platform of the lookup, if the lookup has one.
      *
      * @returns Normalized name.
      */
-    private normalizeName(name: string): string {
-        return this.nameTransformer ? this.nameTransformer(name) : name;
+    private normalizeName(name: string, platform?: Platform): string {
+        return this.nameTransformer ? this.nameTransformer(name, platform) : name;
     }
 
     /**
      * Gets the compatibility rows for a feature name.
      *
-     * @param name Feature name.
+     * @param normalizedName Normalized feature name.
      *
      * @returns Compatibility rows that declare the name.
      */
-    private getRows(name: string): HybridCompatibilityTableRow<T>[] {
-        const normalizedName = this.normalizeName(name);
+    private getRows(normalizedName: string): HybridCompatibilityTableRow<T>[] {
         return this.data.rows.get(normalizedName) ?? [];
     }
 
@@ -83,7 +84,7 @@ export abstract class CompatibilityTableBase<T extends BaseCompatibilityDataSche
      * @returns True if feature exists.
      */
     public has(name: string): boolean {
-        return this.getRows(name).length > 0;
+        return this.getRows(this.normalizeName(name)).length > 0;
     }
 
     /**
@@ -111,101 +112,12 @@ export abstract class CompatibilityTableBase<T extends BaseCompatibilityDataSche
             return this.supports(name, platform);
         }
 
-        const mapped = CompatibilityTableBase.mapLegacyPlatform(platform);
+        const mapped = LegacyPlatformMapper.map(platform);
         if (mapped.length === 0) {
             throw new Error(`Unsupported legacy platform bitmask: ${platform}`);
         }
 
         return mapped.some((mappedPlatform) => this.supports(name, mappedPlatform));
-    }
-
-    /**
-     * Maps a legacy v4 platform bitmask onto equivalent v5 {@link Platform}
-     * queries. Combined masks without an exact v5 wildcard, such as
-     * `AdgOsWindows | AdgOsMac`, are expanded into their concrete members, so
-     * the platform restriction is preserved rather than approximated by name
-     * existence. A feature exists for a combined mask when it exists for any
-     * of its members, as in 4.x.
-     *
-     * @param bitmask Legacy `GenericPlatform` / `SpecificPlatform` value.
-     *
-     * @returns Equivalent `Platform` queries, or an empty array when no
-     *   mapping exists.
-     */
-    private static mapLegacyPlatform(bitmask: number): Platform[] {
-        switch (bitmask) {
-            // Specific platforms — map 1:1 onto concrete v5 platforms.
-            case SpecificPlatform.AdgOsWindows: return [Platform.AdgOsWindows];
-            case SpecificPlatform.AdgOsMac: return [Platform.AdgOsMac];
-            case SpecificPlatform.AdgOsAndroid: return [Platform.AdgOsAndroid];
-            case SpecificPlatform.AdgExtChrome: return [Platform.AdgExtChrome];
-            case SpecificPlatform.AdgExtOpera: return [Platform.AdgExtOpera];
-            case SpecificPlatform.AdgExtEdge: return [Platform.AdgExtEdge];
-            case SpecificPlatform.AdgExtFirefox: return [Platform.AdgExtFirefox];
-            case SpecificPlatform.AdgCbAndroid: return [Platform.AdgCbAndroid];
-            case SpecificPlatform.AdgCbIos: return [Platform.AdgCbIos];
-            case SpecificPlatform.AdgCbSafari: return [Platform.AdgCbSafari];
-            case SpecificPlatform.UboExtChrome: return [Platform.UboExtChrome];
-            case SpecificPlatform.UboExtOpera: return [Platform.UboExtOpera];
-            case SpecificPlatform.UboExtEdge: return [Platform.UboExtEdge];
-            case SpecificPlatform.UboExtFirefox: return [Platform.UboExtFirefox];
-            case SpecificPlatform.AbpExtChrome: return [Platform.AbpExtChrome];
-            case SpecificPlatform.AbpExtOpera: return [Platform.AbpExtOpera];
-            case SpecificPlatform.AbpExtEdge: return [Platform.AbpExtEdge];
-            case SpecificPlatform.AbpExtFirefox: return [Platform.AbpExtFirefox];
-
-            // Generic masks with an exact v5 wildcard.
-            case GenericPlatform.AdgAny: return [Platform.AdgAny];
-            case GenericPlatform.AdgOsAny: return [Platform.AdgOsAny];
-            case GenericPlatform.AdgExtAny: return [Platform.AdgExtAny];
-            // UboAny === UboExtAny, AbpAny === AbpExtAny in the legacy layout.
-            case GenericPlatform.UboAny: return [Platform.UboAny];
-            case GenericPlatform.AbpAny: return [Platform.AbpAny];
-
-            // Chromium-only masks have no exact v5 wildcard — expand to members.
-            case GenericPlatform.AdgExtChromium:
-                return [Platform.AdgExtChrome, Platform.AdgExtOpera, Platform.AdgExtEdge];
-            case GenericPlatform.UboExtChromium:
-                return [Platform.UboExtChrome, Platform.UboExtOpera, Platform.UboExtEdge];
-            case GenericPlatform.AbpExtChromium:
-                return [Platform.AbpExtChrome, Platform.AbpExtOpera, Platform.AbpExtEdge];
-
-            // AdgSafariAny combines the Safari/iOS content-blocker platforms;
-            // v5 stores those under the `cb` type, not a `safari` wildcard.
-            case GenericPlatform.AdgSafariAny:
-                return [Platform.AdgCbSafari, Platform.AdgCbIos];
-
-            // Any product — query each product wildcard (the v5 trie has no
-            // 'any' path for the single-platform `supports` lookup).
-            case GenericPlatform.Any:
-                return [Platform.AdgAny, Platform.UboAny, Platform.AbpAny];
-
-            default:
-                return CompatibilityTableBase.expandLegacyBitmask(bitmask);
-        }
-    }
-
-    /**
-     * Expands a combination of legacy specific platform bits, e.g.
-     * `SpecificPlatform.AdgOsWindows | SpecificPlatform.AdgOsMac`, into the
-     * concrete platforms of the set bits. A bit that is not a known specific
-     * platform makes the whole mask unmappable.
-     *
-     * @param bitmask Legacy bitmask.
-     *
-     * @returns Concrete platforms of the set bits, or an empty array when the
-     *   mask is empty or has an unknown bit.
-     */
-    private static expandLegacyBitmask(bitmask: number): Platform[] {
-        // eslint-disable-next-line no-bitwise
-        if (!Number.isInteger(bitmask) || bitmask <= 0 || (bitmask & ~GenericPlatform.Any) !== 0) {
-            return [];
-        }
-
-        return Object.values(SpecificPlatform)
-            // eslint-disable-next-line no-bitwise
-            .filter((bit) => (bitmask & bit) !== 0)
-            .flatMap((bit) => CompatibilityTableBase.mapLegacyPlatform(bit));
     }
 
     /**
@@ -314,8 +226,8 @@ export abstract class CompatibilityTableBase<T extends BaseCompatibilityDataSche
      * @returns True if supported on this platform.
      */
     public supports(name: string, platform: Platform): boolean {
-        const normalizedName = this.normalizeName(name);
-        return this.getRows(name)
+        const normalizedName = this.normalizeName(name, platform);
+        return this.getRows(normalizedName)
             .some((row) => CompatibilityTableBase.collectDeclared(row, normalizedName, platform).length > 0);
     }
 
@@ -336,8 +248,8 @@ export abstract class CompatibilityTableBase<T extends BaseCompatibilityDataSche
             throw new Error('get() requires a specific platform. Use queryAll() for wildcards.');
         }
 
-        const normalizedName = this.normalizeName(name);
-        for (const row of this.getRows(name)) {
+        const normalizedName = this.normalizeName(name, platform);
+        for (const row of this.getRows(normalizedName)) {
             const data = CompatibilityTableBase.collectDeclared(row, normalizedName, platform)[0];
             if (data) {
                 return data;
@@ -360,10 +272,10 @@ export abstract class CompatibilityTableBase<T extends BaseCompatibilityDataSche
      * @returns Array of matching compatibility data.
      */
     public queryAll(name: string, platform: Platform): T[] {
-        const normalizedName = this.normalizeName(name);
+        const normalizedName = this.normalizeName(name, platform);
         const matches: T[] = [];
 
-        for (const row of this.getRows(name)) {
+        for (const row of this.getRows(normalizedName)) {
             matches.push(...CompatibilityTableBase.collectDeclared(row, normalizedName, platform));
         }
 
@@ -418,8 +330,8 @@ export abstract class CompatibilityTableBase<T extends BaseCompatibilityDataSche
      * @returns First matching data of the platform or null.
      */
     public translate(name: string, platform: Platform): T | null {
-        const normalizedName = this.normalizeName(name);
-        const rows = this.getRows(name);
+        const normalizedName = this.normalizeName(name, platform);
+        const rows = this.getRows(normalizedName);
 
         for (const row of rows) {
             const data = CompatibilityTableBase.collectDeclared(row, normalizedName, platform)[0];
@@ -460,7 +372,7 @@ export abstract class CompatibilityTableBase<T extends BaseCompatibilityDataSche
      * @returns Array of all variants across all platforms.
      */
     public getAllVariants(name: string): T[] {
-        const rows = this.getRows(name);
+        const rows = this.getRows(this.normalizeName(name));
         if (rows.length === 0) {
             return [];
         }

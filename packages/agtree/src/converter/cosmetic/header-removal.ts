@@ -16,13 +16,16 @@ import {
     type PseudoClassSelector,
     RuleCategory,
 } from '../../nodes';
-import { EMPTY, SLASH, UBO_RESPONSEHEADER_FN } from '../../utils/constants';
+import {
+    ADG_REMOVEHEADER_MODIFIER,
+    EMPTY,
+    SLASH,
+    UBO_RESPONSEHEADER_FN,
+} from '../../utils/constants';
 import { ADBLOCK_URL_SEPARATOR, ADBLOCK_URL_START } from '../../utils/regexp';
 import { SYNTAX_ADG } from '../../utils/syntax-flags';
 import { createNodeConversionResult, type NodeConversionResult } from '../base-interfaces/conversion-result';
 import { RuleConverterBase } from '../base-interfaces/rule-converter-base';
-
-const ADG_REMOVEHEADER_MODIFIER = 'removeheader';
 
 const ERROR_MESSAGES = {
     EMPTY_PARAMETER: `Empty parameter for '${UBO_RESPONSEHEADER_FN}' function`,

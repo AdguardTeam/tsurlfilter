@@ -326,6 +326,12 @@
             "issue": "v6-architecture"
         },
         {
+            "current": "src/compatibility-tables/modifier-checks.ts",
+            "target": "src/compatibility-tables/modifier-checks.ts",
+            "action": "keep",
+            "issue": "v6-architecture"
+        },
+        {
             "current": "src/compatibility-tables/modifiers-compatibility-table-data.ts",
             "target": "src/compatibility-tables/modifiers-compatibility-table-data.ts",
             "action": "keep",
@@ -334,6 +340,12 @@
         {
             "current": "src/compatibility-tables/modifiers.ts",
             "target": "src/compatibility-tables/modifiers.ts",
+            "action": "keep",
+            "issue": "v6-architecture"
+        },
+        {
+            "current": "src/compatibility-tables/legacy-platform-mapper.ts",
+            "target": "src/compatibility-tables/legacy-platform-mapper.ts",
             "action": "keep",
             "issue": "v6-architecture"
         },
@@ -446,6 +458,12 @@
             "issue": "v6-architecture"
         },
         {
+            "current": "src/compatibility-tables/utils/resource-type-modifiers.ts",
+            "target": "src/compatibility-tables/utils/resource-type-modifiers.ts",
+            "action": "keep",
+            "issue": "v6-architecture"
+        },
+        {
             "current": "src/compatibility-tables/utils/zod-camelcase.ts",
             "target": "src/compatibility-tables/utils/zod-camelcase.ts",
             "action": "keep",
@@ -458,8 +476,20 @@
             "issue": "v6-architecture"
         },
         {
+            "current": "src/compatibility-tables/validators/domain-checks.ts",
+            "target": "src/validator/values/domain-checks.ts",
+            "action": "move",
+            "issue": "v6-architecture"
+        },
+        {
             "current": "src/compatibility-tables/validators/index.ts",
             "target": "src/validator/values/index.ts",
+            "action": "move",
+            "issue": "v6-architecture"
+        },
+        {
+            "current": "src/compatibility-tables/validators/messages.ts",
+            "target": "src/validator/values/messages.ts",
             "action": "move",
             "issue": "v6-architecture"
         },
@@ -1520,6 +1550,12 @@
             "issue": "v6-architecture"
         },
         {
+            "current": "src/utils/domain-path.ts",
+            "target": "src/shared/domain-path.ts",
+            "action": "move",
+            "issue": "v6-architecture"
+        },
+        {
             "current": "src/utils/domain.ts",
             "target": "src/shared/domain.ts",
             "action": "move",
@@ -1628,6 +1664,18 @@
             "issue": "v6-architecture"
         },
         {
+            "current": "src/utils/regexp-syntax.ts",
+            "target": "src/shared/regexp-syntax.ts",
+            "action": "move",
+            "issue": "v6-architecture"
+        },
+        {
+            "current": "src/utils/special-attributes.ts",
+            "target": "src/vocabulary/special-attributes.ts",
+            "action": "move",
+            "issue": "v6-architecture"
+        },
+        {
             "current": "src/utils/special-pseudo-classes.ts",
             "target": "src/vocabulary/css-pseudo-classes.ts",
             "action": "merge",
@@ -1658,6 +1706,12 @@
             "issue": "v6-architecture"
         },
         {
+            "current": "src/utils/unescaped-comma.ts",
+            "target": "src/shared/unescaped-comma.ts",
+            "action": "move",
+            "issue": "v6-architecture"
+        },
+        {
             "current": "src/validator/constants.ts",
             "target": "src/errors/validation-messages.ts",
             "action": "move",
@@ -1672,6 +1726,18 @@
         {
             "current": "src/validator/index.ts",
             "target": "src/validator/index.ts",
+            "action": "keep",
+            "issue": "v6-architecture"
+        },
+        {
+            "current": "src/validator/modifier.ts",
+            "target": "src/validator/modifier.ts",
+            "action": "keep",
+            "issue": "v6-architecture"
+        },
+        {
+            "current": "src/validator/rule.ts",
+            "target": "src/validator/rule.ts",
             "action": "keep",
             "issue": "v6-architecture"
         },

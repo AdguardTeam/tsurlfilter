@@ -8,6 +8,10 @@ export enum QuadraticMetric {
 
 /**
  * Input shape used by the complexity checks.
+ *
+ * The checks count the steps of the source code and the characters that native
+ * searches read. They do not see the work inside a regular expression, so a
+ * shape does not protect against a slow pattern.
  */
 export interface ComplexityShape {
     /**

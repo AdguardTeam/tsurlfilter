@@ -266,7 +266,8 @@ them throws in strict mode and never affects later queries.
 
 - **`modifiersCompatibilityTable`:** `validate(modifier, ctx, platform, isExceptionRule?, ruleModifierNames?)` -
   Validate a modifier node or string. The method requires `platform`, collects issues in a `ValidationContext`, and
-  optionally checks exception-rule and modifier-conflict rules.
+  optionally checks exception-rule and modifier-conflict rules. In `ruleModifierNames`, the name of a negated
+  modifier starts with `~`, e.g. `~script`.
 - **`redirectsCompatibilityTable`:** `getResourceTypeModifiers(redirect, platform)` - Get supported resource type
   modifiers. `validate(name, ctx, platform)` - Validate a redirect name string. The method requires `platform` and
   collects issues in a `ValidationContext`.

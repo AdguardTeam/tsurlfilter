@@ -1,0 +1,1054 @@
+import { readFileSync } from 'node:fs';
+
+import {
+    afterEach,
+    describe,
+    expect,
+    it,
+    vi,
+} from 'vitest';
+
+import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
+import { Platform, scriptletsCompatibilityTable } from '../../src/compatibility-tables';
+import { modifiersCompatibilityTable } from '../../src/compatibility-tables/modifiers';
+import { PlatformSpecific, PlatformType, ProductCode } from '../../src/compatibility-tables/platform';
+import { type ModifierDataSchema } from '../../src/compatibility-tables/schemas';
+import { ValidationContext } from '../../src/compatibility-tables/validators/types';
+import { RuleConverter } from '../../src/converter';
+import { type ScriptletInjectionRule } from '../../src/nodes';
+import { RuleValidator } from '../../src/validator';
+import { RULE_VALIDATION_MESSAGE, VALIDATION_ERROR_PREFIX } from '../../src/validator/constants';
+
+const parser = new RuleParserPipeline();
+
+/**
+ * Validates a rule text.
+ *
+ * @param text Rule text.
+ * @param platform Platform to validate against.
+ *
+ * @returns Messages of the issues, with the type first.
+ */
+const validate = (text: string, platform: Platform): string[] => {
+    const context = new ValidationContext();
+    RuleValidator.validate(parser.parse(text, { parseHtmlFilteringRuleBodies: true }), platform, context);
+    return (context.issues ?? []).map(({ type, messageId }) => `${type}: ${messageId}`);
+};
+
+/**
+ * One platform of each product type.
+ */
+const APP = Platform.AdgOsWindows;
+const EXTENSION = Platform.AdgExtChrome;
+const UBO = Platform.UboExtFirefox;
+
+/**
+ * Products whose data has conflicts.
+ */
+const PLATFORMS = [
+    Platform.AdgOsWindows,
+    Platform.AdgExtChrome,
+    Platform.AdgExtFirefox,
+    Platform.AdgCbIos,
+    Platform.AdgCbSafari,
+    Platform.UboExtFirefox,
+    Platform.AbpExtChrome,
+];
+
+/**
+ * Gets the modifiers of a platform that have conflicts.
+ *
+ * @param platform Platform.
+ *
+ * @returns Compatibility data.
+ */
+const getRowsWithConflicts = (platform: Platform): ModifierDataSchema[] => [
+    ...new Set([...modifiersCompatibilityTable.getAll(platform).values()].flat()),
+].filter(({ conflicts }) => conflicts);
+
+describe('modifier conflicts', () => {
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
+    for (const platform of PLATFORMS) {
+        for (const { name, conflicts, inverseConflicts } of getRowsWithConflicts(platform)) {
+            const scope = inverseConflicts ? 'only outside' : 'inside';
+            it(`${platform.toString()} $${name} conflicts ${scope} its list`, () => {
+                const listed = conflicts!.filter(
+                    (conflict) => modifiersCompatibilityTable.supports(conflict, platform),
+                );
+
+                for (const other of listed) {
+                    const expected = inverseConflicts ? [] : [other];
+                    for (const names of [[name, other], [other, name]]) {
+                        expect(modifiersCompatibilityTable.findConflicts(name, names, platform)).toEqual(expected);
+                    }
+                }
+
+                const unlisted = inverseConflicts ? ['cname'] : [];
+                for (const other of unlisted) {
+                    for (const names of [[name, other], [other, name]]) {
+                        expect(modifiersCompatibilityTable.findConflicts(name, names, platform)).toEqual([other]);
+                    }
+                }
+            });
+        }
+    }
+
+    it.each([
+        [true, ['_', 'generichide', 'cname']],
+        [false, []],
+    ])('without a list, inverseConflicts = %s allows only the modifier itself', (inverseConflicts, expected) => {
+        const data = {
+            ...modifiersCompatibilityTable.query('genericblock', EXTENSION)!,
+            conflicts: null,
+            inverseConflicts,
+        };
+        vi.spyOn(modifiersCompatibilityTable, 'query')
+            .mockImplementation((name) => (name === 'genericblock' ? data : null));
+        const names = ['genericblock', '_', 'generichide', 'cname'];
+
+        expect(modifiersCompatibilityTable.findConflicts('genericblock', names, EXTENSION)).toEqual(expected);
+    });
+
+    it('returns a repeated modifier once', () => {
+        expect(modifiersCompatibilityTable.findConflicts('csp', ['csp', 'popup', 'popup'], APP)).toEqual(['popup']);
+    });
+
+    it('ignores the modifier itself, its aliases and noop modifiers', () => {
+        const names = ['csp', '_', '____', 'csp'];
+        expect(modifiersCompatibilityTable.findConflicts('csp', names, Platform.AdgOsWindows)).toEqual([]);
+        expect(modifiersCompatibilityTable.findConflicts('removeparam', ['removeparam', 'queryprune'], EXTENSION))
+            .toEqual([]);
+        expect(modifiersCompatibilityTable.findConflicts('csp', ['csp', 'third-party'], Platform.UboExtChrome))
+            .toEqual([]);
+    });
+
+    it.each([
+        ["||example.com^$csp=frame-src 'none',popup", "'csp', 'popup'"],
+        ["||example.com^$popup,csp=frame-src 'none'", "'popup', 'csp'"],
+    ])('reports the conflict of a modifier with a value in %s', (text, pair) => {
+        const issues = validate(text, Platform.AdgOsWindows);
+        const [first, second] = pair.split(', ');
+        expect(issues).toHaveLength(1);
+        expect([
+            `error: ${VALIDATION_ERROR_PREFIX.CONFLICTS_WITH}: ${pair}`,
+            `error: ${VALIDATION_ERROR_PREFIX.CONFLICTS_WITH}: ${second}, ${first}`,
+        ]).toContain(issues[0]);
+    });
+
+    it('checks the conflicts of a repeated modifier once', () => {
+        const findConflicts = vi.spyOn(modifiersCompatibilityTable, 'findConflicts');
+        const issues = validate(`||example.com^$csp=frame-src 'none',${'popup,script,~script,'.repeat(100)}popup`, APP);
+
+        expect(findConflicts).toHaveBeenCalledTimes(3);
+        expect(issues).toEqual([`error: ${VALIDATION_ERROR_PREFIX.CONFLICTS_WITH}: 'csp', 'popup'`]);
+    });
+
+    it.each([
+        [APP, ['network']],
+        [EXTENSION, []],
+        [UBO, ['cname', 'csp', 'mp4', 'permissions']],
+    ])('%s has a conflict with a negated type only for %j', (platform, expected) => {
+        const names = [...modifiersCompatibilityTable.getAll(platform).keys()];
+
+        expect(names.filter((name) => (
+            modifiersCompatibilityTable.findConflicts(name, [name, '~script'], platform).length > 0
+        )).sort()).toEqual(expected);
+    });
+
+    it('names the modifiers as they are written', () => {
+        expect(validate("||example.com^$csp=frame-src 'none',POPUP", Platform.AdgOsWindows)).toEqual([
+            `error: ${VALIDATION_ERROR_PREFIX.CONFLICTS_WITH}: 'csp', 'POPUP'`,
+            `warn: ${VALIDATION_ERROR_PREFIX.NAME_NOT_LOWER_CASE}: 'POPUP'`,
+        ]);
+    });
+
+    it.each([APP, EXTENSION])('reports a pair of modifiers once for %s', (platform) => {
+        expect(validate('*$to=a.com,denyallow=b.com', platform)).toEqual([
+            `error: ${VALIDATION_ERROR_PREFIX.CONFLICTS_WITH}: 'to', 'denyallow'`,
+        ]);
+    });
+
+    it.each([
+        ['@@||example.com^$elemhide,jsinject,content,extension,~script,~stylesheet', APP, []],
+        ['@@||example.com^$jsinject,~script', EXTENSION, []],
+        [
+            '@@||example.com^$jsinject,stylesheet',
+            APP,
+            [`${VALIDATION_ERROR_PREFIX.CONFLICTS_WITH}: 'jsinject', 'stylesheet'`],
+        ],
+        // For some modifiers, a negated type is a type too
+        ...[
+            ["||example.com^$csp=frame-src 'none',~script", UBO, "'csp', '~script'"],
+            ['||example.com^$permissions=camera=(),~script', UBO, "'permissions', '~script'"],
+            ['||example.com^$mp4,~script', UBO, "'mp4', '~script'"],
+            ['@@||example.com^$cname,~script', UBO, "'cname', '~script'"],
+            ['1.2.3.4$network,~script', APP, "'network', '~script'"],
+            ['||example.com^$redirect=noopjs,~popup', UBO, "'redirect', '~popup'"],
+        ].map(([text, platform, names]) => (
+            [text, platform, [`${VALIDATION_ERROR_PREFIX.CONFLICTS_WITH}: ${names}`]] as [string, Platform, string[]]
+        )),
+        ['||example.com^$redirect=noopjs,~ping', UBO, []],
+        ['||example.com^$redirect-rule=noopjs,~websocket', UBO, []],
+        ['||example.com^$replace=/a/b/,~ping', UBO, []],
+        ['||example.com^$uritransform=/a/b/,~websocket', UBO, []],
+        ['||example.com^$urlskip=?url,~ping', UBO, []],
+        ["||example.com^$csp=frame-src 'none',~script", APP, []],
+        ["||example.com^$csp=frame-src 'none',~script", EXTENSION, []],
+    ])('checks the negated types in %s for %s', (text, platform, expected) => {
+        expect(validate(text, platform)).toEqual(expected.map((message) => `error: ${message}`));
+    });
+
+    it.each([
+        ['||example.com^$permissions=camera=(),first-party', EXTENSION, []],
+        ['||example.com^$permissions=camera=(),~third-party', EXTENSION, []],
+        ['||example.com^$permissions=camera=(),third-party', EXTENSION, ["'permissions', 'third-party'"]],
+        ['||example.com^$permissions=camera=(),~first-party', EXTENSION, ["'permissions', '~first-party'"]],
+        ['1.2.3.4$network,first-party', APP, ["'network', 'first-party'"]],
+        ['1.2.3.4$network,~third-party', APP, ["'network', '~third-party'"]],
+        ['1.2.3.4$network,_', APP, ["'network', '_'"]],
+        ['||example.com^$permissions=camera=(),_', APP, []],
+        ['||example.com^$permissions=camera=(),_', EXTENSION, []],
+    ])('reads a negated party as the other party in %s for %s', (text, platform, expected) => {
+        const messages = expected.map((names) => `error: ${VALIDATION_ERROR_PREFIX.CONFLICTS_WITH}: ${names}`);
+
+        expect(validate(text, platform)).toEqual(messages);
+    });
+
+    it('reports the conflicts of a modifier with a value in the compatibility table', () => {
+        const rule = parser.parse("||example.com^$csp=frame-src 'none',popup");
+        const [modifier] = rule.type === 'NetworkRule' ? rule.modifiers!.children : [];
+        const context = new ValidationContext();
+        const names = new Set(['csp', 'popup']);
+        modifiersCompatibilityTable.validate(modifier, context, Platform.AdgOsWindows, false, names);
+        expect(context.valid).toBe(false);
+    });
+
+    it('the data contains only the main names of known modifiers', () => {
+        for (const platform of PLATFORMS) {
+            for (const { conflicts } of getRowsWithConflicts(platform)) {
+                expect(conflicts!.filter((name) => !modifiersCompatibilityTable.has(name))).toEqual([]);
+                expect(conflicts!.map((name) => modifiersCompatibilityTable.query(name, platform)?.name ?? name))
+                    .toEqual(conflicts);
+            }
+        }
+    });
+});
+
+describe('modifier combinations', () => {
+    const { REPEATED_MODIFIER, ...messages } = RULE_VALIDATION_MESSAGE;
+    const INVALID_REMOVEPARAM_VALUE = `${VALIDATION_ERROR_PREFIX.VALUE_INVALID}: 'removeparam'`;
+    const INVALID_URLTRANSFORM_VALUE = `${VALIDATION_ERROR_PREFIX.VALUE_INVALID}: 'urltransform'`;
+
+    it.each([
+        ['||example.com^$domain=a.com,domain=b.com', `${REPEATED_MODIFIER}: 'domain'`, [APP, EXTENSION, UBO]],
+        ['||example.com^$domain=a.com,script,domain=a.com', `${REPEATED_MODIFIER}: 'domain'`, [APP, UBO]],
+        ['||example.com^$domain,domain=a.com', `${REPEATED_MODIFIER}: 'domain'`, [APP, EXTENSION, UBO]],
+        ['||example.com^$to=a.com,to=b.com', `${REPEATED_MODIFIER}: 'to'`, [APP, UBO]],
+        ['||example.com^$domain=a.com,from=b.com', `${REPEATED_MODIFIER}: 'from'`, [APP, UBO]],
+        ['*$script,denyallow=a.com,denyallow=b.com,domain=c.com', `${REPEATED_MODIFIER}: 'denyallow'`, [APP, UBO]],
+        // uBlock Origin does not accept any repeated modifier, only `_`
+        ['||example.com^$script,script', `${REPEATED_MODIFIER}: 'script'`, [UBO]],
+        ['||example.com^$script,~script', `${REPEATED_MODIFIER}: 'script'`, [UBO]],
+        ['||example.com^$3p,third-party', `${REPEATED_MODIFIER}: 'third-party'`, [UBO]],
+        ['||example.com^$important,important', `${REPEATED_MODIFIER}: 'important'`, [UBO]],
+        ['||example.com^$removeparam=a,queryprune=b', `${REPEATED_MODIFIER}: 'queryprune'`, [UBO]],
+        ['||example.com^$_,script,_', `${REPEATED_MODIFIER}: '_'`, []],
+        ['||example.com^$_,script,___', `${REPEATED_MODIFIER}: '___'`, []],
+        ['||example.com^$1p,3p', `${REPEATED_MODIFIER}: '3p'`, []],
+        // Unknown modifiers have their own error
+        ['||example.com^$foo,bar', `${REPEATED_MODIFIER}: 'bar'`, []],
+        ['/example/$denyallow=example.com,domain=a.com', messages.DENYALLOW_PATTERN, [APP]],
+        ['||example.com^$denyallow=example.com,domain=a.com', messages.DENYALLOW_PATTERN, [APP]],
+        ['||a$denyallow=example.com,domain=a.com', messages.DENYALLOW_PATTERN, [APP]],
+        ['|https://example.com|$denyallow=example.com,domain=a.com', messages.DENYALLOW_PATTERN, [APP]],
+        ['|https://$denyallow=example.com,domain=a.com', messages.DENYALLOW_PATTERN, []],
+        ['|HTTPS://$denyallow=example.com,domain=a.com', messages.DENYALLOW_PATTERN, []],
+        ['||$denyallow=example.com,domain=a.com', messages.DENYALLOW_PATTERN, []],
+        ['||*$denyallow=example.com,domain=a.com', messages.DENYALLOW_PATTERN, []],
+        ['||^$denyallow=example.com,domain=a.com', messages.DENYALLOW_PATTERN, []],
+        ['*$denyallow=example.com,domain=a.com', messages.DENYALLOW_PATTERN, []],
+        ['*$script,denyallow=example.com', messages.DENYALLOW_WITHOUT_DOMAIN, [UBO]],
+        ['*$script,denyallow=example.com,from=a.com', messages.DENYALLOW_WITHOUT_DOMAIN, []],
+        ['$removeparam=/x/g', INVALID_REMOVEPARAM_VALUE, [APP]],
+        ['$removeparam=/x/ii', INVALID_REMOVEPARAM_VALUE, [APP]],
+        ['$removeparam=/x/II', INVALID_REMOVEPARAM_VALUE, [APP, EXTENSION]],
+        ['$removeparam=~/x/I', INVALID_REMOVEPARAM_VALUE, [APP, EXTENSION]],
+        ['$removeparam=/x/II', messages.INVALID_REMOVEPARAM_REGEXP, []],
+        // uBlock Origin uses it as a parameter name
+        ['$removeparam=/x/ii', messages.INVALID_REMOVEPARAM_REGEXP, [EXTENSION]],
+        ['$removeparam=/[/', messages.INVALID_REMOVEPARAM_REGEXP, [APP, EXTENSION, UBO]],
+        ['$removeparam=~/[/i', messages.INVALID_REMOVEPARAM_REGEXP, [APP, EXTENSION, UBO]],
+        // The apps read `\$` as `$`, which cannot be repeated, and `\,` as `,`
+        [String.raw`$removeparam=/^\$?a/`, messages.INVALID_REMOVEPARAM_REGEXP, [APP]],
+        [String.raw`$removeparam=/a{2\,1}/`, messages.INVALID_REMOVEPARAM_REGEXP, [APP]],
+        // Only the regular expressions of the apps have this syntax
+        ['$removeparam=/(?i)utm/', messages.INVALID_REMOVEPARAM_REGEXP, [EXTENSION, UBO]],
+        ['$removeparam=~/a++/i', messages.INVALID_REMOVEPARAM_REGEXP, [EXTENSION, UBO]],
+        [String.raw`$removeparam=/\Q(\E/`, messages.INVALID_REMOVEPARAM_REGEXP, [EXTENSION, UBO]],
+        // The browser extension ends the regular expression at the first unescaped slash
+        ['$removeparam=/a/b/', messages.INVALID_REMOVEPARAM_REGEXP, [APP, EXTENSION]],
+        ['$removeparam=//a/', messages.INVALID_REMOVEPARAM_REGEXP, [APP, EXTENSION]],
+        ['$removeparam=/a//', messages.INVALID_REMOVEPARAM_REGEXP, []],
+        // The extension reads an escaped slash at the end as a part of the regular expression
+        [String.raw`$removeparam=/a\/`, messages.INVALID_REMOVEPARAM_REGEXP, [APP, UBO]],
+        // uBlock Origin uses it as a parameter name
+        ['$removeparam=/foo', messages.INVALID_REMOVEPARAM_REGEXP, []],
+        ['$removeparam=/foo', INVALID_REMOVEPARAM_VALUE, [APP, EXTENSION]],
+        ['$removeparam=~/foo', INVALID_REMOVEPARAM_VALUE, [APP, EXTENSION]],
+        // The first `~` inverts the match, the rest is the name
+        ['$removeparam=~', INVALID_REMOVEPARAM_VALUE, [APP]],
+        ['$removeparam=~~', INVALID_REMOVEPARAM_VALUE, []],
+        ['$removeparam=~~foo', INVALID_REMOVEPARAM_VALUE, []],
+        ['$removeparam=~~/foo', INVALID_REMOVEPARAM_VALUE, []],
+        // An alias has the same checks
+        ['$queryprune=/[/', messages.INVALID_REMOVEPARAM_REGEXP, [APP, EXTENSION, UBO]],
+        ['$queryprune=/a/b/', messages.INVALID_REMOVEPARAM_REGEXP, [APP, EXTENSION]],
+        ['$urltransform=/(a/b/', INVALID_URLTRANSFORM_VALUE, [APP, EXTENSION]],
+        ['$urltransform=/(?i)a/b/', INVALID_URLTRANSFORM_VALUE, [EXTENSION]],
+        ['$urltransform=/a/b/i', INVALID_URLTRANSFORM_VALUE, []],
+        ['$urltransform=/a/b/is', INVALID_URLTRANSFORM_VALUE, []],
+        ['$urltransform=/a/b/si', INVALID_URLTRANSFORM_VALUE, []],
+        ['$urltransform=/a/b/g', INVALID_URLTRANSFORM_VALUE, [APP]],
+        // The products read `\$` as `$`, which cannot be repeated, and the apps also `\,` as `,`
+        [String.raw`$urltransform=/a\$|b\$+/c/`, INVALID_URLTRANSFORM_VALUE, [APP, EXTENSION]],
+        [String.raw`$urltransform=/a{2\,1}/b/`, INVALID_URLTRANSFORM_VALUE, [APP]],
+        [String.raw`$urltransform=/\(a/b/`, INVALID_URLTRANSFORM_VALUE, []],
+        ['$urltransform=/a/b/x', INVALID_URLTRANSFORM_VALUE, [APP, EXTENSION]],
+        ['$urltransform=/a$b/c/', INVALID_URLTRANSFORM_VALUE, []],
+        ['$urltransform=/a{1,2}/b/', INVALID_URLTRANSFORM_VALUE, []],
+        // The error of the value is enough
+        ['$removeparam=/[,/', messages.INVALID_REMOVEPARAM_REGEXP, [EXTENSION, UBO]],
+        [String.raw`$removeparam=/a\/b/`, messages.INVALID_REMOVEPARAM_REGEXP, []],
+        ['*$header=a:b,removeheader=request:c', messages.HEADER_WITH_REQUEST_HEADER, [EXTENSION]],
+        ['*$header=a:b,removeheader=REQUEST:c', messages.HEADER_WITH_REQUEST_HEADER, [EXTENSION]],
+        ['*$header=a:b,removeheader=c', messages.HEADER_WITH_REQUEST_HEADER, []],
+        ['*$header=a:b,removeheader=c-request:d', messages.HEADER_WITH_REQUEST_HEADER, []],
+        ['*$header=a:b,removeheader', messages.HEADER_WITH_REQUEST_HEADER, []],
+        ['*$header=a:b', messages.HEADER_WITH_REQUEST_HEADER, []],
+        ['||example.com/Ad$match-case', messages.MATCH_CASE_WITHOUT_REGEXP, [UBO]],
+        [String.raw`/Ad\d/$match-case`, messages.MATCH_CASE_WITHOUT_REGEXP, []],
+    ])('%s: %s', (text, message, expected) => {
+        for (const platform of [APP, EXTENSION, UBO]) {
+            const count = validate(text, platform).filter((issue) => issue === `error: ${message}`).length;
+            expect([platform.toString(), count]).toEqual([platform.toString(), expected.includes(platform) ? 1 : 0]);
+        }
+    });
+
+    it('AdGuard apps accept other repeated modifiers', () => {
+        const names = [...modifiersCompatibilityTable.getAll(APP).keys()];
+
+        expect(names.filter((name) => (
+            validate(`||example.com^$${name},${name}`, APP).includes(`error: ${REPEATED_MODIFIER}: '${name}'`)
+        )).sort()).toEqual(['denyallow', 'domain', 'from', 'to']);
+    });
+
+    it('content blockers accept two lists of domains', () => {
+        expect(validate('||example.com^$domain=a.com,domain=b.com', Platform.AdgCbSafari)).toEqual([]);
+    });
+});
+
+describe('regular expressions of AdGuard apps', () => {
+    describe.each([
+        ['removeparam', (pattern: string) => `/${pattern}/`],
+        ['app', (pattern: string) => `/${pattern}/`],
+        ['domain', (pattern: string) => `/${pattern}/`],
+    ])('$%s', (name, getValue) => {
+        // New versions of JavaScript have `(?i:a)`, so its result must not depend on the version
+        it.each([
+            'a',
+            '(?i)a',
+            '(?i:a)',
+            '(*UCP)a',
+            '(?>a)b',
+            '(?<=a)b',
+            '(?<!a)b',
+            'a*+',
+            'a++',
+            'a?+',
+            'a{2}+',
+            String.raw`\QE(\E`,
+            String.raw`\Q\((\E`,
+            String.raw`\Q(`,
+            String.raw`\x{41}\x{42}{2}`,
+            String.raw`[\x{61}-\x{7a}]`,
+            String.raw`[\x{61}-b]`,
+            String.raw`[b-\x{ff}]`,
+            String.raw`\Qa.b\E+`,
+            '[a]++',
+            // Escaped characters and character classes do not have this syntax
+            String.raw`\[(?i)a]`,
+            '[?+-.]',
+            String.raw`[\]?+-.]`,
+        ])('accepts %s', (pattern) => {
+            expect(validate(`||example.com^$${name}=${getValue(pattern)}`, APP)).toEqual([]);
+        });
+
+        it.each([
+            '[',
+            '+a',
+            '*a',
+            '(a',
+            '(?:a',
+            '(?=a',
+            '(?!a',
+            'a?(',
+            'a*(',
+            // The rest of the pattern must be valid too
+            '(?<=a',
+            '(?<!a)b(',
+            '(?i)a(',
+            'a++(',
+            '[*+',
+            String.raw`\*+(`,
+            String.raw`\Qa\E(\Qb\E`,
+            // The last `/` is always the end
+            'a\\',
+        ])('rejects %s', (pattern) => {
+            expect(validate(`||example.com^$${name}=${getValue(pattern)}`, APP)).toHaveLength(1);
+        });
+    });
+
+    it.each([
+        // They read `\$` as `$`, which cannot be repeated
+        [String.raw`||example.com^$domain=/^\$?a/`, false],
+        [String.raw`||example.com^$domain=/a\$/`, true],
+        // In the name of an app, they do it only with `|`
+        [String.raw`||example.com^$app=/^\$?a/`, true],
+        [String.raw`||example.com^$app=/a{2\,1}/`, true],
+        [String.raw`||example.com^$app=/a\|*b/`, false],
+    ])('an escaped character in %s: %s', (text, isValid) => {
+        expect(validate(text, APP).length === 0).toBe(isValid);
+    });
+
+    it.each([EXTENSION, UBO])('%s does not have their syntax in $domain', (platform) => {
+        expect(validate('||example.com^$domain=/(?i)a/', platform)).toHaveLength(1);
+    });
+});
+
+describe('rules that AdGuard apps read as a regular expression without modifiers', () => {
+    it.each([
+        [String.raw`/ads/$domain=/example\.org$/`, true],
+        [String.raw`@@/ads/*$domain=/example\.org$/`, true],
+        [String.raw`/ads$domain=/example\.org$/`, true],
+        [String.raw`/ads/$cookie=/[a$b]/,domain=/example\.org$/`, true],
+        [String.raw`/ads/$_,domain=/example\.org/`, true],
+        [String.raw`/ads/$3p,domain=/example\.org/`, true],
+        [String.raw`/ads/$~3p,domain=/example\.org/`, false],
+        // The rule does not start with `/`
+        [String.raw`||example.com^$domain=/example\.org$/`, false],
+        // The rule does not end with `/`
+        [String.raw`/ads/$domain=/example\.org$/,script`, false],
+        // The last `$` is the start of the modifiers
+        [String.raw`/ads/$domain=/example\.org/`, false],
+        [String.raw`/ads/$domain=/example\.org\$/`, false],
+        // The rule has no modifiers
+        ['/ads$/', false],
+    ])('%s: %s', (text, isReported) => {
+        const message = RULE_VALIDATION_MESSAGE.READ_AS_REGEXP;
+
+        expect(validate(text, APP)).toEqual(isReported ? [`error: ${message}`] : []);
+        // It is only a warning for the other AdGuard products
+        for (const platform of [EXTENSION, Platform.AdgCbIos]) {
+            expect(validate(text, platform).includes(`warn: ${message}`)).toBe(isReported);
+        }
+        expect(validate(text, UBO).some((issue) => issue.includes(message))).toBe(false);
+    });
+});
+
+describe('`$` that AdGuard apps read as the start of the modifiers', () => {
+    const IN_COOKIE = `${VALIDATION_ERROR_PREFIX.DOLLAR_SIGN}: 'cookie'`;
+    const IN_PATTERN = RULE_VALIDATION_MESSAGE.DOLLAR_SIGN_IN_PATTERN;
+
+    it.each([
+        ['/ads$/$domain=/x$/,script', IN_PATTERN],
+        ['||example.com/a$b/c^$domain=/x$/', IN_PATTERN],
+        ['||example.com^$cookie=a$.b,domain=/x$/', IN_COOKIE],
+        ['||example.com^$~third-party,cookie=/a$b/,domain=x.com', IN_COOKIE],
+        ['||example.com^$domain=/x$/,cookie=/a$b/', IN_COOKIE],
+        // The `$` at the end starts an empty list
+        ['||example.com/a$/b$cookie=a$', IN_COOKIE],
+        ['/ads$/$domain=/x/', undefined],
+        // There is no `/` between the two `$`
+        ['||example.com/a$b^$domain=/x$/', undefined],
+        // The rule has no modifiers
+        ['||example.com/a$b/c', undefined],
+        ['||example.com/a$b\\', undefined],
+        ['/ads$1\\', undefined],
+    ])('%s: %s', (text, message) => {
+        expect(validate(text, APP)).toEqual(message ? [`error: ${message}`] : []);
+        expect(validate(text, EXTENSION)).toEqual(message ? [`warn: ${message}`] : []);
+        expect(validate(text, UBO).some((issue) => issue.includes('AdGuard apps'))).toBe(false);
+    });
+});
+
+describe('domains of cosmetic rules', () => {
+    it.each<[string, Platform[]]>([
+        ['*', [APP, EXTENSION, UBO]],
+        ['example.*', [APP, EXTENSION, UBO]],
+        ['*.example.*', [APP]],
+        ['*.example.org', [APP]],
+        ['*example.org', [APP]],
+        ['example.**', [APP]],
+        ['*.*', [APP]],
+        ['[2001:DB8::1]', [APP, UBO]],
+        ['[::1]>>', [APP, UBO]],
+        ['[1:2]', [APP]],
+        ['[a]', [APP]],
+        ['example.org>>', [APP, UBO]],
+        ['example.*>>', [APP, UBO]],
+        ['*>>', [APP, UBO]],
+        ['EXAMPLE.org', [APP, UBO]],
+        ['.example.org', [APP]],
+        ['example.org.', [APP]],
+        ['example.org:8080', [APP]],
+        ['a+b.org', [APP]],
+        ['a[b.org', [APP]],
+        ['a`b.org', [APP]],
+        ['a{b.org', [APP]],
+        ['a!b.org', [APP]],
+        ['a"b.org', [APP]],
+        ['user@example.org', [APP]],
+        ['example>>.org', [APP]],
+        ['[1.2.3.4]', [APP]],
+        // AdGuard apps divide the list at an unescaped comma, also in a regular expression
+        ['/a{1,2}/', [EXTENSION, UBO]],
+        [String.raw`/a{1\,2}/`, [APP, EXTENSION, UBO]],
+        // AdGuard reads `\,` as `,`, and uBlock Origin reads `\|` as `|`
+        [String.raw`/a{2\,1}/`, [UBO]],
+        [String.raw`/example\.org\/a{2\,1}/`, [UBO]],
+        [String.raw`/a\|*b/`, [APP, EXTENSION]],
+        [String.raw`/example\.org\/a\|*b/`, [APP, EXTENSION]],
+        // AdGuard apps add another `$` before the path
+        [String.raw`/example\.org$\/x/`, [EXTENSION, UBO]],
+        [String.raw`/example\.org\/x$/`, [APP, EXTENSION, UBO]],
+        // uBlock Origin ends the regular expression at the first unescaped slash
+        ['/example.org/x/', [APP, EXTENSION]],
+        [String.raw`/a\\/b/`, [APP, EXTENSION]],
+        // It looks for the path at the closing slash too
+        [String.raw`/a\\/`, [APP, EXTENSION]],
+        [String.raw`/a\/b\\/`, [APP, EXTENSION, UBO]],
+    ])('%s', (domain, expected) => {
+        for (const platform of [APP, EXTENSION, UBO]) {
+            const isValid = validate(`${domain}##.ad`, platform).length === 0;
+            expect([platform.toString(), isValid]).toEqual([platform.toString(), expected.includes(platform)]);
+        }
+    });
+
+    it.each([
+        ['example.org', true],
+        ['EXAMPLE.org', true],
+        ['[::1]', true],
+        ['example.*', true],
+        ['~example.*', true],
+        ['*', false],
+        ['*.example.org', false],
+        ['example.*.org', false],
+        ['example*', false],
+        ['example.org,*', false],
+        [String.raw`/example\.org/`, false],
+        [String.raw`/example\.org\/x/`, false],
+        ['example.org/x', false],
+    ])('%s for Adblock Plus', (domains, expected) => {
+        for (const platform of [Platform.AbpExtChrome, Platform.AbpExtChromeMv3, Platform.AbpExtAny]) {
+            expect(validate(`${domains}##.ad`, platform).length === 0).toBe(expected);
+        }
+    });
+});
+
+describe('regular expressions whose path cannot be separated', () => {
+    const REGEXP = String.raw`/^example\.(org|com)(\/|$)/`;
+    const WARNING = `warn: ${RULE_VALIDATION_MESSAGE.PATH_NOT_SEPARATED}: '${REGEXP}'`;
+    const getError = (domain: string): string => `error: ${RULE_VALIDATION_MESSAGE.INVALID_DOMAIN}: '${domain}'`;
+
+    // The browser extension keeps the rule as it is, and compares the regular expression with the domain
+    it.each([
+        [`${REGEXP}##.ad`, [WARNING]],
+        [`${REGEXP}#%#a()`, [WARNING]],
+        [`~${REGEXP}##.ad`, [WARNING]],
+        [`${REGEXP},~a.example.org##.ad`, [WARNING]],
+        [`[$path=/x]${REGEXP}##.ad`, [WARNING]],
+        [`example.net,${REGEXP}##.ad`, [WARNING]],
+        // The other paths of the rule are not separated either
+        [`${REGEXP},example.net/x##.ad`, [WARNING, getError('example.net/x')]],
+        [String.raw`${REGEXP},/example\.net\/x/##.ad`, [WARNING, getError(String.raw`/example\.net\/x/`)]],
+        // It does not know the syntax of the other products
+        [`${REGEXP}##.ad:matches-path(/x)`, [getError(REGEXP)]],
+        [`${REGEXP}#$#log a`, [getError(REGEXP)]],
+        // The whole regular expression is not valid
+        [String.raw`/example\.org(\/|$/##.ad`, [getError(String.raw`/example\.org(\/|$/`)]],
+        [String.raw`/example\.org(\/|$){2\,1}/##.ad`, [getError(String.raw`/example\.org(\/|$){2\,1}/`)]],
+        // They are not regular expressions with a path
+        ['/a[^]b/##.ad', []],
+        ['x(a/b)c##.ad', [getError('x(a/b)c')]],
+    ])('%s for the browser extension', (text, issues) => {
+        for (const platform of [EXTENSION, Platform.AdgExtChromeMv3, Platform.AdgExtAny]) {
+            expect(validate(text, platform)).toEqual(issues);
+        }
+    });
+
+    it.each([APP, Platform.AdgAny, Platform.AdgCbSafari, UBO])('it is an error for %s', (platform) => {
+        expect(validate(`${REGEXP}##.ad`, platform)).toEqual([getError(REGEXP)]);
+    });
+});
+
+describe('length of the domains', () => {
+    // It is 252 bytes, but only 168 characters
+    const DOMAIN = 'é.'.repeat(84);
+    const REGEXP = 'é'.repeat(126);
+
+    it.each([
+        // The first text makes the domain 255 bytes long, the second one 256
+        [`||example.com^$domain=example.org|${DOMAIN}`, 'org', 'info'],
+        [`||example.com^$domain=~${DOMAIN}`, 'org', 'info'],
+        [`||example.com^$domain=/${REGEXP}`, 'a/', 'aa/'],
+        [`||example.com^$to=${DOMAIN}`, 'a.*', 'aa.*'],
+        [`*$domain=example.org,denyallow=${DOMAIN}`, 'org', 'info'],
+        [`example.org,${DOMAIN}`, 'org##.ad', 'info##.ad'],
+        [`~${DOMAIN}`, 'org##.ad', 'info##.ad'],
+        [`/${REGEXP}`, 'a/##.ad', 'aa/##.ad'],
+        // The path does not count, only the regular expression of the domain, which ends with `$`
+        [`${DOMAIN}`, `org/${DOMAIN}##.ad`, `info/${DOMAIN}##.ad`],
+        [`/${REGEXP}`, String.raw`\/${DOMAIN}/##.ad`, String.raw`a\/${DOMAIN}/##.ad`],
+    ])('%s has a limit only for AdGuard apps', (start, valid, invalid) => {
+        for (const platform of [APP, Platform.AdgOsAny, Platform.AdgAny]) {
+            expect(validate(start + valid, platform)).toEqual([]);
+            expect(validate(start + invalid, platform)).toHaveLength(1);
+        }
+        for (const platform of [EXTENSION, Platform.UboExtFirefox]) {
+            expect(validate(start + invalid, platform)).toEqual([]);
+        }
+    });
+});
+
+describe('domain lists of the rules that the browser applies', () => {
+    const MV3 = Object.values(PlatformSpecific).filter((browser) => browser.endsWith('_mv3'));
+
+    /**
+     * Checks the issues of a rule in every browser with Manifest V3.
+     *
+     * @param text Rule text.
+     * @param product Product.
+     * @param values Expected end of the error, if there is one: the modifier and the values that it cannot have.
+     */
+    const expectError = (text: string, product: ProductCode, values?: string): void => {
+        for (const browser of MV3) {
+            expect(validate(text, new Platform(product, PlatformType.Ext, browser)))
+                .toEqual(values ? [`error: ${VALIDATION_ERROR_PREFIX.MANIFEST_V3_VALUES}: ${values}`] : []);
+        }
+    };
+
+    it.each([
+        ['||example.com^$domain=/a/', "'domain': '/a/'"],
+        ['||example.com^$domain=example.org|~/a/|example.*|*', "'domain': '/a/', '*'"],
+        ['||example.com^$to=/a/|example.org', "'to': '/a/'"],
+        // It does not limit the rule
+        ['||example.com^$to=*', undefined],
+        ['||example.com^$script,domain=~*', "'domain': '*'"],
+        ['||example.com^$removeparam=a,domain=/a/', "'domain': '/a/'"],
+        ['@@||example.com^$document,domain=/a/', "'domain': '/a/'"],
+        // The browser extension applies these rules
+        ['||example.com^$cookie=a,domain=/a/|*', undefined],
+        ['||example.com^$popup,domain=/a/|*', undefined],
+        ['@@||example.com^$elemhide,domain=/a/|*', undefined],
+        ['@@||example.com^$ehide,domain=/a/|*', undefined],
+        ['@@||example.com^$generichide,domain=/a/|*', undefined],
+        ['@@||example.com^$specifichide,domain=/a/|*', undefined],
+        ['@@||example.com^$jsinject,domain=/a/|*', undefined],
+        // It is not a domain
+        ['||example.com^$urltransform=/a/b/', undefined],
+    ])('%s for AdGuard', (text, values) => {
+        expectError(text, ProductCode.Adg, values);
+        for (const platform of [EXTENSION, Platform.AdgExtAny, Platform.AdgAny]) {
+            expect(validate(text, platform)).toEqual([]);
+        }
+    });
+
+    it.each([
+        ['||example.com^$domain=example.org|~example.*', "'domain': 'example.*'"],
+        ['||example.com^$popup,domain=example.*', undefined],
+        ['@@||example.com^$elemhide,domain=example.*', undefined],
+        ['@@||example.com^$generichide,domain=example.*', undefined],
+    ])('%s for Adblock Plus', (text, values) => {
+        expectError(text, ProductCode.Abp, values);
+        expect(validate(text, Platform.AbpExtChrome)).toEqual([]);
+    });
+
+    it('does not report an invalid modifier again', () => {
+        expect(validate('||example.com^$domain=/a/|b..c', Platform.AdgExtChromeMv3)).toEqual([
+            `error: ${VALIDATION_ERROR_PREFIX.INVALID_LIST_VALUES}: 'domain': 'b..c'`,
+        ]);
+    });
+});
+
+describe('patterns of $network rules', () => {
+    it.each([
+        '1.2.3.4',
+        '|1.2.3.4',
+        '1.2.3.4^',
+        '1.2.3.4:1',
+        '1.2.3.4:65535^',
+        '1.2.3.*',
+        '1.2.*',
+        '1.*:80',
+        '*',
+        '[2001:DB8::A]',
+        '[2001:db8::1]:443^',
+        '[1::]',
+        '[1:2:*]',
+        '[1::*]',
+        '[*]',
+        '/1/',
+        String.raw`/^1\.2\.3\.4:(80|443)$/`,
+        // Only the regular expressions of the apps have this syntax
+        '/1++/',
+    ])('%s is valid', (pattern) => {
+        expect(validate(`${pattern}$network`, APP)).toEqual([]);
+    });
+
+    it.each([
+        '1.2.3',
+        '1.2.3.4.5',
+        '1.2.3.256',
+        '256.*',
+        '1.2.3*',
+        '1.2.*.4',
+        '1.2.3.4.*',
+        '1.2.3.4:0',
+        '1.2.3.4:65536',
+        '1.2.3.4/24',
+        '||1.2.3.4',
+        '::1',
+        '[1:2*]',
+        '[1:2:3]',
+        '[::ffff:1.2.3.4]',
+        'example.org',
+        '/[/',
+        '/+1/',
+        String.raw`/1\.2\.3\.4:(80|443/`,
+    ])('%s is not valid', (pattern) => {
+        expect(validate(`${pattern}$network`, APP)).toEqual([
+            `error: ${RULE_VALIDATION_MESSAGE.INVALID_NETWORK_PATTERN}`,
+        ]);
+    });
+});
+
+describe('rule validator', () => {
+    it.each([
+        ['$$div:contains(ad) > p', Platform.AdgOsWindows, 1],
+        ['$$div:contains(ad) > p', Platform.AdgExtChrome, 0],
+        ['$$div:CONTAINS(ad) > p', Platform.AdgOsWindows, 1],
+        ['$$div[min-length="5"] > p', Platform.AdgOsWindows, 1],
+        // AdGuard apps compare the names of these attributes exactly
+        ['$$div[MIN-LENGTH="5"] > p', Platform.AdgOsWindows, 0],
+        ['$$div > p:contains(ad)', Platform.AdgOsWindows, 0],
+        ['$$div:contains(ad), body > p', Platform.AdgOsWindows, 0],
+        ['$$div:contains(ad) p', Platform.AdgOsWindows, 0],
+        // Another condition after it does not matter
+        ['$$div:contains(ad):empty > p', Platform.AdgOsWindows, 1],
+        ['$$div[min-length="5"][id="a"] > p', Platform.AdgOsWindows, 1],
+        // One error for a selector is enough
+        ['$$div:contains(ad) > p > a', Platform.AdgOsWindows, 1],
+        ['||example.com##.ad', Platform.AdgAny, 1],
+        ['||example.com##.ad', Platform.UboAny, 1],
+        // AdGuard and uBlock Origin accept a path after the domain
+        ['example.com/path##.ad', Platform.AdgAny, 0],
+        ['example.com/path##.ad', Platform.AdgOsWindows, 0],
+        ['example.com/path##.ad', Platform.AdgExtChrome, 0],
+        ['example.com/path##.ad', Platform.UboAny, 0],
+        ['example.com/path##.ad', Platform.AbpAny, 1],
+        // Only the browser extension of AdGuard accepts a path without a domain
+        ['/path##.ad', Platform.AdgAny, 0],
+        ['/path##.ad', Platform.AdgExtChrome, 0],
+        ['/path##.ad', Platform.AdgOsWindows, 1],
+        ['example.org,/path##.ad', Platform.AdgOsWindows, 1],
+        ['/path$$div', Platform.AdgOsWindows, 1],
+        ['/path##.ad', Platform.UboAny, 1],
+        // `>>` cannot be used together with a path
+        ['example.org>>/x##.ad', Platform.UboAny, 1],
+        ['example.org>>/x##.ad', Platform.AdgOsWindows, 1],
+        ['example.org>>##.ad', Platform.UboAny, 0],
+        ['example.org/x>>##.ad', Platform.UboAny, 0],
+        // A path can contain any character
+        ['example.org/x|##.ad', Platform.AdgAny, 0],
+        ['example.org/x^##.ad', Platform.UboAny, 0],
+        ['example.org^/x##.ad', Platform.AdgAny, 1],
+        ['example.org|/x##.ad', Platform.UboAny, 1],
+        // AdGuard does not accept a path next to a negated domain
+        ['~example.org/x##.ad', Platform.AdgAny, 1],
+        ['~example.org/x,example.com##.ad', Platform.AdgAny, 1],
+        ['~example.com,example.org/x##.ad', Platform.AdgOsWindows, 1],
+        ['~example.com,example.org##.ad', Platform.AdgAny, 0],
+        ['~example.org/x,example.com##.ad', Platform.UboAny, 0],
+        [String.raw`/example\.(com|org)/##.ad`, Platform.AdgAny, 0],
+        [String.raw`/example\.(com|org)/##.ad`, Platform.AdgOsWindows, 0],
+        [String.raw`/^example\.(com|org)$/##.ad`, Platform.UboAny, 0],
+        [String.raw`/example\.org\/x/##.ad`, Platform.AdgOsWindows, 0],
+        [String.raw`/example\.org\/##.ad`, Platform.AdgAny, 1],
+        // The regular expressions of the domain and of the path must be valid
+        ...[APP, EXTENSION, UBO].flatMap((platform): [string, Platform, number][] => [
+            ['/[/##.ad', platform, 1],
+            ['/(/##.ad', platform, 1],
+            ['/+a/##.ad', platform, 1],
+            ['//##.ad', platform, 1],
+            ['/example.org##.ad', platform, platform === EXTENSION ? 0 : 1],
+            [String.raw`/(example\.org\/x)/##.ad`, platform, 1],
+            [String.raw`/example\.org\/x)/##.ad`, platform, 1],
+        ]),
+        ['/(?i)a/##.ad', APP, 0],
+        ['/(?i)a/##.ad', EXTENSION, 1],
+        ['/(?i)a/##.ad', UBO, 1],
+        // The path does not change the check of the domain
+        ...['*.example.org', '[::1]', 'example.org>>'].map((domain): [string, Platform, number] => (
+            [`${domain}/x##.ad`, EXTENSION, 1]
+        )),
+        ['*.example.org/x##.ad', UBO, 1],
+        ['[::1]/x##.ad', UBO, 0],
+        ['example.*/x##.ad', EXTENSION, 0],
+        [String.raw`~example.com,/example\.org\/x/##.ad`, Platform.AdgAny, 1],
+        [String.raw`~example.com,/example\.org\/x/##.ad`, Platform.UboAny, 0],
+        // AdGuard does not accept two paths
+        ['[$path=/a]example.org/x##.ad', Platform.AdgAny, 1],
+        ['[$path=/a]example.org##.ad', Platform.AdgAny, 0],
+        ['[$domain=a.com]example.org/x##.ad', Platform.AdgAny, 0],
+        ['example.org/x##.ad:matches-path(/a)', Platform.AdgAny, 1],
+        ['example.org/x##.ad:matches-path(/a)', Platform.UboAny, 0],
+        ['example.org##.ad', Platform.AbpAny, 0],
+        ['example.org#$#ul:has(li)', Platform.AbpAny, 1],
+        ['example.org#$#log a', Platform.AbpAny, 0],
+        ['||example.com/path$file.js', Platform.AdgAny, 0],
+        ['||example.com/ad$script.js', Platform.AdgAny, 1],
+        ['/ad$script.js/', Platform.AdgAny, 0],
+        ['||ex ample.com^', Platform.AdgAny, 1],
+        ['/ex ample/', Platform.AdgAny, 0],
+        // The error of the modifier is enough
+        ['1.2.3.4.5$network', UBO, 1],
+        // A negated modifier of a resource type can be used with it, others cannot
+        ['1.2.3.4$network,~third-party', APP, 1],
+        ['||example.com^$domain=[::1]', APP, 0],
+        ['||example.com^$domain=x::1]', APP, 1],
+        ['||example.com^$domain=[::1x', APP, 1],
+        ['||example.com^$domain=a.com,domain=b.com', Platform.AbpExtChrome, 0],
+        ['||example.com^$removeheader=request:c', EXTENSION, 0],
+        ['||example.com^$removeparam=a(b/', APP, 0],
+        ['||example.com^$removeparam=a(b/', UBO, 0],
+        // Names in upper case have the same checks: the warnings of the names, and the error
+        ['||example.com^$DENYALLOW=x.com,DOMAIN=a.com', APP, 3],
+        // The `$` in the pattern of a rule with modifiers is not a mistake
+        ['||example.com/a$script/b$image', APP, 0],
+        [String.raw`$cookie=/a\,b/`, Platform.AdgOsWindows, 0],
+        ['$cookie=/a,b/', Platform.AdgOsWindows, 1],
+        // The apps look for the start of the modifiers from the end of the rule
+        [String.raw`$cookie=/[a$b]/,domain=/example\.org$/`, APP, 0],
+        ['$cookie=/[a$b]/,app=$.x', APP, 0],
+        ['$cookie=/[a$b]/,third-party', APP, 1],
+        ['$COOKIE=/[a$b]/,domain=/a$/', APP, 1],
+        [String.raw`$cookie=/[a$b]/,domain=/a\$/`, APP, 1],
+        ['$cookie=/a,b$c/,domain=/a$/', APP, 1],
+        // Only the `$` of `$removeparam` is a problem, and the modifiers cannot be used together
+        ['$cookie=/[a$b]/,removeparam=/a$c/', APP, 2],
+        ['||example.com^$domain=/x/,cookie=a$.b', APP, 0],
+        ['$cookie=/a,b/', Platform.AdgExtChrome, 1],
+        ['||example.com^$removeparam=/xx$y/', Platform.AdgOsWindows, 1],
+        ['||example.com^$removeparam=/xx$y/', Platform.UboExtFirefox, 0],
+    ])('%s for %s has %i issue(s)', (text, platform, count) => {
+        expect(validate(text, platform)).toHaveLength(count);
+    });
+
+    it.each([
+        ['||example.com/ad$script.js', true],
+        ['||example.com/a$b$image/c', true],
+        ['||example.com/ad$third-party.js', true],
+        ['||example.com/ad$3p.js', true],
+        ['||example.com/ad$SCRIPT.js', false],
+        ['||example.com/ad$scriptA.js', false],
+        [String.raw`||example.com/ad\$script/a`, false],
+        ['script.js', false],
+        ['||example.com/ad$scripts.js', false],
+        ['||example.com/ad$.script', false],
+    ])('modifier name in the pattern of %s: %s', (text, isReported) => {
+        const issues = validate(text, Platform.AdgAny);
+        expect(issues.some((issue) => issue.includes(RULE_VALIDATION_MESSAGE.MODIFIER_IN_PATTERN))).toBe(isReported);
+    });
+
+    it('does not check the text of an HTML filtering rule', () => {
+        const context = new ValidationContext();
+        const rule = parser.parse('$$div:contains(a) > p', { parseHtmlFilteringRuleBodies: false });
+        RuleValidator.validate(rule, APP, context);
+        expect(context.issues).toBeNull();
+    });
+
+    it('does not check host rules', () => {
+        const context = new ValidationContext();
+        RuleValidator.validate(parser.parse('0.0.0.0 example.com', { parseHostRules: true }), APP, context);
+        expect(context.issues).toBeNull();
+    });
+
+    it('names the lower-case modifier', () => {
+        expect(validate('||example.com^$SCRIPT', Platform.UboAny)).toEqual([
+            "error: Modifier names are case-sensitive: 'SCRIPT', use 'script'",
+        ]);
+        expect(validate('||example.com^$SCRIPT', Platform.AdgOsMac)).toEqual([
+            "warn: Modifier names are written in lower case: 'SCRIPT'",
+        ]);
+    });
+});
+
+describe('agreement of the validator and the converter on paths', () => {
+    const DOMAINS = [
+        'example.org',
+        'example.org/x',
+        '/x',
+        '~example.com',
+        String.raw`/example\.org\/x/`,
+        String.raw`/a[\/]b/`,
+        String.raw`/(a\/b)/`,
+    ];
+    const RULES = ['', '[$path=/a]', '[$domain=example.net]'].flatMap((modifiers) => (
+        ['##.ad', '##.ad:matches-path(/a)', '$$div', '#%#a()'].flatMap((body) => (
+            [...DOMAINS, ...DOMAINS.flatMap((first) => DOMAINS.map((second) => `${first},${second}`))]
+                .map((domains) => `${modifiers}${domains}${body}`)
+        ))
+    ));
+
+    it('every rule for the browser extension', () => {
+        const differences: string[] = [];
+        let rejected = 0;
+
+        for (const text of RULES) {
+            let rule;
+            try {
+                rule = parser.parse(text);
+            } catch {
+                continue;
+            }
+
+            let isConverted = true;
+            try {
+                RuleConverter.convertToAdg(rule);
+            } catch {
+                isConverted = false;
+                rejected += 1;
+            }
+
+            const isValid = !validate(text, EXTENSION).some((issue) => (
+                issue.includes(RULE_VALIDATION_MESSAGE.INVALID_DOMAIN)
+                || issue.includes(RULE_VALIDATION_MESSAGE.PATH_NOT_SEPARATED)
+            ));
+            if (isConverted !== isValid) {
+                differences.push(text);
+            }
+        }
+
+        expect(rejected).toBeGreaterThan(0);
+        expect(differences).toEqual([]);
+    });
+});
+
+describe('scriptlet names', () => {
+    const PRODUCTS = [
+        ...PLATFORMS,
+        Platform.AdgAny,
+        Platform.UboAny,
+        Platform.AbpAny,
+        Platform.Any,
+    ];
+
+    it.each(PRODUCTS.map((platform) => [platform.toString(), platform] as const))(
+        'are the same for the rule and the scriptlet validator on %s',
+        (_, platform) => {
+            const names = new Set([...scriptletsCompatibilityTable.getAll(Platform.Any).keys()].flatMap(
+                (name) => [name, `${name}.js`, name.replace(/\.js$/, ''), `ubo-${name}`],
+            ));
+
+            for (const name of names) {
+                const rule = parser.parse(`example.com##+js(${name})`) as ScriptletInjectionRule;
+                const context = new ValidationContext();
+                scriptletsCompatibilityTable.validate(rule.body, context, platform);
+                const isUnknown = (context.issues ?? []).some(
+                    ({ messageId }) => messageId === 'SCRIPTLET_NOT_SUPPORTED' || messageId === 'SCRIPTLET_NOT_FOUND',
+                );
+
+                expect(validate(`example.com##+js(${name})`, platform), name)
+                    .toEqual(isUnknown ? [`error: ${RULE_VALIDATION_MESSAGE.UNKNOWN_SCRIPTLET}: '${name}'`] : []);
+            }
+        },
+    );
+
+    it.each([
+        'example.com##+js(spoof-css, .ad, display, none)',
+        'example.com##+js(spoof-css.js, .ad, display, none)',
+    ])('of uBlock Origin can omit the .js suffix: %s', (rule) => {
+        expect(validate(rule, UBO)).toEqual([]);
+        expect(validate(rule, Platform.UboAny)).toEqual([]);
+        expect(validate(rule, Platform.Any)).toEqual([]);
+    });
+
+    it.each(['#@%#//scriptlet()', "#@%#//scriptlet('')"])('can be omitted in %s', (rule) => {
+        expect(validate(rule, EXTENSION)).toEqual([]);
+    });
+
+    it.each([
+        [
+            'example.com##+js(aopr, a):matches-path(/b)',
+            UBO,
+            [`warn: ${RULE_VALIDATION_MESSAGE.SCRIPTLET_SUFFIX_NOT_APPLIED}`],
+        ],
+        ['example.com##+js(aopr, a)', UBO, []],
+        [
+            'example.com##+js(aopr, a):matches-path(/b)',
+            EXTENSION,
+            [`error: ${RULE_VALIDATION_MESSAGE.UNKNOWN_SCRIPTLET}: 'aopr'`],
+        ],
+        ["[$path=/b]example.com#%#//scriptlet('abort-on-property-read', 'a')", EXTENSION, []],
+        ["[$path=/b]example.com#%#//scriptlet('aopr', 'a')", UBO, []],
+    ])('%s for %s: %j', (rule, platform, expected) => {
+        expect(validate(rule, platform)).toEqual(expected);
+    });
+});
+
+describe('false rejections', () => {
+    /**
+     * Counts the issues of a filter list.
+     *
+     * @param fixture Fixture name.
+     * @param platform Platform to validate against.
+     *
+     * @returns Issue counts by message.
+     */
+    const countIssues = (fixture: string, platform: Platform): Record<string, number> => {
+        const counts: Record<string, number> = {};
+        const text = readFileSync(new URL(`../fixtures/${fixture}.txt`, import.meta.url), 'utf8');
+        for (const line of text.split(/\r?\n/)) {
+            let issues: string[];
+            try {
+                issues = validate(line, platform);
+            } catch {
+                continue;
+            }
+            for (const issue of issues) {
+                counts[issue] = (counts[issue] ?? 0) + 1;
+            }
+        }
+        return counts;
+    };
+
+    it.each([
+        Platform.AdgOsWindows,
+        Platform.AdgOsMac,
+        Platform.AdgOsAndroid,
+    ])('AdGuard Base on %s', (platform) => {
+        expect(countIssues('ag-base', platform)).toEqual({
+            // `||<IP address>^$network`: the apps discard these rules
+            'error: The pattern of a `$network` rule must be an IP address or a regular expression': 2,
+            // They end with a regular expression that has a `$`, e.g. `$domain=/example\.org$/`
+            [`error: ${RULE_VALIDATION_MESSAGE.READ_AS_REGEXP}`]: 3,
+        });
+    });
+
+    it('uBlock Origin list', () => {
+        expect(countIssues('ubo-filters', Platform.UboExtFirefox)).toEqual({});
+    });
+});

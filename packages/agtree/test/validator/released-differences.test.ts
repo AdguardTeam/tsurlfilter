@@ -44,7 +44,7 @@ describe('modifier validation differences from released versions', () => {
             expect(isValid('popunder', true)).toBe(true);
         });
 
-        test.fails('[library-defect] accepts a $csp directive without a value', () => {
+        test('accepts a $csp directive without a value', () => {
             expect(isValid('csp=frame-src')).toBe(true);
         });
 

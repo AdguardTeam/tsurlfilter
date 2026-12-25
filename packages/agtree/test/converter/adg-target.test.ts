@@ -84,11 +84,11 @@ const CONVERTED: [input: string, output: string][] = [
 
     // :matches-path()
     ['example.com##.ad:matches-path(/foo-bar.html)', '[$path=/foo-bar.html]example.com##.ad'],
-    ['example.com##.ad:matches-path(foo]bar)', String.raw`[$path=/foo\\\]bar/]example.com##.ad`],
+    ['example.com##.ad:matches-path(foo]bar)', String.raw`[$path=/foo\\x5Dbar/]example.com##.ad`],
     ['example.com##.ad:matches-path(/a,b)', String.raw`[$path=/\/a\,b/]example.com##.ad`],
     [
         'example.com##.ad:matches-path(/a[):has-text(/]/)',
-        String.raw`[$path=/\/a\\\[/]example.com#?#.ad:contains(/]/)`,
+        String.raw`[$path=/\/a\\x5B/]example.com#?#.ad:contains(/]/)`,
     ],
     ['example.com##.ad:matches-path(//)', String.raw`[$path=/\/\//]example.com##.ad`],
     ['example.com##.ad:matches-path(/a*b,c)', String.raw`[$path=/\/a\\*b\,c/]example.com##.ad`],
@@ -112,7 +112,11 @@ const CONVERTED: [input: string, output: string][] = [
         String.raw`[$path=/^(?!.*(?:^\\/ab$))/]example.com##.ad`,
     ],
     ['example.com##.ad:not(:matches-path(a,b/))', String.raw`[$path=/^((?!a\,b\/).)*$/]example.com##.ad`],
-    [String.raw`example.com##.ad:matches-path(a\\)`, String.raw`[$path=/a\\\\\\\\/]example.com##.ad`],
+    [String.raw`example.com##.ad:matches-path(a\\)`, String.raw`[$path=/a\\x5C\\x5C/]example.com##.ad`],
+    [
+        String.raw`example.com##.ad:matches-path(/[^\[]\]\\/)`,
+        String.raw`[$path=/\[^\\x5B\]\\x5D\\x5C/]example.com##.ad`,
+    ],
     ['example.com##.ad:not(:matches-path(a,b))', String.raw`[$path=/^((?!a\,b).)*$/]example.com##.ad`],
 
     // AdGuard modifiers on an HTML filtering rule of uBO

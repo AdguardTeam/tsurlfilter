@@ -91,6 +91,11 @@ export const NUMBER_9 = '9';
 
 export const REGEX_MARKER = '/';
 
+/**
+ * Slash in a regular expression.
+ */
+export const ESCAPED_SLASH = ESCAPE_CHARACTER + SLASH;
+
 export const ADG_SCRIPTLET_MASK = '//scriptlet';
 export const UBO_SCRIPTLET_MASK = '+js';
 export const UBO_SCRIPTLET_MASK_LEGACY = 'script:inject';
@@ -101,6 +106,11 @@ export const ADG_PATH_MODIFIER = 'path';
 export const ADG_DOMAINS_MODIFIER = 'domain';
 export const ADG_APP_MODIFIER = 'app';
 export const ADG_URL_MODIFIER = 'url';
+export const ADG_REMOVEHEADER_MODIFIER = 'removeheader';
+export const CSP_MODIFIER = 'csp';
+export const DENYALLOW_MODIFIER = 'denyallow';
+export const NETWORK_MODIFIER = 'network';
+export const TO_MODIFIER = 'to';
 
 // Modifiers are separated by ",". For example: "script,domain=example.com"
 export const MODIFIERS_SEPARATOR = ',';
@@ -111,6 +121,11 @@ export const NEGATION_MARKER = '~';
  * The wildcard symbol — `*`.
  */
 export const WILDCARD = ASTERISK;
+
+/**
+ * Suffix of a domain with any top-level domain, e.g. `example.*`.
+ */
+export const ANY_TLD_SUFFIX = DOT + WILDCARD;
 
 /**
  * Classic domain separator.

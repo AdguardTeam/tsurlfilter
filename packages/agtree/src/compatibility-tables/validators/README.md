@@ -6,7 +6,7 @@ validation fails.
 
 ## API
 
-### `validate(validatorName, value, ctx)`
+### `validate(validatorName, value, ctx, platform?)`
 
 Validates a value using the specified validator. Issues are written into the
 provided `ValidationContext`.
@@ -16,6 +16,13 @@ provided `ValidationContext`.
 - `validatorName` - Name of the validator to use (see available validators below)
 - `value` - String value to validate
 - `ctx` - `ValidationContext` instance to collect issues into
+- `platform` - Optional `Platform` to validate against. The products do not
+  accept the same values in `csp_value`, `pipe_separated_domains`,
+  `pipe_separated_denyallow_domains` and `pipe_separated_methods`. For several
+  products, e.g. for `Platform.AdgAny`, only the values that all of them accept
+  are valid, but the limits of content blockers and of Manifest V3 count only for
+  their own platforms, e.g. for `Platform.UboExtChromeMv3`. The default is
+  `Platform.Any`.
 
 **Throws:** Error if the validator name is not recognized.
 
@@ -78,52 +85,67 @@ Validates app names for the `$app` modifier.
 
 **Supports:**
 
-- Alphanumeric characters (a-z, A-Z, 0-9)
-- Underscore (`_`)
-- Dot (`.`) as separator between chunks
-
-**Does not support:**
-
-- Wildcards (`*`)
-- Wildcard TLD (e.g., `example.*`)
+- Any name, because AdGuard uses the text as it is. A comma must be escaped
+- Wildcard (`*`) at the end of a name
 - Regex patterns
 
 **Valid examples:**
 
 - `Example.exe`
+- `Example App (x64).exe`
+- `Example\,App.exe` (escaped comma)
+- `com.example.*`
 - `com.example.app`
 - `Example.exe|com.example.app`
 
 **Invalid examples:**
 
-- `Example.*` (wildcard not allowed)
-- `com.example..app` (empty chunk between dots)
+- `*.example` (wildcard not at the end)
+- `Example,App.exe` (unescaped comma)
 
 ---
 
 #### `pipe_separated_domains`
 
-Validates domain names for the `$domain` modifier.
+Validates domain names for the `$domain`, `$to` and `$top` modifiers.
 
 **Supports:**
 
-- Valid domain names and hostnames
-- Wildcard TLD (e.g., `example.*`)
-- Wildcard subdomain (e.g., `*.example.com`)
-- Regex patterns (e.g., `/^example\.(com|org)$/`)
+- Valid domain names and hostnames, in any letter case
+- Wildcard TLD (e.g., `example.*`), except for uBlock Origin with Manifest V3
+- Wildcard subdomain (e.g., `*.example.com`), only for AdGuard apps
+- `*`, only for the apps and the browser extensions of AdGuard
+- Regex patterns (e.g., `/^example\.(com\|org)$/`), only for AdGuard and uBlock
+  Origin. For AdGuard apps, `/` and `|` must be escaped in them, and for uBlock
+  Origin, `/`. The syntax that only the regular expressions of AdGuard apps have,
+  e.g. `(?i)`, is valid only for them
+- IPv6 addresses in brackets
 - Negation with `~` prefix (e.g., `~example.com`)
+
+Regex patterns are not valid for the content blocker of Android and for uBlock
+Origin with Manifest V3. For Safari content blockers, they have a warning, because
+only Safari 26 and later versions support them.
+
+With Manifest V3, some domains are supported only in the rules that the browser does
+not apply, e.g. in rules with `$popup`: regex patterns and the `*` of `$domain` for
+the AdGuard extension, and wildcard TLDs for Adblock Plus. This depends on the whole
+rule, so `RuleValidator` checks it.
+
+For AdGuard apps, a domain or a regex pattern can be at most 255 bytes long.
 
 **Valid examples:**
 
 - `example.com`
 - `example.com|example.org`
 - `~example.com` (negated domain)
+- `[::1]` (IPv6 address)
 - `example.*` (wildcard TLD)
-- `*.example.com` (wildcard subdomain)
-- `/^example\.(com|org)$/` (regex pattern)
+- `*.example.com` for AdGuard apps (wildcard subdomain)
+- `/^example\.(com\|org)$/` (regex pattern)
 
 **Invalid examples:**
 
+- `/^example\.(com|org)$/` for AdGuard apps (unescaped `|`)
 - `example..com` (empty label)
 - `exam[le.com` (invalid characters)
 
@@ -135,7 +157,9 @@ Validates domain names for the `$denyallow` modifier.
 
 **Supports:**
 
-- Valid domain names and hostnames only
+- Valid domain names and hostnames, in any letter case. For AdGuard apps, they can
+  be at most 255 bytes long
+- IPv6 addresses in brackets
 
 **Does not support:**
 
@@ -148,6 +172,7 @@ Validates domain names for the `$denyallow` modifier.
 
 - `example.com`
 - `example.com|example.org`
+- `[::1]` (IPv6 address)
 
 **Invalid examples:**
 
@@ -162,7 +187,8 @@ Validates HTTP methods for the `$method` modifier.
 
 **Supports:**
 
-- Standard HTTP methods (lowercase only)
+- Standard HTTP methods. `trace` is valid only for AdGuard
+- Names in upper case, for AdGuard browser extensions and uBlock Origin only
 - See `pipe-separated-methods.ts` for the complete list of allowed methods
 - Negation with `~` prefix
 - Consistent negation (all methods must be either negated or not negated)
@@ -175,7 +201,8 @@ Validates HTTP methods for the `$method` modifier.
 
 **Invalid examples:**
 
-- `GET` (must be lowercase)
+- `GET` (must be lowercase, except for AdGuard browser extensions and uBlock
+  Origin)
 - `get|~post` (mixed negation not allowed)
 - `disconnect` (not an allowed method)
 
@@ -218,8 +245,10 @@ Validates Content Security Policy directives for the `$csp` modifier.
 **Requirements:**
 
 - Each directive must be from the allowed CSP directives list
-- Each directive must have a non-empty value
+- Each directive must have a non-empty value, except for AdGuard and uBlock Origin
 - Directives should not be quoted
+- `report-uri` and `report-to` are forbidden, because the products drop a rule
+  that contains them. Only AdGuard apps accept them after an escaped comma
 - See `csp-value.ts` for the complete list of allowed CSP directives
 
 **Valid examples:**
@@ -229,9 +258,10 @@ Validates Content Security Policy directives for the `$csp` modifier.
 
 **Invalid examples:**
 
-- `script-src` (missing value)
+- `script-src` (missing value, not for AdGuard and uBlock Origin)
 - `'script-src' 'self'` (directive should not be quoted)
 - `unknown-directive 'self'` (invalid directive)
+- `report-uri /csp` (forbidden directive)
 
 ---
 
@@ -239,12 +269,14 @@ Validates Content Security Policy directives for the `$csp` modifier.
 
 Validates Permissions Policy directives for the `$permissions` modifier.
 
-**Format:** `directive=allowlist\, directive=allowlist\, ...`
+**Format:** `directive=allowlist|directive=allowlist|...`. An escaped comma (`\,`) is a separator too.
 
 **Requirements:**
 
-- Directives must be from the allowed Permissions Policy directives list
-- See `permissions-value.ts` for the complete list of allowed directives
+- A directive name starts with a lowercase letter, and consists of lowercase
+  letters, digits and `-`. The names are not checked against a list, because the
+  products accept any of them
+- An unescaped comma is not allowed
 
 **Allowlist format:**
 
@@ -260,13 +292,15 @@ Validates Permissions Policy directives for the `$permissions` modifier.
 **Valid examples:**
 
 - `autoplay=*`
+- `autoplay=*|camera=()`
+- `wi-fi=()` (any directive name)
 - `geolocation=()`
 - `camera=(self)`
 - `autoplay=("https://example.com" "https://example.org")`
 
 **Invalid examples:**
 
-- `wi-fi=()` (invalid directive)
+- `Wi Fi=()` (invalid directive)
 - `autoplay=('*')` (use `*` without quotes or parentheses)
 - `autoplay=(*)` (use `*` without parentheses)
 - `geolocation=(https://example.com)` (origins must be quoted)
@@ -298,8 +332,9 @@ Validates Referrer-Policy directives for the `$referrerpolicy` modifier.
 #### `app_url_transform` and `extension_url_transform`
 
 Check each `pct`, `b64` or `/pattern/replacement/flags` stage of a `$urltransform`
-pipeline. Pipes inside a substitution belong to that stage. Apps support the
-`i` and `s` flags. The extension uses JavaScript regular expressions.
+pipeline. Pipes inside a substitution belong to that stage. The pattern must be
+a valid regular expression. Apps support the `i` and `s` flags, and have their
+own syntax, e.g. `(?i)`. The extension uses JavaScript regular expressions.
 
 #### `mv3_remove_param`
 
@@ -326,7 +361,8 @@ Validates that the value is a valid URL.
 
 #### `regexp`
 
-Validates that the value is a valid regular expression.
+Validates that the value is a valid regular expression. A value without slashes
+is read as the pattern, so `example.com` is valid too.
 
 > **Note:** This validates that the value itself is a regex pattern,
 > not that it matches a regex pattern.
@@ -339,7 +375,6 @@ Validates that the value is a valid regular expression.
 **Invalid examples:**
 
 - `[invalid(regex` (syntax error)
-- `example.com` (not a regex pattern)
 
 ---
 
@@ -352,16 +387,17 @@ a `messageId` and optional `data`:
 - **Invalid list values**: e.g. `INVALID_DOMAIN_LIST_VALUES` with `{ values }`
 - **Negated values**: e.g. `NEGATED_DOMAIN_VALUES` with `{ values }`
 - **Mixed negations**: e.g. `MIXED_METHOD_NEGATIONS` with `{ values }`
-- **CSP errors**: `INVALID_CSP_DIRECTIVES`, `CSP_DIRECTIVE_QUOTED`, etc.
-- **Permissions errors**: `INVALID_PERMISSIONS_VALUE` with `{ message }`
+- **CSP errors**: `INVALID_CSP_DIRECTIVES`, `FORBIDDEN_CSP_DIRECTIVE`, `CSP_DIRECTIVE_QUOTED`, etc.
+- **Permissions errors**: `INVALID_PERMISSIONS_VALUE` with `{ message, permission }`
 - **Referrer-Policy errors**: `INVALID_REFERRER_POLICY_DIRECTIVE` with `{ value }`
+- **Safari warning**: `DOMAIN_REGEXP_IN_SAFARI` with `{ values }`
 
 ## Implementation Details
 
 Each validator is implemented as a `Validator` object with:
 
 - `name`: The validator name (string)
-- `validate`: A `ValidatorFn` — `(value: string, ctx: ValidationContext) => void`
+- `validate`: A `ValidatorFn` — `(value: string, ctx: ValidationContext, platform?: Platform) => void`
 
 Validators are exported individually and collected in a map for the
 `validate()` function to use.
@@ -371,24 +407,26 @@ Validators are exported individually and collected in a map for the
 1. Create a new file in this directory (e.g., `my-validator.ts`)
 2. Implement a `ValidatorFn` that writes issues into the `ValidationContext`
 3. Export a `Validator` object with a unique name
-4. Import and add it to the `VALIDATORS` array in `index.ts`
-5. Update this README with the validator documentation
+4. Add the message ids of its issues to `ValueIssueId` in `messages.ts`
+5. Import and add it to the `VALIDATORS` array in `index.ts`
+6. Update this README with the validator documentation
 
 Example:
 
 ```typescript
 // my-validator.ts
+import { ValueIssueId } from './messages';
 import { type ValidationContext, type Validator } from './types';
 
 const validateMyFormat = (value: string, ctx: ValidationContext): void => {
   if (!value) {
-    ctx.addError('EMPTY_MY_FORMAT');
+    ctx.addError(ValueIssueId.EmptyMyFormat);
     return;
   }
 
   // Your validation logic
   if (!isValid(value)) {
-    ctx.addError('INVALID_MY_FORMAT', { value });
+    ctx.addError(ValueIssueId.InvalidMyFormat, { value });
   }
 };
 

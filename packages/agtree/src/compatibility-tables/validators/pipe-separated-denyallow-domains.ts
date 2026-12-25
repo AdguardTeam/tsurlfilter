@@ -6,7 +6,11 @@ import { parseDomainList } from '../../ast-utils/parsing';
 import { type DomainList } from '../../nodes';
 import { PIPE, WILDCARD } from '../../utils/constants';
 import { DomainUtils } from '../../utils/domain';
+import { getErrorMessage } from '../../utils/error';
+import { Platform } from '../platform';
 
+import { DomainChecks } from './domain-checks';
+import { ValueIssueId } from './messages';
 import { type ValidationContext, type Validator } from './types';
 
 /**
@@ -15,10 +19,15 @@ import { type ValidationContext, type Validator } from './types';
  *
  * @param value String value to validate.
  * @param ctx Validation context to collect issues into.
+ * @param platform Platform to validate against. By default, the value must be valid for all products.
  */
-const validatePipeSeparatedDenyAllowDomains = (value: string, ctx: ValidationContext): void => {
+const validatePipeSeparatedDenyAllowDomains = (
+    value: string,
+    ctx: ValidationContext,
+    platform = Platform.Any,
+): void => {
     if (!value) {
-        ctx.addError('EMPTY_DOMAIN_LIST');
+        ctx.addError(ValueIssueId.EmptyDomainList);
         return;
     }
 
@@ -26,11 +35,7 @@ const validatePipeSeparatedDenyAllowDomains = (value: string, ctx: ValidationCon
     try {
         domainList = parseDomainList(value, 0, PIPE);
     } catch (e: unknown) {
-        if (e instanceof Error) {
-            ctx.addError('DOMAIN_LIST_PARSE_ERROR', { message: e.message });
-        } else {
-            ctx.addError('DOMAIN_LIST_SYNTAX_ERROR');
-        }
+        ctx.addError(ValueIssueId.DomainListParseError, { message: getErrorMessage(e) });
         return;
     }
 
@@ -45,17 +50,26 @@ const validatePipeSeparatedDenyAllowDomains = (value: string, ctx: ValidationCon
             continue;
         }
 
-        if (item.value.includes(WILDCARD) || !DomainUtils.isValidDomainOrHostname(item.value)) {
+        if (DomainChecks.isBracketedIpv6(item.value)) {
+            continue;
+        }
+
+        if (
+            item.value.includes(WILDCARD)
+            // The products ignore the letter case
+            || !DomainUtils.isValidDomainOrHostname(item.value.toLowerCase())
+            || DomainChecks.isTooLong(item.value, platform)
+        ) {
             invalidItems.push(item.value);
         }
     }
 
     if (negatedItems.length > 0) {
-        ctx.addError('NEGATED_DOMAIN_VALUES', { values: negatedItems });
+        ctx.addError(ValueIssueId.NegatedDomainValues, { values: negatedItems });
     }
 
     if (invalidItems.length > 0) {
-        ctx.addError('INVALID_DOMAIN_LIST_VALUES', { values: invalidItems });
+        ctx.addError(ValueIssueId.InvalidDomainListValues, { values: invalidItems });
     }
 };
 

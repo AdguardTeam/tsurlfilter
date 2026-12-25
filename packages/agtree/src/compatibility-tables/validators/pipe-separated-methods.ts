@@ -4,15 +4,19 @@
 
 import { parseMethodList } from '../../ast-utils/parsing';
 import { type MethodList } from '../../nodes';
+import { getErrorMessage } from '../../utils/error';
+import { type Platform, PlatformType, ProductCode } from '../platform';
 
+import { ValueIssueId } from './messages';
 import { type ValidationContext, type Validator } from './types';
 
 /**
- * Allowed methods for $method modifier.
+ * Methods that every product knows.
  *
  * @see {@link https://adguard.app/kb/general/ad-filtering/create-own-filters/#method-modifier}
+ * @see {@link https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#method}
  */
-const ALLOWED_METHODS = new Set([
+const METHODS: ReadonlySet<string> = new Set([
     'connect',
     'delete',
     'get',
@@ -21,8 +25,34 @@ const ALLOWED_METHODS = new Set([
     'patch',
     'post',
     'put',
-    'trace',
 ]);
+
+/**
+ * Method that only AdGuard knows.
+ */
+const ADG_METHOD = 'trace';
+
+/**
+ * Checks whether a product accepts a method. The AdGuard browser extensions ignore the letter case, and uBlock Origin
+ * accepts a name in lower case or in upper case. The other products accept only lower case.
+ *
+ * @param method Method, as it is written in the rule.
+ * @param platform Platform to validate against.
+ *
+ * @returns `true` if the product accepts the method, `false` otherwise.
+ */
+const isValidMethod = (method: string, platform?: Platform): boolean => {
+    const name = method.toLowerCase();
+    const isAdg = platform?.product === ProductCode.Adg;
+
+    if (!METHODS.has(name) && !(isAdg && name === ADG_METHOD)) {
+        return false;
+    }
+
+    return method === name
+        || (isAdg && platform.type === PlatformType.Ext)
+        || (platform?.product === ProductCode.Ubo && method === method.toUpperCase());
+};
 
 /**
  * Validates pipe_separated_methods format.
@@ -30,10 +60,11 @@ const ALLOWED_METHODS = new Set([
  *
  * @param value String value to validate.
  * @param ctx Validation context to collect issues into.
+ * @param platform Platform to validate against.
  */
-const validatePipeSeparatedMethods = (value: string, ctx: ValidationContext): void => {
+const validatePipeSeparatedMethods = (value: string, ctx: ValidationContext, platform?: Platform): void => {
     if (!value) {
-        ctx.addError('EMPTY_METHOD_LIST');
+        ctx.addError(ValueIssueId.EmptyMethodList);
         return;
     }
 
@@ -41,11 +72,7 @@ const validatePipeSeparatedMethods = (value: string, ctx: ValidationContext): vo
     try {
         methodList = parseMethodList(value);
     } catch (e: unknown) {
-        if (e instanceof Error) {
-            ctx.addError('METHOD_LIST_PARSE_ERROR', { message: e.message });
-        } else {
-            ctx.addError('METHOD_LIST_SYNTAX_ERROR');
-        }
+        ctx.addError(ValueIssueId.MethodListParseError, { message: getErrorMessage(e) });
         return;
     }
 
@@ -54,7 +81,7 @@ const validatePipeSeparatedMethods = (value: string, ctx: ValidationContext): vo
     const inconsistentItems: string[] = [];
 
     for (const method of methodList.children) {
-        if (!ALLOWED_METHODS.has(method.value)) {
+        if (!isValidMethod(method.value, platform)) {
             invalidItems.push(method.value);
         }
 
@@ -64,11 +91,11 @@ const validatePipeSeparatedMethods = (value: string, ctx: ValidationContext): vo
     }
 
     if (invalidItems.length > 0) {
-        ctx.addError('INVALID_METHOD_LIST_VALUES', { values: invalidItems });
+        ctx.addError(ValueIssueId.InvalidMethodListValues, { values: invalidItems });
     }
 
     if (inconsistentItems.length > 0) {
-        ctx.addError('MIXED_METHOD_NEGATIONS', { values: inconsistentItems });
+        ctx.addError(ValueIssueId.MixedMethodNegations, { values: inconsistentItems });
     }
 };
 

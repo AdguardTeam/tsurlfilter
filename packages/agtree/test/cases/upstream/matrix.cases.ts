@@ -32,7 +32,6 @@ const cases: Case[] = [
                 verdict: ValidationVerdict.Ok,
             },
         ],
-        refs: [KnownIssue.LibraryDefect],
     },
     {
         id: 'doc-matrix-002',
@@ -1219,7 +1218,6 @@ const cases: Case[] = [
                 verdict: ValidationVerdict.Ok,
             },
         ],
-        refs: [KnownIssue.LibraryDefect],
     },
     {
         id: 'doc-matrix-047',
@@ -1562,13 +1560,12 @@ const cases: Case[] = [
         },
         validation: [
             {
-                kind: ValidationKind.Rule,
+                kind: ValidationKind.Modifier,
+                name: 'document',
                 platform: ValidationPlatform.UboAny,
-                verdict: ValidationVerdict.Error,
-                known: KnownIssue.LibraryDefect,
+                verdict: ValidationVerdict.Ok,
             },
         ],
-        refs: [KnownIssue.LibraryDefect],
     },
     {
         id: 'doc-matrix-063',
@@ -2008,7 +2005,6 @@ const cases: Case[] = [
                 verdict: ValidationVerdict.Ok,
             },
         ],
-        refs: [KnownIssue.LibraryDefect],
     },
     {
         id: 'doc-matrix-085',
@@ -2069,7 +2065,6 @@ const cases: Case[] = [
                 verdict: ValidationVerdict.Ok,
             },
         ],
-        refs: [KnownIssue.LibraryDefect],
     },
     {
         id: 'doc-matrix-088',
@@ -3174,7 +3169,7 @@ const cases: Case[] = [
             syntax: 'UblockOrigin',
             domains: ['d150.example.com'],
         },
-        roundTripKnown: KnownIssue.LibraryDefect,
+        roundTripKnown: KnownIssue.V6Architecture,
         dialects: {
             adguard: {
                 error: {
@@ -3209,7 +3204,7 @@ const cases: Case[] = [
             syntax: 'UblockOrigin',
             domains: ['d151.example.com'],
         },
-        roundTripKnown: KnownIssue.LibraryDefect,
+        roundTripKnown: KnownIssue.V6Architecture,
         dialects: {
             adguard: {
                 error: {
@@ -13063,15 +13058,18 @@ const cases: Case[] = [
                 kind: ValidationKind.Scriptlet,
                 name: 'amazon-apstag',
                 platform: ValidationPlatform.UboAny,
-                verdict: ValidationVerdict.Ok,
+                verdict: ValidationVerdict.Error,
+                known: KnownIssue.LibraryDefect,
             },
             {
                 kind: ValidationKind.Scriptlet,
                 name: 'amazon-apstag',
                 platform: ValidationPlatform.UboAny,
-                verdict: ValidationVerdict.Ok,
+                verdict: ValidationVerdict.Error,
+                known: KnownIssue.LibraryDefect,
             },
         ],
+        refs: [KnownIssue.LibraryDefect],
         dialects: {
             adguard: {
                 error: {
@@ -13112,15 +13110,18 @@ const cases: Case[] = [
                 kind: ValidationKind.Scriptlet,
                 name: 'fingerprintjs3',
                 platform: ValidationPlatform.UboAny,
-                verdict: ValidationVerdict.Ok,
+                verdict: ValidationVerdict.Error,
+                known: KnownIssue.LibraryDefect,
             },
             {
                 kind: ValidationKind.Scriptlet,
                 name: 'fingerprintjs3',
                 platform: ValidationPlatform.UboAny,
-                verdict: ValidationVerdict.Ok,
+                verdict: ValidationVerdict.Error,
+                known: KnownIssue.LibraryDefect,
             },
         ],
+        refs: [KnownIssue.LibraryDefect],
         dialects: {
             adguard: {
                 error: {
@@ -13210,15 +13211,18 @@ const cases: Case[] = [
                 kind: ValidationKind.Scriptlet,
                 name: 'google-analytics-ga',
                 platform: ValidationPlatform.UboAny,
-                verdict: ValidationVerdict.Ok,
+                verdict: ValidationVerdict.Error,
+                known: KnownIssue.LibraryDefect,
             },
             {
                 kind: ValidationKind.Scriptlet,
                 name: 'google-analytics-ga',
                 platform: ValidationPlatform.UboAny,
-                verdict: ValidationVerdict.Ok,
+                verdict: ValidationVerdict.Error,
+                known: KnownIssue.LibraryDefect,
             },
         ],
+        refs: [KnownIssue.LibraryDefect],
         dialects: {
             adguard: {
                 error: {
@@ -13266,14 +13270,14 @@ const cases: Case[] = [
                 kind: ValidationKind.Scriptlet,
                 name: 'ubo-googletagservices_gpt.js',
                 platform: ValidationPlatform.UboAny,
-                verdict: ValidationVerdict.Ok,
+                verdict: ValidationVerdict.Error,
+                known: KnownIssue.LibraryDefect,
             },
             {
                 kind: ValidationKind.Scriptlet,
                 name: 'ubo-googletagservices_gpt',
                 platform: ValidationPlatform.UboAny,
-                verdict: ValidationVerdict.Ok,
-                known: KnownIssue.LibraryDefect,
+                verdict: ValidationVerdict.Error,
             },
         ],
         refs: [KnownIssue.LibraryDefect],
@@ -14417,7 +14421,6 @@ const cases: Case[] = [
             at: '|',
         },
         known: KnownIssue.V6Architecture,
-        refs: [KnownIssue.LibraryDefect],
     },
     {
         id: 'doc-matrix-531',
@@ -14565,7 +14568,6 @@ const cases: Case[] = [
             type: 'NetworkRule',
             syntax: 'Common',
         },
-        refs: [KnownIssue.LibraryDefect],
     },
     {
         id: 'doc-matrix-542',
@@ -14598,32 +14600,27 @@ const cases: Case[] = [
                 kind: ValidationKind.Rule,
                 platform: ValidationPlatform.AdgOsWindows,
                 verdict: ValidationVerdict.Warning,
-                known: KnownIssue.LibraryDefect,
                 message: 'lower case',
             },
             {
                 kind: ValidationKind.Rule,
                 platform: ValidationPlatform.AdgOsMac,
                 verdict: ValidationVerdict.Warning,
-                known: KnownIssue.LibraryDefect,
                 message: 'lower case',
             },
             {
                 kind: ValidationKind.Rule,
                 platform: ValidationPlatform.AdgOsAndroid,
                 verdict: ValidationVerdict.Warning,
-                known: KnownIssue.LibraryDefect,
                 message: 'lower case',
             },
             {
                 kind: ValidationKind.Rule,
                 platform: ValidationPlatform.AdgExtChrome,
                 verdict: ValidationVerdict.Error,
-                known: KnownIssue.LibraryDefect,
                 message: 'case-sensitive',
             },
         ],
-        refs: [KnownIssue.LibraryDefect],
     },
     {
         id: 'doc-matrix-543',
@@ -15728,10 +15725,8 @@ const cases: Case[] = [
                 kind: ValidationKind.Rule,
                 platform: ValidationPlatform.AdgAny,
                 verdict: ValidationVerdict.Error,
-                known: KnownIssue.LibraryDefect,
             },
         ],
-        refs: [KnownIssue.LibraryDefect],
     },
     {
         id: 'doc-matrix-608',
@@ -15854,7 +15849,13 @@ const cases: Case[] = [
             type: 'NetworkRule',
             syntax: 'Common',
         },
-        refs: [KnownIssue.LibraryDefect],
+        validation: [
+            {
+                kind: ValidationKind.Rule,
+                platform: ValidationPlatform.AdgOsWindows,
+                verdict: ValidationVerdict.Ok,
+            },
+        ],
     },
     {
         id: 'doc-matrix-617',
@@ -15865,6 +15866,13 @@ const cases: Case[] = [
             type: 'NetworkRule',
             syntax: 'Common',
         },
+        validation: [
+            {
+                kind: ValidationKind.Rule,
+                platform: ValidationPlatform.UboAny,
+                verdict: ValidationVerdict.Ok,
+            },
+        ],
     },
     {
         id: 'doc-matrix-618',

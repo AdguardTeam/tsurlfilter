@@ -2,6 +2,10 @@
  * @file Validators for URL values, transformations and query parameter removal.
  */
 
+import { DOLLAR_SIGN } from '../../utils/constants';
+import { APP_ESCAPED_CHARACTERS, RegExpSyntax } from '../../utils/regexp-syntax';
+
+import { ValueIssueId } from './messages';
 import { type ValidationContext, type Validator } from './types';
 
 /**
@@ -12,14 +16,14 @@ import { type ValidationContext, type Validator } from './types';
  */
 const validateUrl = (value: string, ctx: ValidationContext): void => {
     if (!value) {
-        ctx.addError('EMPTY_URL');
+        ctx.addError(ValueIssueId.EmptyUrl);
         return;
     }
 
     try {
         new URL(value);
     } catch (e) {
-        ctx.addError('INVALID_URL');
+        ctx.addError(ValueIssueId.InvalidUrl);
     }
 };
 
@@ -45,21 +49,22 @@ const validatePipeline = (value: string, ctx: ValidationContext, extension: bool
     while (true) {
         const match = stage.exec(value);
         if (!match) {
-            ctx.addError('INVALID_URL_TRANSFORM_STAGE');
+            ctx.addError(ValueIssueId.InvalidUrlTransformStage);
             return;
         }
 
         const [, pattern, flags] = match;
         if (pattern !== undefined) {
-            if (extension) {
-                try {
-                    new RegExp(pattern.replace(/\\\$/g, '$'), flags);
-                } catch {
-                    ctx.addError('INVALID_REGEXP');
-                    return;
-                }
-            } else if (!/^(?:i?s?|si)$/.test(flags)) {
-                ctx.addError('INVALID_URL_TRANSFORM_FLAGS');
+            if (!extension && !/^(?:i?s?|si)$/.test(flags)) {
+                ctx.addError(ValueIssueId.InvalidUrlTransformFlags);
+                return;
+            }
+
+            const source = RegExpSyntax.unescape(pattern, extension ? DOLLAR_SIGN : APP_ESCAPED_CHARACTERS);
+            const isValid = extension ? RegExpSyntax.isValid(source, flags) : RegExpSyntax.isValidForApps(source);
+
+            if (!isValid) {
+                ctx.addError(ValueIssueId.InvalidRegexp);
                 return;
             }
         }
@@ -73,7 +78,7 @@ const validatePipeline = (value: string, ctx: ValidationContext, extension: bool
 };
 
 /**
- * CoreLibs substitutions support the i and s flags.
+ * CoreLibs substitutions support the i and s flags, and their own syntax of regular expressions.
  */
 export const AppUrlTransformValidator: Validator = {
     name: 'app_url_transform',
@@ -96,7 +101,7 @@ export const Mv3RemoveParamValidator: Validator = {
     name: 'mv3_remove_param',
     validate: (value, ctx) => {
         if (!value || value.startsWith('~') || value.startsWith('/')) {
-            ctx.addError('INVALID_REMOVE_PARAM');
+            ctx.addError(ValueIssueId.InvalidRemoveParam);
             return;
         }
 
@@ -105,7 +110,7 @@ export const Mv3RemoveParamValidator: Validator = {
                 decodeURIComponent(name);
             }
         } catch {
-            ctx.addError('INVALID_REMOVE_PARAM_ENCODING');
+            ctx.addError(ValueIssueId.InvalidRemoveParamEncoding);
         }
     },
 };

@@ -1,60 +1,6 @@
 import { ValidationPlatform, ValidationVerdict } from '../test/cases/_schema';
 
 /**
- * Reviewed generated-row defects from the pinned documentation probe.
- */
-export const GENERATED_DEFECTIVE_ROWS = new Set([
-    'SCRIPTLET-ubo-close-window',
-    'MOD-adg-app',
-    'MOD-adg-permissions',
-    'MOD-ubo-ipaddress',
-    'MOD-ubo-permissions',
-    'SCRIPTLET-ubo-addEventListener-logger',
-    'SCRIPTLET-ubo-trusted-create-HTML',
-    'SCRIPTLET-ubo-trusted-replace-node-text',
-    'SCRIPTLET-ubo-trusted-replace-outbound-text',
-    'SCRIPTLET-ubo-spoof-css',
-    'SCRIPTLET-ubo-disable-newtab-links',
-    'SCRIPTLET-ubo-noeval-silent',
-    'SCRIPTLET-ubo-no-floc',
-    'SCRIPTLET-ubo-prevent-refresh',
-    'SCRIPTLET-ubo-ampproject_v0',
-    'SCRIPTLET-ubo-fingerprint3',
-    'SCRIPTLET-ubo-nobab2',
-    'SCRIPTLET-ubo-nofab',
-    'SCRIPTLET-ubo-prebid-ads',
-    'REDIRECT-ubo-none',
-    'REDIRECT-ubo-doubleclick_instream_ad_status',
-    'SNIPPET-abp-prevent-element-src-loading',
-    'SNIPPET-abp-prevent-window-open',
-]);
-
-/**
- * Rows whose documented name is absent from current product data.
- */
-export const SUPPORT_DEFECT_ROWS = new Set([
-    'SCRIPTLET-ubo-close-window',
-    'SCRIPTLET-ubo-addEventListener-logger',
-    'SCRIPTLET-ubo-trusted-create-HTML',
-    'SCRIPTLET-ubo-trusted-replace-node-text',
-    'SCRIPTLET-ubo-trusted-replace-outbound-text',
-    'SCRIPTLET-ubo-spoof-css',
-    'SCRIPTLET-ubo-disable-newtab-links',
-    'SCRIPTLET-ubo-noeval-silent',
-    'SCRIPTLET-ubo-no-floc',
-    'SCRIPTLET-ubo-prevent-refresh',
-    'SCRIPTLET-ubo-ampproject_v0',
-    'SCRIPTLET-ubo-fingerprint3',
-    'SCRIPTLET-ubo-nobab2',
-    'SCRIPTLET-ubo-nofab',
-    'SCRIPTLET-ubo-prebid-ads',
-    'REDIRECT-ubo-none',
-    'REDIRECT-ubo-doubleclick_instream_ad_status',
-    'SNIPPET-abp-prevent-element-src-loading',
-    'SNIPPET-abp-prevent-window-open',
-]);
-
-/**
  * Product cells of the modifier table that need their own expectation.
  * The verdict follows the behavior of the product where the documentation differs.
  */
@@ -149,3 +95,39 @@ readonly {
         { platform: ValidationPlatform.AdgCbAndroid, verdict: ValidationVerdict.Error },
     ],
 };
+
+/**
+ * Names whose verdict is wrong only because the compatibility data does not have
+ * them, or has a name that the product never had. Remove an entry when the data
+ * is updated.
+ */
+export const DATA_DEFECT_NAMES: ReadonlySet<string> = new Set([
+    'ubo redirect doubleclick_instream_ad_status',
+    'ubo redirect none',
+    'abp scriptlet hide-if-graph-matches',
+    'abp scriptlet prevent-element-src-loading',
+    'abp scriptlet prevent-window-open',
+    'ubo scriptlet addEventListener-logger',
+    'ubo scriptlet aell',
+    'ubo scriptlet amazon-apstag',
+    'ubo scriptlet ampproject_v0',
+    'ubo scriptlet close-window',
+    'ubo scriptlet disable-newtab-links',
+    'ubo scriptlet fingerprint3',
+    'ubo scriptlet fingerprintjs3',
+    'ubo scriptlet google-analytics-ga',
+    'ubo scriptlet googletagservices_gpt',
+    'ubo scriptlet no-floc',
+    'ubo scriptlet nobab2',
+    'ubo scriptlet noeval-silent',
+    'ubo scriptlet nofab',
+    'ubo scriptlet prebid-ads',
+    'ubo scriptlet prevent-refresh',
+    'ubo scriptlet refresh-defuser',
+    'ubo scriptlet remove-cache-storage-item',
+    'ubo scriptlet spoof-css',
+    'ubo scriptlet trusted-create-HTML',
+    'ubo scriptlet trusted-replace-node-text',
+    'ubo scriptlet trusted-rpot',
+    'ubo scriptlet ubo-googletagservices_gpt.js',
+]);

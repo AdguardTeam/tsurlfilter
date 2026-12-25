@@ -76,11 +76,11 @@ function network(
 export const SEMANTIC_CASE_OVERRIDES: Readonly<Record<string, CaseOverride>> = {
     'doc-network-019': {
         validation: [
-            ...rules(ADG_OS, ValidationVerdict.Warning, KnownIssue.LibraryDefect, 'lower case'),
+            ...rules(ADG_OS, ValidationVerdict.Warning, undefined, 'lower case'),
             ...rules(
                 [ValidationPlatform.AdgExtChrome],
                 ValidationVerdict.Error,
-                KnownIssue.LibraryDefect,
+                undefined,
                 'case-sensitive',
             ),
         ],
@@ -89,7 +89,7 @@ export const SEMANTIC_CASE_OVERRIDES: Readonly<Record<string, CaseOverride>> = {
         validation: rules(
             [ValidationPlatform.AdgAny, ValidationPlatform.UboAny, ValidationPlatform.AbpAny],
             ValidationVerdict.Warning,
-            KnownIssue.LibraryDefect,
+            undefined,
             'whitespace',
         ),
     },
@@ -97,7 +97,7 @@ export const SEMANTIC_CASE_OVERRIDES: Readonly<Record<string, CaseOverride>> = {
         validation: rules([ValidationPlatform.AbpAny], ValidationVerdict.Error),
     },
     'doc-cosmetic-010': {
-        validation: rules([ValidationPlatform.UboAny], ValidationVerdict.Warning, KnownIssue.LibraryDefect),
+        validation: rules([ValidationPlatform.UboAny], ValidationVerdict.Warning),
     },
 };
 
@@ -179,7 +179,7 @@ export const SEMANTIC_CASES: readonly EdgeCase[] = [
         'doc-validation-016',
         '$permissions=storage-access=()|camera=()',
         ['MODG-05', 'RES-07'],
-        rules(ADG_EXT, ValidationVerdict.Ok, KnownIssue.LibraryDefect),
+        rules(ADG_EXT, ValidationVerdict.Ok),
     ),
     network(
         'doc-validation-017',
@@ -206,7 +206,7 @@ export const SEMANTIC_CASES: readonly EdgeCase[] = [
         'doc-validation-020',
         '||baddomain.com^$app=org.example.*',
         ['MODG-05'],
-        rules(ADG_OS_LINUX, ValidationVerdict.Ok, KnownIssue.LibraryDefect),
+        rules(ADG_OS_LINUX, ValidationVerdict.Ok),
     ),
     network(
         'doc-validation-021',
@@ -270,7 +270,11 @@ export const SEMANTIC_CASES: readonly EdgeCase[] = [
         'doc-validation-030',
         '||example.com^$~first-party',
         ['ALIAS-01'],
-        rules([ValidationPlatform.AdgAny], ValidationVerdict.Error),
+        [
+            ...rules([ValidationPlatform.AdgAny, ...ADG_OS], ValidationVerdict.Error),
+            // The engine of the extension reads it as `$third-party`
+            ...rules([ValidationPlatform.AdgExtChrome], ValidationVerdict.Ok),
+        ],
     ),
     network(
         'doc-validation-031',
@@ -295,7 +299,17 @@ export const SEMANTIC_CASES: readonly EdgeCase[] = [
         '||example.com^$1p',
         ['ALIAS-01'],
         [
-            ...rules([ValidationPlatform.AdgAny], ValidationVerdict.Error, KnownIssue.LibraryDefect),
+            // The apps and the Safari converter read `$1p`, and the extension
+            // loads it as `$~third-party`
+            ...rules([
+                ValidationPlatform.AdgAny,
+                ...ADG_OS,
+                ValidationPlatform.AdgExtChrome,
+                ValidationPlatform.AdgExtFirefox,
+                ValidationPlatform.AdgExtChromeMv3,
+                ValidationPlatform.AdgCbIos,
+                ValidationPlatform.AdgCbSafari,
+            ], ValidationVerdict.Ok),
             ...rules([ValidationPlatform.UboAny], ValidationVerdict.Ok),
         ],
     ),
@@ -324,7 +338,7 @@ export const SEMANTIC_CASES: readonly EdgeCase[] = [
         'doc-validation-041',
         '||example.com^$redirect=%noopjs',
         ['ALIAS-03'],
-        rules([ValidationPlatform.UboAny], ValidationVerdict.Ok, KnownIssue.LibraryDefect),
+        rules([ValidationPlatform.UboAny], ValidationVerdict.Ok),
     ),
     network(
         'doc-validation-042',
@@ -372,7 +386,7 @@ export const SEMANTIC_CASES: readonly EdgeCase[] = [
         'doc-validation-049',
         '*$all,ipaddress=::,domain=~[::1]|~[::]',
         ['NET-16', 'RES-05'],
-        rules([ValidationPlatform.UboAny], ValidationVerdict.Ok, KnownIssue.LibraryDefect),
+        rules([ValidationPlatform.UboAny], ValidationVerdict.Ok),
     ),
     network(
         'doc-validation-050',
@@ -408,7 +422,7 @@ export const SEMANTIC_CASES: readonly EdgeCase[] = [
         'doc-validation-055',
         '*$permissions=compute-pressure=()',
         ['RES-07'],
-        rules([ValidationPlatform.UboAny], ValidationVerdict.Ok, KnownIssue.LibraryDefect),
+        rules([ValidationPlatform.UboAny], ValidationVerdict.Ok),
     ),
     network(
         'doc-validation-056',
@@ -420,7 +434,38 @@ export const SEMANTIC_CASES: readonly EdgeCase[] = [
         'doc-validation-057',
         '||example.com^$csp=script-src',
         ['MODG-07'],
-        rules([ValidationPlatform.UboAny], ValidationVerdict.Ok, KnownIssue.LibraryDefect),
+        [
+            ...rules([ValidationPlatform.UboAny, ValidationPlatform.AdgAny], ValidationVerdict.Ok),
+            ...rules([ValidationPlatform.AbpAny], ValidationVerdict.Error),
+        ],
+    ),
+    network(
+        'doc-validation-098',
+        '||example.com^$csp=upgrade-insecure-requests',
+        ['MODG-07'],
+        rules([ValidationPlatform.UboAny, ValidationPlatform.AdgAny], ValidationVerdict.Ok),
+    ),
+    network(
+        'doc-validation-099',
+        '||example.com^$app=Example App (x64).exe',
+        ['MODG-05'],
+        rules([ValidationPlatform.AdgOsWindows], ValidationVerdict.Ok),
+    ),
+    network(
+        'doc-validation-100',
+        '||example.com^$method=POST',
+        ['MODG-05'],
+        [
+            ...rules([ValidationPlatform.AdgExtChrome], ValidationVerdict.Ok),
+            ...rules([ValidationPlatform.AdgOsWindows], ValidationVerdict.Error),
+            ...rules([ValidationPlatform.UboAny], ValidationVerdict.Ok),
+        ],
+    ),
+    network(
+        'doc-validation-101',
+        '||example.com^$third-party,domain=~[::1]',
+        ['MODG-05'],
+        rules([ValidationPlatform.UboAny, ValidationPlatform.AdgAny], ValidationVerdict.Ok),
     ),
     network(
         'doc-validation-059',
@@ -486,8 +531,8 @@ export const SEMANTIC_CASES: readonly EdgeCase[] = [
         ['doc-validation-068', '$cookie=/a,b/', 'RES-02'],
         ['doc-validation-069', '$removeparam=/a,b/', 'RES-02'],
     ].map(([id, input, ...spec]) => network(id, input, spec, [
-        ...rules(ADG_OS, ValidationVerdict.Error, KnownIssue.LibraryDefect, 'escape'),
-        ...rules([ValidationPlatform.AdgExtChrome], ValidationVerdict.Warning, KnownIssue.LibraryDefect, 'escape'),
+        ...rules(ADG_OS, ValidationVerdict.Error, undefined, 'escape'),
+        ...rules([ValidationPlatform.AdgExtChrome], ValidationVerdict.Warning, undefined, 'escape'),
     ])),
     ...[
         ['doc-validation-071', '||1.2.3.4^$network'],
@@ -498,7 +543,7 @@ export const SEMANTIC_CASES: readonly EdgeCase[] = [
         id,
         input,
         ['RES-02'],
-        rules(ADG_OS, ValidationVerdict.Error, KnownIssue.LibraryDefect),
+        rules(ADG_OS, ValidationVerdict.Error),
     )),
     ...[
         ['doc-validation-075', '1.2.3.4$network'],
@@ -514,11 +559,11 @@ export const SEMANTIC_CASES: readonly EdgeCase[] = [
         '$Third-Party',
         ['MODG-09'],
         [
-            ...rules(ADG_OS, ValidationVerdict.Warning, KnownIssue.LibraryDefect, 'lower case'),
+            ...rules(ADG_OS, ValidationVerdict.Warning, undefined, 'lower case'),
             ...rules(
                 [ValidationPlatform.AdgExtChrome],
                 ValidationVerdict.Error,
-                KnownIssue.LibraryDefect,
+                undefined,
                 'case-sensitive',
             ),
         ],
@@ -530,7 +575,6 @@ export const SEMANTIC_CASES: readonly EdgeCase[] = [
         rules(
             [ValidationPlatform.AdgAny, ValidationPlatform.UboAny, ValidationPlatform.AbpAny],
             ValidationVerdict.Warning,
-            KnownIssue.LibraryDefect,
         ),
     ),
     {
@@ -548,13 +592,13 @@ export const SEMANTIC_CASES: readonly EdgeCase[] = [
         'doc-validation-086',
         '||example.com^$domain=a.com,domain=b.com',
         ['MODG-05'],
-        rules([ValidationPlatform.AdgAny], ValidationVerdict.Error, KnownIssue.LibraryDefect),
+        rules(ADG_OS, ValidationVerdict.Error),
     ),
     network(
         'doc-validation-087',
         '||example.com^$from=a.com,from=b.com',
         ['RES-07'],
-        rules([ValidationPlatform.AdgAny], ValidationVerdict.Error, KnownIssue.LibraryDefect),
+        rules(ADG_OS, ValidationVerdict.Error),
     ),
     {
         id: 'doc-validation-070',
@@ -592,7 +636,7 @@ export const SEMANTIC_CASES: readonly EdgeCase[] = [
         'doc-validation-090',
         '/example\\.com/$denyallow=example.com',
         ['RES-01'],
-        rules([ValidationPlatform.AdgAny], ValidationVerdict.Error, KnownIssue.LibraryDefect),
+        rules(ADG_OS, ValidationVerdict.Error),
     ),
     network(
         'doc-validation-091',
@@ -604,7 +648,8 @@ export const SEMANTIC_CASES: readonly EdgeCase[] = [
         'doc-validation-092',
         "||example.com^$csp=frame-src 'none',script",
         ['RES-03'],
-        rules([ValidationPlatform.AdgAny], ValidationVerdict.Error, KnownIssue.LibraryDefect),
+        // The documentation allows only a few modifiers next to `$csp`, but the products accept a request type
+        rules([ValidationPlatform.AdgAny, ...ADG_OS, ...ADG_EXT], ValidationVerdict.Ok),
     ),
     network(
         'doc-validation-093',

@@ -50,6 +50,13 @@ with the `abp-resource:` prefix are stored without the prefix because
 `googlesyndication-adsbygoogle.yml` keeps two domain-form aliases on the
 AdGuard entry for backward compatibility with AG-48910.
 
+In a uBlock Origin rule, a resource name can start with `%`, e.g.
+`$redirect=%noop.js`: uBlock Origin then redirects to a `data:` URL. The prefix
+is not a part of the name, so do not add names with `%` to the data. A lookup
+for a uBlock Origin platform removes exactly one `%`, a lookup for another
+platform keeps it, so the name is unknown there. A conversion to AdGuard drops
+the prefix, and a conversion to uBlock Origin leaves the modifier as it is.
+
 Each platform-specific entry is an object with the following fields:
 
 <!-- markdownlint-disable MD013 -->

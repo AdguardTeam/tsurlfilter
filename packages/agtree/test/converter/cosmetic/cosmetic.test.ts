@@ -196,27 +196,79 @@ const TO_ADG_ROWS: ConversionRow[] = [
     // Regex path and domain
     {
         actual: String.raw`/example\.org\/api\/v\d+/##.banner`,
-        expected: [String.raw`[$path=/\/api\/v\d+/]/example\.org/##.banner`],
+        expected: [String.raw`[$path=/\/api\/v\d+/]/example\.org$/##.banner`],
     },
     {
         actual: String.raw`/site\d+\.com\/shop/##.promo`,
-        expected: [String.raw`[$path=/\/shop/]/site\d+\.com/##.promo`],
+        expected: [String.raw`[$path=/\/shop/]/site\d+\.com$/##.promo`],
     },
     {
         actual: String.raw`/.*\.example\.org\/path/##.ad`,
-        expected: [String.raw`[$path=/\/path/]/.*\.example\.org/##.ad`],
+        expected: [String.raw`[$path=/\/path/]/.*\.example\.org$/##.ad`],
     },
     {
         actual: String.raw`/example\.(org|net)\/api\/v\d+/##.banner`,
-        expected: [String.raw`[$path=/\/api\/v\d+/]/example\.(org|net)/##.banner`],
+        expected: [String.raw`[$path=/\/api\/v\d+/]/example\.(org|net)$/##.banner`],
+    },
+    // Only the regular expressions of AdGuard apps have this syntax
+    {
+        actual: String.raw`/(?i)example\.org\/a++/##.ad`,
+        expected: [String.raw`[$path=/\/a++/]/(?i)example\.org$/##.ad`],
+    },
+    // Only the regular expressions of the browser extension have this syntax
+    {
+        actual: String.raw`/example\.org\/[^]*a/##.ad`,
+        expected: [String.raw`[$path=/\/[^]*a/]/example\.org$/##.ad`],
+    },
+    // The modifier removes a `\` before `[`, `]`, `,` and `\`
+    {
+        actual: String.raw`/example\.org\/a\[b\]\\c[\d]/##.ad`,
+        expected: [String.raw`[$path=/\/a\x5Bb\x5D\x5Cc[\d]/]/example\.org$/##.ad`],
+    },
+    {
+        actual: String.raw`/example\.org\/[^\[]/##.ad`,
+        expected: [String.raw`[$path=/\/[^\x5B]/]/example\.org$/##.ad`],
+    },
+    {
+        actual: String.raw`/example\.org\/a\\/##.ad`,
+        expected: [String.raw`[$path=/\/a\x5C/]/example\.org$/##.ad`],
+    },
+    {
+        actual: String.raw`/example\.org\/a{1\,2}/##.ad`,
+        expected: [String.raw`[$path=/\/a{1\,2}/]/example\.org$/##.ad`],
+    },
+    {
+        actual: String.raw`/example\.org\/a{1,2}b{3,4}/##.ad`,
+        expected: [String.raw`[$path=/\/a{1\,2}b{3\,4}/]/example\.org$/##.ad`],
+    },
+    // The domain list removes only the second `\`
+    {
+        actual: String.raw`/example\.org\/a\\,b/##.ad`,
+        expected: [String.raw`[$path=/\/a\,b/]/example\.org$/##.ad`],
+    },
+    // The modifier does not do it in a normal path
+    {
+        actual: String.raw`example.org/a\\b\,c##.ad`,
+        expected: [String.raw`[$path=/a\\b\,c]example.org##.ad`],
+    },
+    // The closing slash is not the start of a path
+    {
+        actual: String.raw`/foo|example\.org\\/##.ad`,
+        expected: [String.raw`/foo|example\.org\\/##.ad`],
+        shouldConvert: false,
     },
     // Regex and regular domains mixed
     {
         actual: String.raw`example.com,/example\.org\/api\/v\d+/##h1`,
         expected: [
-            String.raw`[$path=/\/api\/v\d+/]/example\.org/##h1`,
+            String.raw`[$path=/\/api\/v\d+/]/example\.org$/##h1`,
             'example.com##h1',
         ],
+    },
+    // The path of a normal domain is not a regular expression
+    {
+        actual: 'example.com/a(b##.ad',
+        expected: ['[$path=/a(b]example.com##.ad'],
     },
     // Path with special characters
     {
@@ -262,6 +314,12 @@ const TO_ADG_ROWS: ConversionRow[] = [
     {
         actual: 'example.com/path,example.org/path##.ad',
         expected: ['[$path=/path]example.com,example.org##.ad'],
+    },
+
+    // A path without a domain applies to every domain
+    {
+        actual: 'example.com/path,example.org/path,/path##.ad',
+        expected: ['[$path=/path]##.ad'],
     },
 
     // A single exception domain with a path is not converted
@@ -515,6 +573,43 @@ const TO_ADG_ROWS: ConversionRow[] = [
 ];
 
 const TO_ADG_ERRORS: ConversionErrorRow[] = [
+    // The path is only a part of a group
+    {
+        actual: String.raw`/(example\.org\/x)/##.ad`,
+        error: String.raw`Path of the regular expression cannot be separated: '/(example\.org\/x)/'`,
+    },
+    // The domain is a valid regular expression, the path is not
+    {
+        actual: String.raw`example.com,/example\.org\/x)/##.ad`,
+        error: String.raw`Path of the regular expression cannot be separated: '/example\.org\/x)/'`,
+    },
+    // The path is a valid regular expression, the domain is not
+    {
+        actual: String.raw`/(example\.org\/x/##.ad`,
+        error: String.raw`Path of the regular expression cannot be separated: '/(example\.org\/x/'`,
+    },
+    {
+        actual: String.raw`/+example\.org\/x/##.ad`,
+        error: String.raw`Path of the regular expression cannot be separated: '/+example\.org\/x/'`,
+    },
+    // The slash is in a character class, and the rest has syntax that is not in every regular expression engine
+    {
+        actual: String.raw`/(?<!www\.)example[.\/]org/##.ad`,
+        error: String.raw`Path of the regular expression cannot be separated: '/(?<!www\.)example[.\/]org/'`,
+    },
+    {
+        actual: String.raw`/(?i)example[.\/]org/##.ad`,
+        error: String.raw`Path of the regular expression cannot be separated: '/(?i)example[.\/]org/'`,
+    },
+    {
+        actual: String.raw`/^[a-z*+\/.]+$/##.ad`,
+        error: String.raw`Path of the regular expression cannot be separated: '/^[a-z*+\/.]+$/'`,
+    },
+    // `\,` is a comma, so the quantifier is not valid
+    {
+        actual: String.raw`/example{2\,1}\/x/##.ad`,
+        error: String.raw`Path of the regular expression cannot be separated: '/example{2\,1}\/x/'`,
+    },
     {
         actual: 'example.com/foo,~example.org##.ad',
         error: 'Path-in-domain syntax cannot be used with exception domains',

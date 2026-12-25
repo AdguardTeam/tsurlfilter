@@ -55,7 +55,7 @@ import {
     type SourceReference,
     type SyntaxMatrix,
 } from './syntax-matrix-types';
-import { GENERATED_DEFECTIVE_ROWS, PRODUCT_EXPECTATIONS, SUPPORT_DEFECT_ROWS } from './syntax-row-review';
+import { DATA_DEFECT_NAMES, PRODUCT_EXPECTATIONS } from './syntax-row-review';
 
 const PACKAGE = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const ALL_EDGE_CASES = [...EDGE_CASES, ...SEMANTIC_CASES, ...CONVERSION_CASES];
@@ -69,12 +69,19 @@ const VALIDATION_KIND: Partial<Record<GeneratedKind, ValidationKind>> = {
     [GeneratedKind.Scriptlet]: ValidationKind.Scriptlet,
     [GeneratedKind.Redirect]: ValidationKind.Redirect,
 };
-const RESOLVED_SUPPORT_NAMES = new Map([
-    ['SCRIPTLET-ubo-close-window', new Set(['window-close-if'])],
-    ['SCRIPTLET-ubo-trusted-replace-outbound-text', new Set(['trusted-replace-outbound-text'])],
-    ['SCRIPTLET-ubo-trusted-replace-node-text', new Set(['trusted-rpnt', 'replace-node-text', 'rpnt'])],
-    ['SCRIPTLET-ubo-googletagservices_gpt', new Set(['ubo-googletagservices_gpt.js'])],
+
+/**
+ * Names that the compatibility table of Scriptlets lists for uBlock Origin,
+ * but uBlock Origin has never had them.
+ */
+const MISTAKEN_SOURCE_NAMES = new Set([
+    'amazon-apstag',
+    'fingerprintjs3',
+    'google-analytics-ga',
+    'ubo-googletagservices_gpt',
+    'ubo-googletagservices_gpt.js',
 ]);
+
 /**
  * Reason shared by the cosmetic modifier rows without a semantic check.
  */
@@ -92,12 +99,12 @@ const MISSING_COVERAGE: Readonly<Record<string, string>> = {
     'PSEUDO-adg-if-not':
         'No check reports the removed name, because AGTree has no validator for element hiding rules.',
 };
-const EXTRA_DEFECTS = new Set([
-    'MOD-ubo-document-not-supported',
-    'SCRIPTLET-ubo-googletagservices_gpt',
-    'SNIPPET-abp-hide-if-graph-matches',
-    'SCRIPTLET-ubo-remove-cache-storage-item',
-]);
+
+/**
+ * Names in the "not supported" section of the uBlock Origin documentation that
+ * it documents elsewhere as modifiers. Only one of their meanings is excluded.
+ */
+const PARTLY_SUPPORTED_NAMES = new Set(['document', 'elemhide']);
 
 /**
  * Rejected rows whose error has no code yet.
@@ -251,7 +258,6 @@ const CURATED_VALIDATION: Readonly<Record<string, readonly ValidationExpectation
             kind: ValidationKind.Rule,
             platform: ValidationPlatform.AdgAny,
             verdict: ValidationVerdict.Error,
-            known: KnownIssue.LibraryDefect,
         },
     ],
     'DIA-02': [
@@ -260,6 +266,12 @@ const CURATED_VALIDATION: Readonly<Record<string, readonly ValidationExpectation
             platform: ValidationPlatform.AbpAny,
             verdict: ValidationVerdict.Ok,
         },
+    ],
+    'DIA-05': [
+        { kind: ValidationKind.Rule, platform: ValidationPlatform.AdgOsWindows, verdict: ValidationVerdict.Ok },
+    ],
+    'DIA-06': [
+        { kind: ValidationKind.Rule, platform: ValidationPlatform.UboAny, verdict: ValidationVerdict.Ok },
     ],
 };
 const EXPECTED_TEMPLATES: Readonly<Record<GeneratedKind, LayerExpectations>> = {
@@ -486,7 +498,7 @@ function generatedRows(
             name,
             dialect: 'ubo',
             src: [`UBO#${heading.anchor}`],
-            status: section === 'not-supported' && name !== 'elemhide' ? 'not-supported' : null,
+            status: section === 'not-supported' && !PARTLY_SUPPORTED_NAMES.has(name) ? 'not-supported' : null,
         });
     }
     section = '';
@@ -835,10 +847,21 @@ function dialectRejections(
  * @returns Whether to mark the expectation.
  */
 function hasSupportDefect(row: GeneratedRow, name: string): boolean {
-    if (!SUPPORT_DEFECT_ROWS.has(row.id) && !EXTRA_DEFECTS.has(row.id)) {
-        return false;
-    }
-    return !RESOLVED_SUPPORT_NAMES.get(row.id)?.has(name);
+    return DATA_DEFECT_NAMES.has(`${row.dialect} ${row.kind} ${name}`);
+}
+
+/**
+ * Gets the expected verdict of a documented name.
+ *
+ * @param row Generated row.
+ * @param name Documented name or alias.
+ *
+ * @returns Expected verdict in the source product.
+ */
+function documentedNameVerdict(row: GeneratedRow, name: string): ValidationVerdict {
+    return row.id.startsWith('SCRIPTLET-ubo-') && MISTAKEN_SOURCE_NAMES.has(name)
+        ? ValidationVerdict.Error
+        : ValidationVerdict.Ok;
 }
 
 /**
@@ -892,7 +915,8 @@ function generatedCase(row: GeneratedRow, index: number): CaseDraft {
             base.dialects = dialectRejections(UBO_DISABLED, `:${row.name}`);
         }
         if (['matches-media', 'matches-path'].includes(row.name)) {
-            base.roundTripKnown = KnownIssue.LibraryDefect;
+            // The AST has no field for the position of these pseudo-classes.
+            base.roundTripKnown = KnownIssue.V6Architecture;
         }
     } else if (row.kind === GeneratedKind.Scriptlet) {
         base.facts = {
@@ -927,7 +951,7 @@ function generatedCase(row: GeneratedRow, index: number): CaseDraft {
             kind: validationKind,
             name: row.name,
             platform: PLATFORM[row.dialect],
-            verdict: ValidationVerdict.Ok,
+            verdict: documentedNameVerdict(row, row.name),
             ...(hasSupportDefect(row, row.name) ? { known: KnownIssue.LibraryDefect } : {}),
         });
         for (const alias of row.aliases ?? []) {
@@ -935,7 +959,7 @@ function generatedCase(row: GeneratedRow, index: number): CaseDraft {
                 kind: validationKind,
                 name: alias,
                 platform: PLATFORM[row.dialect],
-                verdict: ValidationVerdict.Ok,
+                verdict: documentedNameVerdict(row, alias),
                 ...(hasSupportDefect(row, alias) ? { known: KnownIssue.LibraryDefect } : {}),
             });
         }
@@ -954,7 +978,6 @@ function generatedCase(row: GeneratedRow, index: number): CaseDraft {
                 kind: ValidationKind.Rule,
                 platform: PLATFORM[row.dialect],
                 verdict: ValidationVerdict.Error,
-                ...(EXTRA_DEFECTS.has(row.id) ? { known: KnownIssue.LibraryDefect } : {}),
             },
         ];
     }
@@ -1121,13 +1144,11 @@ function generatedDisposition(data: GeneratedRow): Disposition {
     if (MISSING_COVERAGE[data.id]) {
         return Disposition.SupportedMissingTest;
     }
-    if (EXTRA_DEFECTS.has(data.id)) {
-        return Disposition.SupportedDefective;
-    }
     if (data.status === 'not-supported') {
         return Disposition.IntentionallyUnsupported;
     }
-    return GENERATED_DEFECTIVE_ROWS.has(data.id)
+    const hasDataDefect = [data.name, ...(data.aliases ?? [])].some((name) => hasSupportDefect(data, name));
+    return hasDataDefect
         ? Disposition.SupportedDefective
         : Disposition.SupportedAndTested;
 }

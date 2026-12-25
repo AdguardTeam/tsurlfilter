@@ -7,49 +7,45 @@ import { RuleConversionError } from '../../errors/rule-conversion-error';
 import {
     type AnyCosmeticRule,
     type AnyRule,
+    CosmeticRuleType,
     ListItemNodeType,
     ListNodeType,
+    NodeType,
 } from '../../nodes';
 import { clone } from '../../utils/clone';
 import {
     ADG_PATH_MODIFIER,
-    CLOSE_SQUARE_BRACKET,
+    COMMA,
     ESCAPE_CHARACTER,
-    OPEN_SQUARE_BRACKET,
     REGEX_MARKER,
-    SLASH,
 } from '../../utils/constants';
+import { DomainPath } from '../../utils/domain-path';
+import { REGEX_END } from '../../utils/regexp';
+import { RegExpSyntax } from '../../utils/regexp-syntax';
 import { SYNTAX_ADG } from '../../utils/syntax-flags';
 import { createNodeConversionResult, type NodeConversionResult } from '../base-interfaces/conversion-result';
 
 /**
- * Finds the index of the first escaped forward slash (`\/`) in a regex string,
- * skipping character classes (`[...]`).
- *
- * @param str Regex content without outer `/` delimiters.
- *
- * @returns Index of the backslash in the first `\/` sequence, or -1 if not found.
+ * Matches a comma, which can be escaped.
  */
-function findFirstEscapedSlash(str: string): number {
-    let insideCharacterClass = false;
+const ANY_COMMA = /\\?,/g;
 
-    for (let i = 0; i < str.length; i += 1) {
-        if (str[i] === OPEN_SQUARE_BRACKET && !insideCharacterClass) {
-            insideCharacterClass = true;
-        } else if (str[i] === CLOSE_SQUARE_BRACKET && insideCharacterClass) {
-            insideCharacterClass = false;
-        } else if (
-            !insideCharacterClass
-            && str[i] === ESCAPE_CHARACTER
-            && i + 1 < str.length
-            && str[i + 1] === SLASH
-        ) {
-            return i;
-        }
-    }
+/**
+ * Matches the end of the domain in an HTML filtering rule, as `$` in the other rules. AdGuard apps do not find the `$$`
+ * after another `$`.
+ */
+const HTML_RULE_REGEX_END = '(?!.)';
 
-    return -1;
-}
+/**
+ * Escapes a regular expression of the domain list for the `$path` modifier, which removes the `\` before `[`, `]`, `,`
+ * and `\`, e.g. `/\/\[a\]/` is `$path=/\/\x5Ba\x5D/`.
+ *
+ * @param regex Regular expression between slashes.
+ *
+ * @returns Value of the modifier.
+ */
+const toPathValue = (regex: string): string => RegExpSyntax.encodeBrackets(RegExpSyntax.unescape(regex, COMMA))
+    .replace(ANY_COMMA, `${ESCAPE_CHARACTER}${COMMA}`);
 
 /**
  * Converts path-in-domain syntax to $path modifier.
@@ -60,7 +56,8 @@ function findFirstEscapedSlash(str: string): number {
  *
  * @returns Conversion result if path-in-domain syntax found, undefined otherwise.
  *
- * @throws RuleConversionError if conflicting $path modifier exists.
+ * @throws RuleConversionError if conflicting $path modifier exists, or if a regular expression cannot be divided into
+ * a domain and a path, e.g. `/(example\.org\/path)/`.
  */
 export function convertPathInDomainToModifier(
     rule: AnyCosmeticRule,
@@ -70,96 +67,9 @@ export function convertPathInDomainToModifier(
         return undefined;
     }
 
-    // Quick check: return early if no domain contains a path indicator.
-    // For non-regex domains, a path requires '/'.
-    // For regex domains, a path requires '\/' (escaped slash).
-    const hasAnyPath = rule.domains.children.some((domainItem) => {
-        const { value } = domainItem;
-        if (value.startsWith(REGEX_MARKER) && value.endsWith(REGEX_MARKER) && value.length > 1) {
-            return value.includes(ESCAPE_CHARACTER + SLASH);
-        }
-        return value.includes(SLASH);
-    });
+    const parts = rule.domains.children.map(({ value }) => DomainPath.split(value));
 
-    if (!hasAnyPath) {
-        return undefined;
-    }
-
-    const domainsWithPaths: Array<{
-        /**
-         * The domain value.
-         */
-        domain: string;
-        /**
-         * The path value.
-         */
-        path: string;
-        /**
-         * The exception value.
-         */
-        exception: boolean;
-    }> = [];
-    const domainsWithoutPaths: Array<{
-        /**
-         * The domain value.
-         */
-        domain: string;
-        /**
-         * The exception value.
-         */
-        exception: boolean;
-    }> = [];
-
-    rule.domains.children.forEach((domainItem) => {
-        const domainValue = domainItem.value;
-
-        // Check if domain is a regex pattern (starts and ends with /)
-        if (domainValue.startsWith(REGEX_MARKER) && domainValue.endsWith(REGEX_MARKER) && domainValue.length > 1) {
-            const inner = domainValue.slice(1, -1);
-            const splitIndex = findFirstEscapedSlash(inner);
-
-            if (splitIndex !== -1) {
-                // splitIndex points to the backslash in `\/`
-                // Domain part: everything before the backslash, wrapped in /
-                // Path part: from the slash onward (keeping the slash), wrapped in /
-                const domain = `${REGEX_MARKER}${inner.substring(0, splitIndex)}${REGEX_MARKER}`;
-                const path = `${REGEX_MARKER}${inner.substring(splitIndex)}${REGEX_MARKER}`;
-
-                domainsWithPaths.push({
-                    domain,
-                    path,
-                    exception: domainItem.exception,
-                });
-            } else {
-                domainsWithoutPaths.push({
-                    domain: domainValue,
-                    exception: domainItem.exception,
-                });
-            }
-        } else {
-            // Non-regex domain
-            const slashIndex = domainValue.indexOf(SLASH);
-
-            if (slashIndex !== -1) {
-                const domain = domainValue.substring(0, slashIndex);
-                const path = domainValue.substring(slashIndex); // includes leading /
-
-                // The path `/` is a part of every path, so the rule applies to all pages
-                domainsWithPaths.push({
-                    domain,
-                    path,
-                    exception: domainItem.exception,
-                });
-            } else {
-                domainsWithoutPaths.push({
-                    domain: domainValue,
-                    exception: domainItem.exception,
-                });
-            }
-        }
-    });
-
-    if (domainsWithPaths.length === 0) {
+    if (parts.every(({ path }) => path === undefined)) {
         return undefined;
     }
 
@@ -201,22 +111,13 @@ export function convertPathInDomainToModifier(
      * domains. When `path` is provided, the rule is marked as AdGuard syntax
      * and a `$path` modifier is appended.
      *
-     * @param domainItems Domains to attach to the cloned rule.
+     * @param domains Domains to attach to the cloned rule. None of them is an exception.
      * @param path Optional path value for the `$path` modifier.
      *
      * @returns The cloned rule with the attached domains.
      */
     const buildRuleWithDomains = (
-        domainItems: Array<{
-            /**
-             * The domain value.
-             */
-            domain: string;
-            /**
-             * The exception value.
-             */
-            exception: boolean;
-        }>,
+        domains: readonly string[],
         path?: string,
     ): AnyCosmeticRule => {
         const convertedRule = clone(ruleWithoutDomains) as AnyCosmeticRule;
@@ -224,10 +125,10 @@ export function convertPathInDomainToModifier(
         convertedRule.domains = {
             type: ListNodeType.DomainList,
             separator: originalDomains.separator,
-            children: domainItems.map((d) => ({
+            children: domains.map((value) => ({
                 type: ListItemNodeType.Domain,
-                value: d.domain,
-                exception: d.exception,
+                value,
+                exception: false,
             })),
         };
 
@@ -244,7 +145,7 @@ export function convertPathInDomainToModifier(
                 };
             } else {
                 convertedRule.modifiers = {
-                    type: 'ModifierList',
+                    type: NodeType.ModifierList,
                     children: [pathModifier],
                 };
             }
@@ -253,23 +154,38 @@ export function convertPathInDomainToModifier(
         return convertedRule;
     };
 
-    // Group domains by path
-    const pathGroups = new Map<string, Array<{
-        /**
-         * The domain value.
-         */
-        domain: string;
-        /**
-         * The exception value.
-         */
-        exception: boolean;
-    }>>();
+    const isHtmlRule = rule.type === CosmeticRuleType.HtmlFilteringRule;
 
-    domainsWithPaths.forEach(({ domain, path, exception }) => {
-        if (!pathGroups.has(path)) {
-            pathGroups.set(path, []);
+    // Group domains by the value of the `$path` modifier
+    const pathGroups = new Map<string, string[]>();
+    const domainsWithoutPaths: string[] = [];
+
+    parts.forEach(({ domain: host, path }, index) => {
+        const domain = isHtmlRule
+            ? host.replace(`${REGEX_END}${REGEX_MARKER}`, `${HTML_RULE_REGEX_END}${REGEX_MARKER}`)
+            : host;
+
+        if (path === undefined) {
+            domainsWithoutPaths.push(domain);
+            return;
         }
-        pathGroups.get(path)!.push({ domain, exception });
+
+        const { value } = originalDomains.children[index];
+        const isRegex = DomainPath.isRegex(value);
+
+        if (isRegex && !DomainPath.hasValidParts(value)) {
+            throw new RuleConversionError(`Path of the regular expression cannot be separated: '${value}'`);
+        }
+
+        const pathValue = isRegex ? toPathValue(path) : path;
+        const group = pathGroups.get(pathValue);
+
+        if (!group || domain === '') {
+            // A path without a domain applies to every domain
+            pathGroups.set(pathValue, [domain]);
+        } else {
+            group.push(domain);
+        }
     });
 
     // If all domains have the same path and there are no domains without paths,

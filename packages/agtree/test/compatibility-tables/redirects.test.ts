@@ -61,6 +61,28 @@ describe('Redirects Compatibility Table', () => {
         expect(redirectsCompatibilityTable.queryAll('nonexistent', Platform.AdgExtAny)).toEqual([]);
     });
 
+    it.each([
+        ['%noopjs', Platform.UboExtChrome, true],
+        ['%noop.js:100', Platform.UboAny, true],
+        // uBlock Origin removes only one `%`
+        ['%%noopjs', Platform.UboAny, false],
+        // other products do not have the prefix
+        ['%noopjs', Platform.AdgExtChrome, false],
+        ['%noopjs', Platform.AdgAny, false],
+        ['%noopjs', Platform.AbpAny, false],
+    ])('looks up %s for %s: %s', (name, platform, isSupported) => {
+        const context = new ValidationContext();
+        redirectsCompatibilityTable.validate(name, context, platform);
+
+        expect(redirectsCompatibilityTable.supports(name, platform)).toBe(isSupported);
+        expect(redirectsCompatibilityTable.query(name, platform) !== null).toBe(isSupported);
+        expect(context.valid).toBe(isSupported);
+    });
+
+    it('does not overflow the stack with a long prefix', () => {
+        expect(redirectsCompatibilityTable.supports(`${'%'.repeat(100_000)}noopjs`, Platform.UboAny)).toBe(false);
+    });
+
     describe('redirectsCompatibilityTable.validate', () => {
         it('valid redirect passes', () => {
             const ctx = new ValidationContext();

@@ -49,6 +49,7 @@ import {
 } from '../../utils/constants';
 import { isExtendedCssPseudoClass, startsWithName } from '../../utils/extended-css-pseudo-classes';
 import { RegExpUtils } from '../../utils/regexp';
+import { AdgAttributeSelectors } from '../../utils/special-attributes';
 import { SPECIAL_PSEUDO_CLASS_NAMES } from '../../utils/special-pseudo-classes';
 import { SYNTAX_ABP, SYNTAX_ADG, SYNTAX_UBO } from '../../utils/syntax-flags';
 import { createNodeConversionResult, type NodeConversionResult } from '../base-interfaces/conversion-result';
@@ -67,19 +68,6 @@ import { UboTextArgument } from './ubo-text-argument';
 const UboPseudoClasses = {
     HasText: 'has-text',
     MinTextLength: 'min-text-length',
-} as const;
-
-/**
- * Supported special attribute selectors from AdGuard.
- *
- * Note: If new pseudo-classes are added here, ensure to update
- * the set and logic in the converter methods accordingly.
- */
-const AdgAttributeSelectors = {
-    MaxLength: 'max-length',
-    MinLength: 'min-length',
-    TagContent: 'tag-content',
-    Wildcard: 'wildcard',
 } as const;
 
 /**

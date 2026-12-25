@@ -17,7 +17,7 @@ import { COLON, NEWLINE, SPACE } from '../utils/constants';
 import { SOURCE_DATA_ERROR_PREFIX, VALIDATION_ERROR_PREFIX } from '../validator/constants';
 
 import { CompatibilityTableBase } from './base';
-import { type Platform } from './platform';
+import { type Platform, ProductCode } from './platform';
 import { redirectsCompatibilityTableData } from './redirects-compatibility-table-data';
 import { type RedirectDataSchema } from './schemas';
 import { type ValidationContext } from './validators/types';
@@ -26,21 +26,34 @@ const ABP_RESOURCE_PREFIX = 'abp-resource:';
 const ABP_RESOURCE_PREFIX_LENGTH = ABP_RESOURCE_PREFIX.length;
 
 /**
+ * Prefix of a resource name with which uBlock Origin redirects to a `data:` URL.
+ */
+export const UBO_DATA_URL_PREFIX = '%';
+
+/**
  * Normalizes the redirect name.
  *
- * Strips the ABP resource prefix and the `:[integer]` priority suffix.
+ * Strips the ABP resource prefix and the `:[integer]` priority suffix. For uBlock Origin, it strips one `%` first,
+ * because other products do not know this prefix.
  * Shared by {@link RedirectsCompatibilityTable} and the modifier table's
  * redirect resource validation.
  *
  * @param name Redirect name to normalize.
+ * @param platform Platform of the lookup.
  *
  * @returns Normalized redirect name.
  *
  * @example
  * redirectNameNormalizer('abp-resource:my-resource') // => 'my-resource'
  * redirectNameNormalizer('noop.js:99') // => 'noop.js'
+ * redirectNameNormalizer('%noop.js', Platform.UboAny) // => 'noop.js'
+ * redirectNameNormalizer('%noop.js', Platform.AdgAny) // => '%noop.js'
  */
-export const redirectNameNormalizer = (name: string): string => {
+export const redirectNameNormalizer = (name: string, platform?: Platform): string => {
+    if (platform?.product === ProductCode.Ubo && name.startsWith(UBO_DATA_URL_PREFIX)) {
+        return redirectNameNormalizer(name.slice(UBO_DATA_URL_PREFIX.length));
+    }
+
     // Remove ABP resource prefix, if present
     if (name.startsWith(ABP_RESOURCE_PREFIX)) {
         return name.slice(ABP_RESOURCE_PREFIX_LENGTH);

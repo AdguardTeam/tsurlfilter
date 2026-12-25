@@ -7,8 +7,12 @@ import { describe, expect, test } from 'vitest';
 import { parseModifier } from '../../src/ast-utils/parsing';
 import { Platform } from '../../src/compatibility-tables';
 import { modifiersCompatibilityTable } from '../../src/compatibility-tables/modifiers';
+import { PlatformSpecific, PlatformType, ProductCode } from '../../src/compatibility-tables/platform';
+import { SpecificPlatform } from '../../src/compatibility-tables/platform-compat';
+import { validate } from '../../src/compatibility-tables/validators';
 import { ValidationContext } from '../../src/compatibility-tables/validators/validation-context';
 import { modifierValidator } from '../../src/validator';
+import { VALIDATION_ERROR_PREFIX } from '../../src/validator/constants';
 
 /**
  * Rejected modifier.
@@ -34,6 +38,26 @@ interface InvalidModifierRow {
      * Data of the first compatibility table issue.
      */
     data?: Record<string, unknown>;
+}
+
+/**
+ * Modifier that is accepted with a warning.
+ */
+interface WarnedModifierRow {
+    /**
+     * Modifier text.
+     */
+    raw: string;
+
+    /**
+     * Warning of the public validator.
+     */
+    warn: string;
+
+    /**
+     * Message id of the compatibility table issue.
+     */
+    issue: string;
 }
 
 /**
@@ -65,6 +89,11 @@ interface ModifierGroup {
      * Accepted modifiers.
      */
     valid?: string[];
+
+    /**
+     * Modifiers that are accepted with a warning.
+     */
+    warned?: WarnedModifierRow[];
 
     /**
      * Rejected modifiers.
@@ -216,6 +245,134 @@ const GROUPS: ModifierGroup[] = [
             'cookie',
             'removeparam',
         ],
+    },
+    {
+        name: 'AdGuard, permissions separators',
+        platform: Platform.AdgOsWindows,
+        valid: [
+            'permissions=storage-access=()|camera=()',
+            // the adblockers do not check the directive names
+            'permissions=private-state-token-issuance=()',
+            String.raw`permissions=camera=()\, geolocation=()`,
+            'permissions=geolocation=("https://example.com/?a=b")',
+        ],
+        invalid: [
+            { raw: 'permissions=camera=self', error: 'Value is invalid for the modifier' },
+            { raw: 'permissions=camera', error: 'Invalid Permissions-Policy directive for the modifier' },
+        ],
+    },
+    {
+        name: 'uBlock Origin, IPv6 addresses in domain lists',
+        platform: Platform.UboExtFirefox,
+        valid: ['domain=~[::1]|~[::]', 'to=[2001:db8::1]', 'denyallow=[::1]'],
+        invalid: [
+            { raw: 'domain=[::zz]', error: 'Invalid values for the modifier' },
+            { raw: 'domain=::1', error: 'Invalid values for the modifier' },
+        ],
+    },
+    ...[
+        Platform.AdgOsWindows,
+        Platform.AdgOsAny,
+        Platform.AdgExtChrome,
+        Platform.AdgExtAny,
+        Platform.AdgExtChromeMv3,
+        Platform.AdgCbAndroid,
+        Platform.AdgCbIos,
+        Platform.AdgCbSafari,
+        Platform.AdgCbAny,
+        Platform.AdgAny,
+        Platform.UboExtFirefox,
+        Platform.UboAny,
+        ...Object.values(PlatformSpecific)
+            .filter((browser) => browser.endsWith('_mv3'))
+            .map((browser) => new Platform(ProductCode.Ubo, PlatformType.Ext, browser)),
+        Platform.AbpExtChrome,
+        Platform.AbpExtChromeMv3,
+    ].map((platform) => {
+        const isApp = platform.type === PlatformType.Os;
+        const isSafari = platform === Platform.AdgCbIos || platform === Platform.AdgCbSafari;
+        // They use the regular expressions of JavaScript as they are
+        const isBrowser = isSafari
+            || (platform.product === ProductCode.Adg && platform.type === PlatformType.Ext);
+        const isUboLite = platform.product === ProductCode.Ubo && platform.specific?.endsWith('_mv3') === true;
+        const isUbo = platform.product === ProductCode.Ubo && !isUboLite;
+        // Not the content blocker of Android, uBlock Origin Lite and Adblock Plus
+        const hasRegexps = isApp || isBrowser || isUbo || platform === Platform.AdgAny;
+        const hasWildcard = hasRegexps && !isUbo && !isSafari;
+
+        const values: [string, boolean][] = [
+            ['EXAMPLE.org', true],
+            ['example.*', !isUboLite],
+            ['~example.*', !isUboLite],
+            ['*', hasWildcard],
+            ['~*', hasWildcard],
+            ['*.example.org', isApp],
+            ['*.example.*', isApp],
+            ['/a', false],
+            ['/a/', hasRegexps],
+            ['/[/', false],
+            [String.raw`/a\/b/`, hasRegexps],
+            [String.raw`/(a\|b)/`, hasRegexps],
+            // AdGuard apps and uBlock Origin end the regular expression at an unescaped `/`
+            ['/a/b/', isBrowser],
+            ['//a/', isBrowser],
+            // The apps look only at the character before it
+            [String.raw`/a\\/b/`, hasRegexps && !isUbo],
+            // They divide the list at an unescaped `|`
+            ['/(a|b)/', isBrowser || isUbo],
+            ['/|a/', isBrowser || isUbo],
+            // They have another syntax
+            ['/(?i)a/', isApp],
+            // The products read `\|` as `|`, which cannot be repeated, also after another `\`
+            [String.raw`/a\|*b/`, false],
+            [String.raw`/a\\|*b/`, hasRegexps],
+            // The apps read `\$` and `\,` in the same way
+            [String.raw`/^\$?a/`, isBrowser || isUbo],
+            [String.raw`/a{2\,1}/`, isBrowser || isUbo],
+        ];
+        const accepted = values.filter(([, isValid]) => isValid).map(([value]) => value);
+        // Only new versions of Safari have them
+        const warned = isSafari ? accepted.filter((value) => value.startsWith('/')) : [];
+
+        return {
+            name: `${platform.toHumanReadable()}, items of a domain list`,
+            platform,
+            valid: accepted.filter((value) => !warned.includes(value)).map((value) => `domain=${value}`),
+            warned: warned.map((value) => ({
+                raw: `domain=example.com|${value}|~/a/`,
+                warn: `${VALIDATION_ERROR_PREFIX.SAFARI_DOMAIN_REGEXP}: 'domain': '${value}', '/a/'`,
+                issue: 'DOMAIN_REGEXP_IN_SAFARI',
+            })),
+            invalid: values.filter(([, isValid]) => !isValid).map(([value]) => ({
+                raw: `domain=example.com|${value}`,
+                error: `Invalid values for the modifier: 'domain': '${value.replace(/^~/, '')}'`,
+            })),
+        };
+    }),
+    ...[Platform.AdgOsWindows, Platform.AdgExtChrome, Platform.UboExtFirefox].map((platform) => ({
+        name: `${platform.toHumanReadable()}, letter case that the product ignores`,
+        platform,
+        valid: [
+            'denyallow=EXAMPLE.org',
+            "csp=SCRIPT-SRC 'none'",
+            "csp=Script-Src 'self'; UPGRADE-INSECURE-REQUESTS",
+        ],
+        invalid: [
+            { raw: "csp=SCRIPT 'none'", error: 'Invalid CSP directives for the modifier: \'csp\': "SCRIPT"' },
+            {
+                raw: 'csp="SCRIPT-SRC" \'none\'',
+                error: "CSP directives should not be quoted for the modifier: 'csp': 'SCRIPT-SRC'",
+            },
+        ],
+    })),
+    {
+        name: 'Adblock Plus, $csp directive without a value',
+        platform: Platform.AbpExtChrome,
+        valid: ["csp=SCRIPT-SRC 'none'"],
+        invalid: [{
+            raw: 'csp=SCRIPT-SRC',
+            error: "No CSP value for the modifier and the directive: 'csp': 'SCRIPT-SRC'",
+        }],
     },
     {
         name: 'AdGuard, value required in blocking rules only',
@@ -486,9 +643,18 @@ const GROUPS: ModifierGroup[] = [
             'app=Example.exe',
             'app=Example2.exe',
             'app=com.test_example.app',
+            'app=com.example.*',
+            'app=com.ad*',
+            'app=org.example.app|org.example.*|/org\\.example\\.[a-z]+/',
+            String.raw`app=/^org\.example\.app$\|^org\.example\.[ab].*/`,
             'app=~com.test_example.app',
             'app=Example.exe|com.example.app',
             'app=Example.exe|~com.example.app|com.example.osx',
+            // the products use the text as it is
+            'app=Example App (x64).exe|~example-helper+.exe',
+            'app=com.example..app|Exam[le.exe',
+            'app=/usr/bin/a(b|a(b/',
+            String.raw`app=Example\,App.exe|com.example.app`,
         ],
         invalid: [
             {
@@ -534,30 +700,18 @@ const GROUPS: ModifierGroup[] = [
                 data: { message: 'Exception marker cannot be followed by whitespace' },
             },
             {
-                raw: 'app=Example.exe|com.example..app',
-                error: "Invalid values for the modifier: 'app': 'com.example..app'",
+                raw: 'app=com.example.app|Example,exe',
+                error: "Invalid values for the modifier: 'app': 'Example,exe'",
                 issue: 'INVALID_APP_LIST_VALUES',
-                data: { values: ['com.example..app'] },
+                data: { values: ['Example,exe'] },
             },
-            {
-                raw: 'app=Exam[le.exe|com.example.app|Example,exe|Example exe',
-                error: "Invalid values for the modifier: 'app': 'Exam[le.exe', 'Example,exe', 'Example exe'",
+            // a wildcard is allowed only at the end
+            ...['*', '*.example', 'com.*.music'].map((name) => ({
+                raw: `app=Example.exe|${name}`,
+                error: `Invalid values for the modifier: 'app': '${name}'`,
                 issue: 'INVALID_APP_LIST_VALUES',
-                data: { values: ['Exam[le.exe', 'Example,exe', 'Example exe'] },
-            },
-            // due to $app restrictions: no wildcard tld
-            {
-                raw: 'app=Example.*',
-                error: "Invalid values for the modifier: 'app': 'Example.*'",
-                issue: 'INVALID_APP_LIST_VALUES',
-                data: { values: ['Example.*'] },
-            },
-            {
-                raw: 'app=Example.exe|com.example.*',
-                error: "Invalid values for the modifier: 'app': 'com.example.*'",
-                issue: 'INVALID_APP_LIST_VALUES',
-                data: { values: ['com.example.*'] },
-            },
+                data: { values: [name] },
+            })),
         ],
     },
     {
@@ -618,7 +772,7 @@ const GROUPS: ModifierGroup[] = [
                 issue: 'INVALID_METHOD_LIST_VALUES',
                 data: { values: ['disconnect'] },
             },
-            // despite the method is matched case-insensitively, the value should be lowercased
+            // the apps accept only lower case
             {
                 raw: 'method=GET',
                 error: "Invalid values for the modifier: 'method': 'GET'",
@@ -774,7 +928,7 @@ const GROUPS: ModifierGroup[] = [
             },
             {
                 raw: "csp='child-src' 'none'",
-                error: "CSP directives should no be quoted for the modifier: 'csp': 'child-src'",
+                error: "CSP directives should not be quoted for the modifier: 'csp': 'child-src'",
                 issue: 'CSP_DIRECTIVE_QUOTED',
                 data: { directive: 'child-src' },
             },
@@ -789,6 +943,47 @@ const GROUPS: ModifierGroup[] = [
                 error: 'Value is invalid for the modifier: \'csp\': "child-src \'none\'; ; worker-src \'none\'"',
                 issue: 'EMPTY_CSP_DIRECTIVE',
             },
+        ],
+    },
+    ...[Platform.AdgOsWindows, Platform.AdgExtChrome, Platform.UboExtChrome, Platform.AbpExtChrome].map((platform) => ({
+        name: `${platform.toHumanReadable()}, CSP directives that send reports`,
+        platform,
+        exactError: true,
+        invalid: ['report-uri', 'report-to', 'report-uri /csp', 'Report-To /csp'].map((value) => {
+            const [directive] = value.split(' ');
+            return {
+                raw: `csp=${value}`,
+                error: `CSP directive that sends reports is forbidden for the modifier: 'csp': '${directive}'`,
+                issue: 'FORBIDDEN_CSP_DIRECTIVE',
+                data: { directive },
+            };
+        }),
+    })),
+    ...[Platform.AdgAny, Platform.AdgExtChrome, Platform.UboExtChrome].map((platform) => ({
+        name: `${platform.toHumanReadable()}, CSP directives that send reports, after a comma`,
+        platform,
+        exactError: true,
+        valid: [String.raw`csp=script-src 'self'\, report-uris`, 'csp=img-src https://example.com/report-uri'],
+        invalid: [
+            [String.raw`csp=script-src 'self'\, report-uri /x`, 'report-uri'],
+            [String.raw`csp=script-src 'self'\,Report-To x`, 'Report-To'],
+        ].map(([raw, directive]) => ({
+            raw,
+            error: `CSP directive that sends reports is forbidden for the modifier: 'csp': '${directive}'`,
+            issue: 'FORBIDDEN_CSP_DIRECTIVE',
+            data: { directive },
+        })),
+    })),
+    {
+        name: 'AdGuard apps, CSP directives that send reports, after a comma',
+        platform: Platform.AdgOsWindows,
+        valid: [String.raw`csp=script-src 'self'\, report-uri /x`],
+    },
+    {
+        name: 'Adblock Plus, CSP directives without a value',
+        platform: Platform.AbpExtChrome,
+        exactError: true,
+        invalid: [
             {
                 raw: 'csp=script-src',
                 error: "No CSP value for the modifier and the directive: 'csp': 'script-src'",
@@ -804,6 +999,54 @@ const GROUPS: ModifierGroup[] = [
         ],
     },
     {
+        name: 'AdGuard apps, values that the products accept',
+        platform: Platform.AdgOsWindows,
+        valid: [
+            'csp=script-src',
+            'csp=upgrade-insecure-requests',
+            "csp=child-src 'none'; frame-src; worker-src 'none'",
+            'domain=~[::1]|~[::]',
+        ],
+        invalid: [{ raw: 'domain=[::zz]', error: 'Invalid values for the modifier' }],
+    },
+    {
+        name: 'AdGuard browser extension, values that the product accepts',
+        platform: Platform.AdgExtChrome,
+        valid: [
+            'csp=upgrade-insecure-requests',
+            'domain=[::1]',
+            'method=POST|Get|Trace',
+        ],
+        invalid: [{ raw: 'method=DISCONNECT', error: 'Invalid values for the modifier' }],
+    },
+    {
+        name: 'uBlock Origin, methods',
+        platform: Platform.UboExtChrome,
+        valid: [
+            'method=connect|delete|get|head|options|patch|post|put',
+            'method=~CONNECT|~get',
+        ],
+        invalid: [
+            { raw: 'method=Post', error: 'Invalid values for the modifier' },
+            { raw: 'method=trace', error: 'Invalid values for the modifier' },
+        ],
+    },
+    {
+        name: 'AdGuard apps, methods',
+        platform: Platform.AdgOsWindows,
+        valid: ['method=connect|delete|get|head|options|patch|post|put|trace'],
+        invalid: [
+            { raw: 'method=TRACE', error: 'Invalid values for the modifier' },
+            { raw: 'method=GET', error: 'Invalid values for the modifier' },
+        ],
+    },
+    {
+        name: 'Adblock Plus, IPv6 address in a domain list',
+        platform: Platform.AbpExtChrome,
+        valid: ['domain=~[::1]|~[::]'],
+        invalid: [{ raw: 'domain=[::zz]', error: 'Invalid values for the modifier' }],
+    },
+    {
         name: 'AdGuard, valid permissions',
         platform: Platform.AdgOsWindows,
         exceptions: [true],
@@ -812,12 +1055,16 @@ const GROUPS: ModifierGroup[] = [
             'permissions=fullscreen=*',
             'permissions=autoplay=()',
             'permissions=geolocation=(self)',
+            'permissions=geolocation=(SELF)',
             'permissions=geolocation=(self "https://example.com")',
             'permissions=geolocation=("https://example.com" "https://*.example.com")',
             'permissions=geolocation=("https://example.com"  "https://*.example.com")',
             // multiple permissions
             'permissions=storage-access=()\\, camera=()',
             'permissions=join-ad-interest-group=()\\, run-ad-auction=()\\, browsing-topics=()',
+            'permissions=ch-ua-wow64=()',
+            // AdGuard apps do not read this `$` as the start of the modifiers
+            'permissions=camera=("https://example.com/$")',
         ],
     },
     {
@@ -826,8 +1073,14 @@ const GROUPS: ModifierGroup[] = [
         exactError: true,
         invalid: [
             {
-                raw: 'permissions=wi-fi=()',
-                error: "Invalid Permissions-Policy directive for the modifier: 'permissions': 'wi-fi'",
+                raw: 'permissions=Wi Fi=()',
+                error: "Invalid Permissions-Policy directive for the modifier: 'permissions': 'Wi Fi'",
+                issue: 'INVALID_PERMISSIONS_VALUE',
+                data: { message: 'Invalid permission directive' },
+            },
+            {
+                raw: 'permissions=wi_fi=()',
+                error: "Invalid Permissions-Policy directive for the modifier: 'permissions': 'wi_fi'",
                 issue: 'INVALID_PERMISSIONS_VALUE',
                 data: { message: 'Invalid permission directive' },
             },
@@ -855,7 +1108,7 @@ const GROUPS: ModifierGroup[] = [
             {
                 raw: 'permissions=autoplay=("*")',
                 // eslint-disable-next-line max-len
-                error: "Origins in the value is invalid for the modifier and the directive: 'permissions': 'autoplay': '*'",
+                error: "Origins in the value are invalid for the modifier and the directive: 'permissions': 'autoplay': '*'",
                 issue: 'INVALID_PERMISSIONS_VALUE',
                 data: { message: 'Invalid origin URL' },
             },
@@ -907,16 +1160,45 @@ const GROUPS: ModifierGroup[] = [
                 data: { message: 'Double quotes should be used for origins' },
             },
             {
+                raw: 'permissions=autoplay=("https://example.com""https://example.org")',
+                // eslint-disable-next-line max-len
+                error: 'Origins in the value are invalid for the modifier and the directive: \'permissions\': \'autoplay\': \'https://example.com""https://example.org\'',
+                issue: 'INVALID_PERMISSIONS_VALUE',
+                data: { message: 'Invalid origin URL' },
+            },
+            {
+                raw: 'permissions=autoplay=(\t"https://example.com")',
+                // eslint-disable-next-line max-len
+                error: 'Double quotes should be used for origins in the value of the modifier: \'permissions\': \'autoplay\': \'\t"https://example.com"\'',
+                issue: 'INVALID_PERMISSIONS_VALUE',
+                data: { message: 'Double quotes should be used for origins' },
+            },
+            {
+                // Only a space can be between two origins
+                raw: 'permissions=autoplay=("https://example.com"\t"https://example.org")',
+                // eslint-disable-next-line max-len
+                error: 'Origins in the value are invalid for the modifier and the directive: \'permissions\': \'autoplay\': \'https://example.com"\t"https://example.org\'',
+                issue: 'INVALID_PERMISSIONS_VALUE',
+                data: { message: 'Invalid origin URL' },
+            },
+            {
+                raw: 'permissions=autoplay=("https://example.com\t")',
+                // eslint-disable-next-line max-len
+                error: "Origins in the value are invalid for the modifier and the directive: 'permissions': 'autoplay': 'https://example.com\t'",
+                issue: 'INVALID_PERMISSIONS_VALUE',
+                data: { message: 'Invalid origin URL' },
+            },
+            {
                 raw: 'permissions=autoplay=("hello" "https://example.com")',
                 // eslint-disable-next-line max-len
-                error: "Origins in the value is invalid for the modifier and the directive: 'permissions': 'autoplay': 'hello'",
+                error: "Origins in the value are invalid for the modifier and the directive: 'permissions': 'autoplay': 'hello'",
                 issue: 'INVALID_PERMISSIONS_VALUE',
                 data: { message: 'Invalid origin URL' },
             },
             {
                 raw: 'permissions=autoplay=("hello" "world")',
                 // eslint-disable-next-line max-len
-                error: "Origins in the value is invalid for the modifier and the directive: 'permissions': 'autoplay': 'hello', 'world'",
+                error: "Origins in the value are invalid for the modifier and the directive: 'permissions': 'autoplay': 'hello', 'world'",
                 issue: 'INVALID_PERMISSIONS_VALUE',
                 data: { message: 'Invalid origin URL' },
             },
@@ -949,7 +1231,7 @@ const GROUPS: ModifierGroup[] = [
             {
                 raw: 'permissions=autoplay=("()" self)',
                 // eslint-disable-next-line max-len
-                error: "Origins in the value is invalid for the modifier and the directive: 'permissions': 'autoplay': '()'",
+                error: "Origins in the value are invalid for the modifier and the directive: 'permissions': 'autoplay': '()'",
                 issue: 'INVALID_PERMISSIONS_VALUE',
                 data: { message: 'Invalid origin URL' },
             },
@@ -958,6 +1240,24 @@ const GROUPS: ModifierGroup[] = [
                 error: 'Unescaped comma in the value is not allowed for the modifier: \'permissions\': \'geolocation=("https://example.com", "https://*.example.com")\'',
                 issue: 'INVALID_PERMISSIONS_VALUE',
                 data: { message: 'Unescaped comma in permission' },
+            },
+            // the wrong policy is reported, not the last one
+            {
+                raw: 'permissions=Autoplay=*|camera=()',
+                error: "Invalid Permissions-Policy directive for the modifier: 'permissions': 'Autoplay'",
+                issue: 'INVALID_PERMISSIONS_VALUE',
+                data: { message: 'Invalid permission directive', permission: 'Autoplay=*' },
+            },
+            {
+                raw: 'permissions=usb=()|midi=(),x|hid=()',
+                error: "Unescaped comma in the value is not allowed for the modifier: 'permissions': 'midi=(),x'",
+                issue: 'INVALID_PERMISSIONS_VALUE',
+                data: { message: 'Unescaped comma in permission', permission: 'midi=(),x' },
+            },
+            {
+                raw: 'permissions=camera=("https://example.com/$a")',
+                error: `${VALIDATION_ERROR_PREFIX.DOLLAR_SIGN}: 'permissions'`,
+                issue: `${VALIDATION_ERROR_PREFIX.DOLLAR_SIGN}: 'permissions'`,
             },
             {
                 raw: 'permissions=storage-access=()\\, \\, camera=()',
@@ -998,6 +1298,7 @@ const GROUPS: ModifierGroup[] = [
                 raw: 'referrerpolicy=no-origin',
                 error: "Invalid Referrer-Policy directive for the modifier: 'referrerpolicy': 'no-origin'",
                 issue: 'INVALID_REFERRER_POLICY_DIRECTIVE',
+                data: { value: 'no-origin' },
             },
             // non-latin "o" in "origin"
             {
@@ -1460,6 +1761,7 @@ const RUNS = GROUPS.flatMap((group) => (group.exceptions ?? [undefined]).map((is
 describe('modifier validation', () => {
     describe.each(RUNS.map((run) => [run.title, run] as const))('%s', (_title, { group, isException }) => {
         const { platform, exactError, valid = [] } = group;
+        const warned = (group.warned ?? []).map((row) => [row.raw, row] as const);
         const invalid = (group.invalid ?? []).map((row) => [row.raw, row] as const);
 
         test.each(valid)('validator accepts %s', (raw) => {
@@ -1473,6 +1775,16 @@ describe('modifier validation', () => {
 
             expect(ctx.valid).toBe(true);
             expect(ctx.issues).toBeNull();
+        });
+
+        test.each(warned)('%s has a warning', (raw, { warn, issue }) => {
+            expect(modifierValidator.validate([platform], parseModifier(raw), isException))
+                .toEqual({ valid: true, warn });
+
+            const ctx = validateWithTable(raw, platform, isException);
+
+            expect(ctx.valid).toBe(true);
+            expect(ctx.issues?.map(({ type, messageId }) => [type, messageId])).toEqual([['warn', issue]]);
         });
 
         test.each(invalid)('validator rejects %s', (raw, { error }) => {
@@ -1507,8 +1819,8 @@ describe('modifier validation', () => {
     });
 
     test.each([
-        ['empty', Platform.AdgOsWindows, 'support shall be removed in the future'],
-        ['mp4', Platform.AdgOsWindows, 'support shall be removed in the future'],
+        ['empty', Platform.AdgOsWindows, 'now but the support shall be removed in the future'],
+        ['mp4', Platform.AdgOsWindows, 'now but the support shall be removed in the future'],
         ['webrtc', Platform.AbpExtChrome, 'it has no effect'],
     ] as const)('deprecated modifier %s is valid with a warning', (raw, platform, warning) => {
         const result = modifierValidator.validate([platform], parseModifier(raw));
@@ -1524,6 +1836,88 @@ describe('modifier validation', () => {
             expect.objectContaining({ type: 'warn', messageId: `Deprecated modifier: '${raw}'` }),
         ]);
     });
+});
+
+describe('characters of the modifier list in a value', () => {
+    const { DOLLAR_SIGN, UNESCAPED_COMMA } = VALIDATION_ERROR_PREFIX;
+
+    test.each([
+        [String.raw`cookie=/a\,b/`, []],
+        ['cookie=/a,b/', [UNESCAPED_COMMA]],
+        ['cookie=/a$b/', [DOLLAR_SIGN]],
+        ['cookie=/a$B/', [DOLLAR_SIGN]],
+        ['cookie=/a$~b/', [DOLLAR_SIGN]],
+        ['cookie=a$', [DOLLAR_SIGN]],
+        ['cookie=$a', [DOLLAR_SIGN]],
+        ['cookie=/a,b$c/', [UNESCAPED_COMMA, DOLLAR_SIGN]],
+        [String.raw`cookie=/a$b\$/`, [DOLLAR_SIGN]],
+        [String.raw`cookie=/a$b\d/`, [DOLLAR_SIGN]],
+        [String.raw`cookie=/a\$b/`, []],
+        ['cookie=/a$/', []],
+        ['cookie=/a$|b/', []],
+        ['cookie=a$.b', [DOLLAR_SIGN]],
+        ['cookie=a$./b/', [DOLLAR_SIGN]],
+        ['cookie=a/b$.c', []],
+        // From the last `$`, the apps go to the last one before the nearest `/`
+        ['cookie=/a$b/c$/', []],
+        ['cookie=/a$b$./', []],
+        ['cookie=a$b/c$/', [DOLLAR_SIGN]],
+        ['cookie=/a$b/c$./d$./', []],
+    ])('%s', (raw, expected) => {
+        const modifier = parseModifier(raw);
+        const messages = expected.map((prefix) => `${prefix}: 'cookie'`);
+
+        expect(modifierValidator.validate([Platform.AdgOsWindows], modifier))
+            .toEqual(messages.length > 0 ? { valid: false, error: messages[0] } : { valid: true });
+        expect(modifierValidator.validate([Platform.AdgExtChrome], modifier))
+            .toEqual(messages.length > 0 ? { valid: true, warn: messages.join('; ') } : { valid: true });
+        expect(modifierValidator.validate([Platform.UboExtChrome], parseModifier(raw.replace('cookie', 'removeparam'))))
+            .toEqual({ valid: true });
+
+        for (const [platform, type] of [[Platform.AdgOsWindows, 'error'], [Platform.AdgExtChrome, 'warn']] as const) {
+            expect((validateWithTable(raw, platform).issues ?? []).map((issue) => [issue.type, issue.messageId]))
+                .toEqual(messages.map((message) => [type, message]));
+        }
+    });
+});
+
+test.each([
+    ['app=Example,App.exe', 'Example,App.exe'],
+    ['app=com.example|,App.exe', ',App.exe'],
+])('a comma that makes the format of a value invalid is reported once: %s', (raw, name) => {
+    for (const platform of [Platform.AdgOsWindows, Platform.AdgOsMac]) {
+        const { error, warn } = modifierValidator.validate([platform], parseModifier(raw));
+
+        expect(error).toBe(`${VALIDATION_ERROR_PREFIX.INVALID_LIST_VALUES}: 'app': '${name}'`);
+        expect(warn).toBeUndefined();
+        expect(validateWithTable(raw, platform).issues).toHaveLength(1);
+    }
+});
+
+test('the compatibility table checks the characters of a value also after another error', () => {
+    const { issues } = validateWithTable('~cookie=/a,b/', Platform.AdgOsWindows);
+
+    expect(issues?.map(({ messageId }) => messageId)).toEqual([
+        `${VALIDATION_ERROR_PREFIX.NOT_NEGATABLE_MODIFIER}: 'cookie'`,
+        `${VALIDATION_ERROR_PREFIX.UNESCAPED_COMMA}: 'cookie'`,
+    ]);
+});
+
+test('an invalid deprecated modifier has the error and the warning', () => {
+    const modifier = parseModifier('empty=a');
+    const result = modifierValidator.validate([Platform.AdgOsWindows], modifier);
+
+    expect(result.valid).toBe(false);
+    expect(result.error).toBe("Value is not allowed for the modifier: 'empty'");
+    expect(result.warn).toContain('support shall be removed in the future');
+});
+
+test('a name in upper case is only a warning if every platform is an AdGuard app', () => {
+    const modifier = parseModifier('SCRIPT');
+
+    expect(modifierValidator.validate([Platform.AdgOsWindows, Platform.AdgOsMac], modifier).valid).toBe(true);
+    expect(modifierValidator.validate([Platform.AdgOsWindows, Platform.AdgExtChrome], modifier).valid).toBe(false);
+    expect(() => modifierValidator.validate([], modifier)).toThrow('At least one platform');
 });
 
 describe('validation is skipped for several products', () => {
@@ -1645,4 +2039,129 @@ describe('ModifierValidator.exists', () => {
     ])('%s does not exist', (raw) => {
         expect(modifierValidator.exists(parseModifier(raw))).toBe(false);
     });
+});
+
+describe('agreement of the modifier validator and the compatibility table', () => {
+    const VALUES = [
+        '',
+        '=a',
+        '=/a,b/',
+        String.raw`=a\,b`,
+        '=example.com',
+        '=%noop.js',
+        "=frame-src 'none'",
+        '=report-uri',
+        '=camera=()',
+        '=GET',
+        '=/a$b/',
+        String.raw`=script-src 'self'\, report-to x`,
+    ];
+
+    test.each([
+        Platform.AdgOsWindows,
+        Platform.AdgExtChrome,
+        Platform.AdgCbSafari,
+        Platform.AdgAny,
+        Platform.UboExtFirefox,
+        Platform.AbpExtChrome,
+    ])('every modifier for %s', (platform) => {
+        const names = [...modifiersCompatibilityTable.getAll(platform).keys()];
+        const differences: string[] = [];
+
+        for (const name of names.flatMap((known) => [known, known.toUpperCase(), `~${known}`])) {
+            for (const text of VALUES.map((value) => `${name}${value}`)) {
+                const modifier = parseModifier(text);
+
+                for (const isException of [false, true]) {
+                    const result = modifierValidator.validate([platform], modifier, isException);
+                    const context = new ValidationContext();
+                    modifiersCompatibilityTable.validate(modifier, context, platform, isException);
+                    const hasWarning = context.issues?.some(({ type }) => type !== 'error') ?? false;
+
+                    if (context.valid !== result.valid || (result.valid && hasWarning !== Boolean(result.warn))) {
+                        differences.push(text);
+                    }
+                }
+            }
+        }
+
+        expect(names.length).toBeGreaterThan(0);
+        expect(differences).toEqual([]);
+    });
+});
+
+test.each([
+    ['csp_value', 'script-src'],
+    ['csp_value', String.raw`script-src 'self'\, report-uri /x`],
+    ['pipe_separated_domains', '/a/'],
+    ['pipe_separated_domains', '*'],
+    ['pipe_separated_domains', '*.example.org'],
+    ['pipe_separated_methods', 'GET'],
+    ['pipe_separated_methods', 'trace'],
+])('%s is as strict for any product as without a platform: %s', (name, value) => {
+    for (const platform of [undefined, Platform.Any]) {
+        const context = new ValidationContext();
+        validate(name, value, context, platform);
+        expect(context.valid).toBe(false);
+    }
+});
+
+describe('value validators', () => {
+    const getIssues = (name: string, value: string): string[] => {
+        const context = new ValidationContext();
+        validate(name, value, context);
+        return (context.issues ?? []).map(({ messageId }) => messageId);
+    };
+
+    test.each([
+        ['csp_value', 'EMPTY_CSP_VALUE'],
+        ['permissions_value', 'EMPTY_PERMISSIONS_VALUE'],
+        ['pipe_separated_apps', 'EMPTY_APP_LIST'],
+        ['pipe_separated_denyallow_domains', 'EMPTY_DOMAIN_LIST'],
+        ['pipe_separated_domains', 'EMPTY_DOMAIN_LIST'],
+        ['pipe_separated_methods', 'EMPTY_METHOD_LIST'],
+        ['pipe_separated_stealth_options', 'EMPTY_STEALTH_OPTION_LIST'],
+        ['referrerpolicy_value', 'EMPTY_REFERRER_POLICY_VALUE'],
+        ['regexp', 'EMPTY_REGEXP'],
+        ['url', 'EMPTY_URL'],
+    ])('%s reports an empty value', (name, issue) => {
+        expect(getIssues(name, '')).toEqual([issue]);
+    });
+
+    test.each([
+        ['regexp', 'a', []],
+        ['regexp', '/a/', []],
+        ['regexp', '[', ['INVALID_REGEXP']],
+        ['regexp', '/+/', ['INVALID_REGEXP']],
+        ['url', 'https://example.com', []],
+        ['url', 'example', ['INVALID_URL']],
+    ])('%s checks %s: %j', (name, value, issues) => {
+        expect(getIssues(name, value)).toEqual(issues);
+    });
+});
+
+test('an invalid value has no other warning', () => {
+    const modifier = parseModifier('domain=/[a,b/');
+
+    expect(modifierValidator.validate([Platform.AdgExtChrome], modifier)).toEqual({
+        valid: false,
+        error: `${VALIDATION_ERROR_PREFIX.INVALID_LIST_VALUES}: 'domain': '/[a,b/'`,
+    });
+});
+
+test('the letter case of a name is reported before another error', () => {
+    const { error } = modifierValidator.validate([Platform.UboExtFirefox], parseModifier('SCRIPT=1'));
+    const { issues } = validateWithTable('SCRIPT=1', Platform.UboExtFirefox);
+
+    expect(error).toBe("Modifier names are case-sensitive: 'SCRIPT', use 'script'");
+    expect(issues?.map(({ messageId }) => messageId)).toEqual([error]);
+});
+
+test('a wrong platform is an error, and a legacy one is not', () => {
+    const modifier = parseModifier('strict1p');
+
+    expect(modifierValidator.validate([SpecificPlatform.UboExtChrome], modifier)).toEqual({ valid: true });
+    expect(modifierValidator.validate([SpecificPlatform.AdgExtChrome], modifier).valid).toBe(false);
+    expect(() => modifierValidator.validate([0], modifier)).toThrow('Unknown platform: 0');
+    expect(() => modifierValidator.validate(['adg' as unknown as Platform], modifier)).toThrow('Unknown platform: adg');
 });

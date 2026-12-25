@@ -1946,6 +1946,27 @@ describe('rules that AdGuard converts', () => {
         expect(count(`https://example.com${other}`)).toBe(0);
         expect(count(`https://example.org${matching}`)).toBe(0);
     });
+
+    it.each([
+        // The domain ends at the slash
+        [String.raw`/example\.org\/a/`, ['https://example.org/x/a']],
+        // The slash is in a group, so it cannot divide the regular expression
+        [
+            String.raw`/^example\.(org|com)(\/|$)/`,
+            ['https://example.org/', 'https://example.org/x/a', 'https://example.com/a'],
+        ],
+    ])('applies a rule with the domain %s to the right pages', (domain, expected) => {
+        const engine = Engine.createSync({ filters: [{ id: 1, content: `${domain}##.ad` }] });
+        const pages = [
+            'https://example.org/',
+            'https://example.org/x/a',
+            'https://example.com/a',
+            'https://example.org.example.com/a',
+        ].filter((url) => engine
+            .getCosmeticResult(createRequest(url), CosmeticOption.CosmeticOptionAll).elementHiding.specific.length > 0);
+
+        expect(pages).toEqual(expected);
+    });
 });
 
 describe('$domain values', () => {

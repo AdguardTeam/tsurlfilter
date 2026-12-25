@@ -281,13 +281,14 @@ class ScriptletsCompatibilityTable extends CompatibilityTableBase<ScriptletDataS
      *
      * @returns Compatibility data for the scriptlet or null.
      */
-    private queryForValidation(name: string, platform: Platform): ScriptletDataSchema | null {
+    public queryForValidation(name: string, platform: Platform): ScriptletDataSchema | null {
         const data = this.query(name, platform);
-        if (data || platform.product !== ProductCode.Ubo || name.endsWith('.js')) {
+        if (data || (platform.product !== ProductCode.Ubo && platform.product !== ProductCode.Any)) {
             return data;
         }
 
-        return this.query(`${name}.js`, platform);
+        // Every scriptlet of uBlock Origin is in all its versions
+        return this.query(`${name}.js`, PlatformClass.UboAny);
     }
 
     /**

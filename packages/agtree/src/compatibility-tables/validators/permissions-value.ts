@@ -3,7 +3,6 @@
  */
 
 import {
-    BACKSLASH,
     CLOSE_PARENTHESIS,
     COMMA,
     EQUALS,
@@ -13,134 +12,109 @@ import {
 } from '../../utils/constants';
 import { QuoteType, QuoteUtils } from '../../utils/quotes';
 
+import { PermissionsProblem, ValueIssueId } from './messages';
 import { type ValidationContext, type Validator } from './types';
 
 /**
- * One of available tokens for $permission modifier value.
+ * One of available tokens for $permissions modifier value.
  *
  * @see {@link https://w3c.github.io/webappsec-permissions-policy/#structured-header-serialization}
  */
 const PERMISSIONS_TOKEN_SELF = 'self';
 
 /**
- * One of allowlist values for $permissions modifier.
- *
- * @see {@link https://developer.mozilla.org/en-US/docs/Web/HTTP/Permissions_Policy#allowlists}
+ * Matches the separator of permissions: `|` or an escaped comma.
  */
-const EMPTY_PERMISSIONS_ALLOWLIST = `${OPEN_PARENTHESIS}${CLOSE_PARENTHESIS}`;
+const PERMISSIONS_SEPARATOR = /\||\\,/;
 
 /**
- * Allowed directives for $permissions modifier.
- *
- * @see {@link https://adguard.app/kb/general/ad-filtering/create-own-filters/#permissions-modifier}
+ * Matches a directive name. The names are not checked against a list, because the adblockers accept any of them.
  */
-const ALLOWED_PERMISSION_DIRECTIVES = new Set([
-    'accelerometer',
-    'ambient-light-sensor',
-    'autoplay',
-    'battery',
-    'browsing-topics',
-    'camera',
-    'display-capture',
-    'document-domain',
-    'encrypted-media',
-    'execution-while-not-rendered',
-    'execution-while-out-of-viewport',
-    'fullscreen',
-    'gamepad',
-    'geolocation',
-    'gyroscope',
-    'hid',
-    'identity-credentials-get',
-    'idle-detection',
-    'join-ad-interest-group',
-    'local-fonts',
-    'magnetometer',
-    'microphone',
-    'midi',
-    'payment',
-    'picture-in-picture',
-    'publickey-credentials-create',
-    'publickey-credentials-get',
-    'run-ad-auction',
-    'screen-wake-lock',
-    'serial',
-    'speaker-selection',
-    'storage-access',
-    'usb',
-    'web-share',
-    'xr-spatial-tracking',
-]);
+const DIRECTIVE_NAME = /^[a-z][a-z\d-]*$/;
 
 /**
- * Checks whether the given origin is valid for Permissions allowlist.
- *
- * @param rawOrigin The raw origin.
- *
- * @returns Error message if invalid, null if valid.
+ * Matches a quote or whitespace, which cannot be in an origin without its outer quotes. `URL` accepts them in an
+ * address, but browsers ignore the whole policy, e.g. with a tab between two origins.
  */
-const isValidPermissionsOrigin = (rawOrigin: string): string | null => {
-    const actualQuoteType = QuoteUtils.getStringQuoteType(rawOrigin);
-    if (actualQuoteType !== QuoteType.Double) {
-        return 'Double quotes should be used for origins';
+const INVALID_ORIGIN_CHARACTER = /["\s]/;
+
+/**
+ * Problem of a policy.
+ */
+interface PermissionIssue {
+    /**
+     * Kind of the problem.
+     */
+    message: PermissionsProblem;
+
+    /**
+     * Invalid origins without quotes, if the origins have the problem.
+     */
+    values?: string[];
+}
+
+/**
+ * Checks an origin of an allowlist.
+ *
+ * @param origin Origin with quotes.
+ *
+ * @returns Problem of the origin, or `null` if it is valid.
+ */
+const getOriginProblem = (origin: string): PermissionsProblem | null => {
+    if (QuoteUtils.getStringQuoteType(origin) !== QuoteType.Double) {
+        return PermissionsProblem.OriginQuotes;
     }
 
-    const origin = QuoteUtils.removeQuotes(rawOrigin);
+    const url = QuoteUtils.removeQuotes(origin);
+
+    if (INVALID_ORIGIN_CHARACTER.test(url)) {
+        return PermissionsProblem.InvalidOrigin;
+    }
+
     try {
-        new URL(origin);
+        new URL(url);
     } catch (e) {
-        return 'Invalid origin URL';
+        return PermissionsProblem.InvalidOrigin;
     }
 
     return null;
 };
 
 /**
- * Validates permission allowlist origins.
- *
- * @param allowlistChunks Array of allowlist chunks.
- *
- * @returns Error message if invalid, null if valid.
- */
-const validatePermissionAllowlistOrigins = (allowlistChunks: string[]): string | null => {
-    for (let i = 0; i < allowlistChunks.length; i += 1) {
-        const chunk = allowlistChunks[i].trim();
-        if (chunk.length === 0) {
-            continue;
-        }
-        if (chunk.toLowerCase() === PERMISSIONS_TOKEN_SELF) {
-            continue;
-        }
-        if (QuoteUtils.getStringQuoteType(chunk) !== QuoteType.Double) {
-            return 'Double quotes should be used for origins';
-        }
-        const originError = isValidPermissionsOrigin(chunk);
-        if (originError) {
-            return originError;
-        }
-    }
-
-    return null;
-};
-
-/**
- * Validates permission allowlist.
+ * Validates an allowlist.
  *
  * @param allowlist Allowlist value.
  *
- * @returns Error message if invalid, null if valid.
+ * @returns The first problem, or `null` if the allowlist is valid.
  */
-const validatePermissionAllowlist = (allowlist: string): string | null => {
-    if (allowlist === WILDCARD || allowlist === EMPTY_PERMISSIONS_ALLOWLIST) {
+const validatePermissionAllowlist = (allowlist: string): PermissionIssue | null => {
+    if (allowlist === WILDCARD) {
         return null;
     }
 
     if (!(allowlist.startsWith(OPEN_PARENTHESIS) && allowlist.endsWith(CLOSE_PARENTHESIS))) {
-        return 'Invalid allowlist format';
+        return { message: PermissionsProblem.InvalidAllowlist };
     }
 
-    const allowlistChunks = allowlist.slice(1, -1).split(SPACE);
-    return validatePermissionAllowlistOrigins(allowlistChunks);
+    const origins = allowlist
+        .slice(1, -1)
+        .split(SPACE)
+        .filter((origin) => origin !== '' && origin.toLowerCase() !== PERMISSIONS_TOKEN_SELF);
+
+    for (const origin of origins) {
+        const message = getOriginProblem(origin);
+
+        if (message !== null) {
+            // One origin is enough to explain the quotes
+            const invalid = message === PermissionsProblem.OriginQuotes
+                ? [origin]
+                : origins.filter((item) => getOriginProblem(item) === message);
+
+            return { message, values: invalid.map((item) => QuoteUtils.removeQuotes(item)) };
+        }
+    }
+
+    return null;
 };
 
 /**
@@ -148,23 +122,25 @@ const validatePermissionAllowlist = (allowlist: string): string | null => {
  *
  * @param permission Single permission value.
  *
- * @returns Error message if invalid, null if valid.
+ * @returns The first problem, or `null` if the permission is valid.
  */
-const validateSinglePermission = (permission: string): string | null => {
+const validateSinglePermission = (permission: string): PermissionIssue | null => {
     if (!permission) {
-        return 'Empty permission';
+        return { message: PermissionsProblem.EmptyPermission };
     }
 
     if (permission.includes(COMMA)) {
-        return 'Unescaped comma in permission';
+        return { message: PermissionsProblem.UnescapedComma };
     }
 
-    const [directive, allowlist] = permission.split(EQUALS);
-    if (!ALLOWED_PERMISSION_DIRECTIVES.has(directive)) {
-        return 'Invalid permission directive';
+    // Only the first `=` is a separator, an origin can contain others
+    const separatorIndex = permission.indexOf(EQUALS);
+
+    if (separatorIndex === -1 || !DIRECTIVE_NAME.test(permission.slice(0, separatorIndex))) {
+        return { message: PermissionsProblem.InvalidDirective };
     }
 
-    return validatePermissionAllowlist(allowlist);
+    return validatePermissionAllowlist(permission.slice(separatorIndex + EQUALS.length));
 };
 
 /**
@@ -176,18 +152,18 @@ const validateSinglePermission = (permission: string): string | null => {
  */
 const validatePermissionsValue = (value: string, ctx: ValidationContext): void => {
     if (!value) {
-        ctx.addError('EMPTY_PERMISSIONS_VALUE');
+        ctx.addError(ValueIssueId.EmptyPermissionsValue);
         return;
     }
 
-    const permissions = value.split(`${BACKSLASH}${COMMA}`);
+    const permissions = value.split(PERMISSIONS_SEPARATOR);
 
     for (let i = 0; i < permissions.length; i += 1) {
         const permission = permissions[i].trim();
 
-        const error = validateSinglePermission(permission);
-        if (error) {
-            ctx.addError('INVALID_PERMISSIONS_VALUE', { message: error });
+        const issue = validateSinglePermission(permission);
+        if (issue) {
+            ctx.addError(ValueIssueId.InvalidPermissionsValue, { ...issue, permission });
             return;
         }
     }

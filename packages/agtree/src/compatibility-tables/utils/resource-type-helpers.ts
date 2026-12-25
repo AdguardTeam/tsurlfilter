@@ -2,25 +2,7 @@ import { modifiersCompatibilityTable } from '../modifiers';
 import { type Platform } from '../platform';
 import { ResourceType } from '../schemas/resource-type';
 
-/**
- * Map of resource types to their corresponding adblock modifier names.
- *
- * @note Record type is used to ensure that all resource types are present in the map.
- */
-const RESOURCE_TYPE_MODIFIER_MAP: Readonly<Record<ResourceType, string>> = Object.freeze({
-    [ResourceType.MainFrame]: 'document',
-    [ResourceType.SubFrame]: 'subdocument',
-    [ResourceType.Stylesheet]: 'stylesheet',
-    [ResourceType.Script]: 'script',
-    [ResourceType.Image]: 'image',
-    [ResourceType.Font]: 'font',
-    [ResourceType.Object]: 'object',
-    [ResourceType.XmlHttpRequest]: 'xmlhttprequest',
-    [ResourceType.Ping]: 'ping',
-    [ResourceType.Media]: 'media',
-    [ResourceType.WebSocket]: 'websocket',
-    [ResourceType.Other]: 'other',
-});
+import { RESOURCE_TYPE_MODIFIER_MAP } from './resource-type-modifiers';
 
 /**
  * Gets the adblock modifier name for the given resource type.

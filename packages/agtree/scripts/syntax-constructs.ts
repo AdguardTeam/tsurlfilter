@@ -184,8 +184,7 @@ export const CONSTRUCTS: readonly Construct[] = [
         rej: ['||example.com##.advert'],
         type: 'AdblockSyntaxError',
         struct: 'cosmetic left side must be a domain list; today the first separator wins and the left side is stored unchecked',
-        gap: 'accepted as ElementHidingRule with domain `||example.com`',
-        disp: 'supported-defective',
+        disp: 'supported-and-tested',
     },
     {
         id: 'NET-12',
@@ -352,8 +351,6 @@ export const CONSTRUCTS: readonly Construct[] = [
         ],
         type: 'NetworkRule',
         val: 'assignable modifiers may omit the value in exceptions',
-        gap: 'uBO `@@…$redirect-rule` and `@@*$script,header` reported "Value is required"',
-        disp: 'supported-defective',
     },
     {
         id: 'MODG-08',
@@ -377,7 +374,7 @@ export const CONSTRUCTS: readonly Construct[] = [
         ex: ['||example.com^$SCRIPT'],
         type: 'NetworkRule',
         val: 'AdGuard apps accept with a lower-case warning; other products reject',
-        disp: 'supported-defective',
+        disp: 'supported-and-tested',
         note: 'The validator owns modifier-name case policy.',
     },
     {
@@ -1348,7 +1345,7 @@ export const CONSTRUCTS: readonly Construct[] = [
         ex: ['*$script,domain=a.com|b.com,denyallow=x.com|y.com', '*$script,denyallow=example.com,to=example.org'],
         type: 'NetworkRule',
         val: 'value formats and cross-modifier conflicts are validator rules',
-        disp: 'supported-defective',
+        disp: 'supported-and-tested',
     },
     {
         id: 'RES-02',
@@ -1572,8 +1569,6 @@ export const CONSTRUCTS: readonly Construct[] = [
             '*$permissions=oversized-images=()|unsized-media=()',
         ],
         type: 'NetworkRule',
-        gap: '`|` form rejected ("Value is invalid")',
-        disp: 'supported-defective',
     },
     {
         id: 'DIA-06',

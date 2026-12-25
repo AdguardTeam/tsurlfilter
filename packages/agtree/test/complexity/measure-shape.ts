@@ -3,10 +3,13 @@ import { appendFileSync } from 'node:fs';
 import { expect } from 'vitest';
 
 import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
+import { Platform } from '../../src/compatibility-tables';
+import { ValidationContext } from '../../src/compatibility-tables/validators/types';
 import { FilterListPipeline } from '../../src/filter-list/pipeline';
 import { RuleGenerator } from '../../src/generator';
 import { CosmeticRuleType } from '../../src/nodes';
 import { getCssInjectionMarkers } from '../../src/utils/css-injection-markers';
+import { RuleValidator } from '../../src/validator';
 import { growthExponents, measureNativeSearches, measureOperations } from '../setup/measure-operations';
 
 import { COMPLEXITY_SHAPES, type ComplexityShape } from './shapes';
@@ -20,6 +23,7 @@ const MAX_EXPONENT = 1.3;
 export enum ParserEntry {
     Rule = 'rule',
     List = 'list',
+    Validator = 'validator',
     Consumers = 'consumers',
 }
 
@@ -49,6 +53,9 @@ export function runShape(shape: ComplexityShape, n: number, entry: ParserEntry):
     const input = shape.generate(n);
     if (entry === ParserEntry.Rule) {
         new RuleParserPipeline().parse(input);
+    } else if (entry === ParserEntry.Validator) {
+        const rule = new RuleParserPipeline().parse(input, { parseHtmlFilteringRuleBodies: true });
+        RuleValidator.validate(rule, Platform.AdgOsWindows, new ValidationContext());
     } else if (entry === ParserEntry.Consumers) {
         for (const isParsed of [false, true]) {
             const rule = new RuleParserPipeline().parse(input, {
@@ -118,6 +125,8 @@ function measureShape(shape: ComplexityShape, entry: ParserEntry): ShapeMeasurem
  * @param entry Parser entry point.
  */
 export function expectDeterministic(shape: ComplexityShape, entry: ParserEntry): void {
+    // The compatibility tables keep the result of the first lookup
+    countOperations(() => runShape(shape, SIZES[0], entry));
     const counts = Array.from({ length: 10 }, () => countOperations(() => {
         runShape(shape, SIZES[0], entry);
     }));
