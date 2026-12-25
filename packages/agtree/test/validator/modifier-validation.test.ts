@@ -41,6 +41,26 @@ interface InvalidModifierRow {
 }
 
 /**
+ * Modifier that is accepted with a warning.
+ */
+interface WarnedModifierRow {
+    /**
+     * Modifier text.
+     */
+    raw: string;
+
+    /**
+     * Warning of the public validator.
+     */
+    warn: string;
+
+    /**
+     * Message id of the compatibility table issue.
+     */
+    issue: string;
+}
+
+/**
  * Rows which share a platform and the kinds of rule they are used in.
  */
 interface ModifierGroup {
@@ -69,6 +89,11 @@ interface ModifierGroup {
      * Accepted modifiers.
      */
     valid?: string[];
+
+    /**
+     * Modifiers that are accepted with a warning.
+     */
+    warned?: WarnedModifierRow[];
 
     /**
      * Rejected modifiers.
@@ -250,28 +275,37 @@ const GROUPS: ModifierGroup[] = [
         Platform.AdgOsAny,
         Platform.AdgExtChrome,
         Platform.AdgExtAny,
-        ...Object.values(PlatformSpecific)
-            .filter((browser) => browser.endsWith('_mv3'))
-            .map((browser) => new Platform(ProductCode.Adg, PlatformType.Ext, browser)),
+        Platform.AdgExtChromeMv3,
+        Platform.AdgCbAndroid,
+        Platform.AdgCbIos,
         Platform.AdgCbSafari,
         Platform.AdgCbAny,
         Platform.AdgAny,
         Platform.UboExtFirefox,
         Platform.UboAny,
-        Platform.UboExtChromeMv3,
+        ...Object.values(PlatformSpecific)
+            .filter((browser) => browser.endsWith('_mv3'))
+            .map((browser) => new Platform(ProductCode.Ubo, PlatformType.Ext, browser)),
         Platform.AbpExtChrome,
+        Platform.AbpExtChromeMv3,
     ].map((platform) => {
         const isApp = platform.type === PlatformType.Os;
-        const isExtension = platform === Platform.AdgExtChrome || platform === Platform.AdgExtAny;
-        const isUbo = platform === Platform.UboExtFirefox || platform === Platform.UboAny;
-        // Not Adblock Plus, and not the platforms where the browser applies the rules
-        const hasRegexps = isApp || isExtension || isUbo || platform === Platform.AdgAny;
+        const isSafari = platform === Platform.AdgCbIos || platform === Platform.AdgCbSafari;
+        // They use the regular expressions of JavaScript as they are
+        const isBrowser = isSafari
+            || (platform.product === ProductCode.Adg && platform.type === PlatformType.Ext);
+        const isUboLite = platform.product === ProductCode.Ubo && platform.specific?.endsWith('_mv3') === true;
+        const isUbo = platform.product === ProductCode.Ubo && !isUboLite;
+        // Not the content blocker of Android, uBlock Origin Lite and Adblock Plus
+        const hasRegexps = isApp || isBrowser || isUbo || platform === Platform.AdgAny;
+        const hasWildcard = hasRegexps && !isUbo && !isSafari;
 
         const values: [string, boolean][] = [
             ['EXAMPLE.org', true],
-            ['example.*', true],
-            ['*', hasRegexps && !isUbo],
-            ['~*', hasRegexps && !isUbo],
+            ['example.*', !isUboLite],
+            ['~example.*', !isUboLite],
+            ['*', hasWildcard],
+            ['~*', hasWildcard],
             ['*.example.org', isApp],
             ['*.example.*', isApp],
             ['/a', false],
@@ -280,27 +314,35 @@ const GROUPS: ModifierGroup[] = [
             [String.raw`/a\/b/`, hasRegexps],
             [String.raw`/(a\|b)/`, hasRegexps],
             // AdGuard apps and uBlock Origin end the regular expression at an unescaped `/`
-            ['/a/b/', isExtension],
-            ['//a/', isExtension],
+            ['/a/b/', isBrowser],
+            ['//a/', isBrowser],
             // The apps look only at the character before it
             [String.raw`/a\\/b/`, hasRegexps && !isUbo],
             // They divide the list at an unescaped `|`
-            ['/(a|b)/', isExtension || isUbo],
-            ['/|a/', isExtension || isUbo],
+            ['/(a|b)/', isBrowser || isUbo],
+            ['/|a/', isBrowser || isUbo],
             // They have another syntax
             ['/(?i)a/', isApp],
             // The products read `\|` as `|`, which cannot be repeated, also after another `\`
             [String.raw`/a\|*b/`, false],
             [String.raw`/a\\|*b/`, hasRegexps],
             // The apps read `\$` and `\,` in the same way
-            [String.raw`/^\$?a/`, isExtension || isUbo],
-            [String.raw`/a{2\,1}/`, isExtension || isUbo],
+            [String.raw`/^\$?a/`, isBrowser || isUbo],
+            [String.raw`/a{2\,1}/`, isBrowser || isUbo],
         ];
+        const accepted = values.filter(([, isValid]) => isValid).map(([value]) => value);
+        // Only new versions of Safari have them
+        const warned = isSafari ? accepted.filter((value) => value.startsWith('/')) : [];
 
         return {
             name: `${platform.toHumanReadable()}, items of a domain list`,
             platform,
-            valid: values.filter(([, isValid]) => isValid).map(([value]) => `domain=${value}`),
+            valid: accepted.filter((value) => !warned.includes(value)).map((value) => `domain=${value}`),
+            warned: warned.map((value) => ({
+                raw: `domain=example.com|${value}|~/a/`,
+                warn: `${VALIDATION_ERROR_PREFIX.SAFARI_DOMAIN_REGEXP}: 'domain': '${value}', '/a/'`,
+                issue: 'DOMAIN_REGEXP_IN_SAFARI',
+            })),
             invalid: values.filter(([, isValid]) => !isValid).map(([value]) => ({
                 raw: `domain=example.com|${value}`,
                 error: `Invalid values for the modifier: 'domain': '${value.replace(/^~/, '')}'`,
@@ -604,6 +646,7 @@ const GROUPS: ModifierGroup[] = [
             'app=com.example.*',
             'app=com.ad*',
             'app=org.example.app|org.example.*|/org\\.example\\.[a-z]+/',
+            String.raw`app=/^org\.example\.app$\|^org\.example\.[ab].*/`,
             'app=~com.test_example.app',
             'app=Example.exe|com.example.app',
             'app=Example.exe|~com.example.app|com.example.osx',
@@ -1718,6 +1761,7 @@ const RUNS = GROUPS.flatMap((group) => (group.exceptions ?? [undefined]).map((is
 describe('modifier validation', () => {
     describe.each(RUNS.map((run) => [run.title, run] as const))('%s', (_title, { group, isException }) => {
         const { platform, exactError, valid = [] } = group;
+        const warned = (group.warned ?? []).map((row) => [row.raw, row] as const);
         const invalid = (group.invalid ?? []).map((row) => [row.raw, row] as const);
 
         test.each(valid)('validator accepts %s', (raw) => {
@@ -1731,6 +1775,16 @@ describe('modifier validation', () => {
 
             expect(ctx.valid).toBe(true);
             expect(ctx.issues).toBeNull();
+        });
+
+        test.each(warned)('%s has a warning', (raw, { warn, issue }) => {
+            expect(modifierValidator.validate([platform], parseModifier(raw), isException))
+                .toEqual({ valid: true, warn });
+
+            const ctx = validateWithTable(raw, platform, isException);
+
+            expect(ctx.valid).toBe(true);
+            expect(ctx.issues?.map(({ type, messageId }) => [type, messageId])).toEqual([['warn', issue]]);
         });
 
         test.each(invalid)('validator rejects %s', (raw, { error }) => {
@@ -2006,6 +2060,7 @@ describe('agreement of the modifier validator and the compatibility table', () =
     test.each([
         Platform.AdgOsWindows,
         Platform.AdgExtChrome,
+        Platform.AdgCbSafari,
         Platform.AdgAny,
         Platform.UboExtFirefox,
         Platform.AbpExtChrome,

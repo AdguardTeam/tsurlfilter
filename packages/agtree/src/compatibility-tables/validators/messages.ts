@@ -10,6 +10,7 @@ export enum ValueIssueId {
     CspDirectiveNoValue = 'CSP_DIRECTIVE_NO_VALUE',
     CspDirectiveQuoted = 'CSP_DIRECTIVE_QUOTED',
     DomainListParseError = 'DOMAIN_LIST_PARSE_ERROR',
+    DomainRegexpInSafari = 'DOMAIN_REGEXP_IN_SAFARI',
     EmptyAppList = 'EMPTY_APP_LIST',
     EmptyCspDirective = 'EMPTY_CSP_DIRECTIVE',
     EmptyCspValue = 'EMPTY_CSP_VALUE',

@@ -215,6 +215,40 @@ const TO_ADG_ROWS: ConversionRow[] = [
         actual: String.raw`/(?i)example\.org\/a++/##.ad`,
         expected: [String.raw`[$path=/\/a++/]/(?i)example\.org$/##.ad`],
     },
+    // Only the regular expressions of the browser extension have this syntax
+    {
+        actual: String.raw`/example\.org\/[^]*a/##.ad`,
+        expected: [String.raw`[$path=/\/[^]*a/]/example\.org$/##.ad`],
+    },
+    // The modifier removes a `\` before `[`, `]`, `,` and `\`
+    {
+        actual: String.raw`/example\.org\/a\[b\]\\c[\d]/##.ad`,
+        expected: [String.raw`[$path=/\/a\\[b\\]\\\c[\d]/]/example\.org$/##.ad`],
+    },
+    {
+        actual: String.raw`/example\.org\/a{1\,2}/##.ad`,
+        expected: [String.raw`[$path=/\/a{1\,2}/]/example\.org$/##.ad`],
+    },
+    {
+        actual: String.raw`/example\.org\/a{1,2}/##.ad`,
+        expected: [String.raw`[$path=/\/a{1\,2}/]/example\.org$/##.ad`],
+    },
+    // The domain list removes only the second `\`
+    {
+        actual: String.raw`/example\.org\/a\\,b/##.ad`,
+        expected: [String.raw`[$path=/\/a\\\,b/]/example\.org$/##.ad`],
+    },
+    // The modifier does not do it in a normal path
+    {
+        actual: String.raw`example.org/a\\b\,c##.ad`,
+        expected: [String.raw`[$path=/a\\b\,c]example.org##.ad`],
+    },
+    // The closing slash is not the start of a path
+    {
+        actual: String.raw`/foo|example\.org\\/##.ad`,
+        expected: [String.raw`/foo|example\.org\\/##.ad`],
+        shouldConvert: false,
+    },
     // Regex and regular domains mixed
     {
         actual: String.raw`example.com,/example\.org\/api\/v\d+/##h1`,
@@ -562,6 +596,11 @@ const TO_ADG_ERRORS: ConversionErrorRow[] = [
     {
         actual: String.raw`/^[a-z*+\/.]+$/##.ad`,
         error: String.raw`Path of the regular expression cannot be separated: '/^[a-z*+\/.]+$/'`,
+    },
+    // `\,` is a comma, so the quantifier is not valid
+    {
+        actual: String.raw`/example{2\,1}\/x/##.ad`,
+        error: String.raw`Path of the regular expression cannot be separated: '/example{2\,1}\/x/'`,
     },
     {
         actual: 'example.com/foo,~example.org##.ad',

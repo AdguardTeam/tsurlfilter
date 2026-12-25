@@ -5,7 +5,7 @@
 import { parseDomainList } from '../../ast-utils/parsing';
 import { type DomainList } from '../../nodes';
 import { RegExpUtils } from '../../utils';
-import { PIPE, WILDCARD } from '../../utils/constants';
+import { ANY_TLD_SUFFIX, PIPE, WILDCARD } from '../../utils/constants';
 import { DomainUtils } from '../../utils/domain';
 import { getErrorMessage } from '../../utils/error';
 import { APP_ESCAPED_CHARACTERS, RegExpSyntax } from '../../utils/regexp-syntax';
@@ -27,25 +27,14 @@ import { type ValidationContext, type Validator } from './types';
 const UNESCAPED_DELIMITER = /(?:^|[^\\])[/|]/;
 
 /**
- * Browsers whose extensions have Manifest V3.
- */
-const MV3_BROWSERS: ReadonlySet<PlatformSpecific | undefined> = new Set([
-    PlatformSpecific.ChromeMv3,
-    PlatformSpecific.OperaMv3,
-    PlatformSpecific.EdgeMv3,
-    PlatformSpecific.FirefoxMv3,
-]);
-
-/**
- * Checks whether the browser itself applies the network rules of a platform, as with Manifest V3 and in content
- * blockers. Such rules support neither regular expressions nor `*` in domain lists.
+ * Checks whether a platform is a content blocker for Safari.
  *
  * @param platform Platform to check.
  *
- * @returns `true` if the platform has only such rules, `false` otherwise, e.g. for `Platform.AdgAny`.
+ * @returns `true` if the platform is for Safari, `false` otherwise, e.g. for `Platform.AdgCbAny`.
  */
-const hasDeclarativeRules = (platform: Platform): boolean => (
-    platform.type === PlatformType.Cb || MV3_BROWSERS.has(platform.specific)
+const isSafari = (platform: Platform): boolean => (
+    platform.specific === PlatformSpecific.Safari || platform.specific === PlatformSpecific.Ios
 );
 
 /**
@@ -61,7 +50,22 @@ const isValidForApps = (pattern: string): boolean => (
 );
 
 /**
- * Checks a regular expression of the list. Adblock Plus does not have them.
+ * Checks whether a platform supports regular expressions in domain lists. Adblock Plus does not have them.
+ *
+ * @param platform Platform to check.
+ *
+ * @returns `true` if the platform supports them, `false` otherwise.
+ */
+const hasRegexps = (platform: Platform): boolean => {
+    if (platform.product === ProductCode.Ubo) {
+        return !DomainChecks.hasManifestV3(platform);
+    }
+
+    return platform.product === ProductCode.Adg && (platform.type !== PlatformType.Cb || isSafari(platform));
+};
+
+/**
+ * Checks a regular expression of the list.
  *
  * @param regexp Regular expression between slashes.
  * @param platform Platform to validate against.
@@ -76,18 +80,16 @@ const isValidRegexp = (regexp: string, platform: Platform): boolean => {
         return isValidForApps(pattern);
     }
 
-    const isSupported = platform.product === ProductCode.Ubo
-        ? DomainChecks.isSingleRegexp(regexp)
-        : platform.product === ProductCode.Adg && (!platform.matches(Platform.AdgOsAny) || isValidForApps(pattern));
-
-    return isSupported
-        && !hasDeclarativeRules(platform)
+    return hasRegexps(platform)
+        && (platform.product !== ProductCode.Ubo || DomainChecks.isSingleRegexp(regexp))
+        && (!platform.matches(Platform.AdgOsAny) || isValidForApps(pattern))
         && RegExpSyntax.isValid(RegExpSyntax.unescape(pattern, PIPE));
 };
 
 /**
  * Checks a domain of the list that is not a regular expression. The products ignore its letter case and accept
- * `example.*`, but only AdGuard accepts `*`, and only its apps accept `*.example.org`.
+ * `example.*`, except for uBlock Origin with Manifest V3. Only the apps and the browser extension of AdGuard accept
+ * `*`, and only its apps accept `*.example.org`.
  *
  * @param domain Domain.
  * @param platform Platform to validate against.
@@ -96,7 +98,15 @@ const isValidRegexp = (regexp: string, platform: Platform): boolean => {
  */
 const isValidHost = (domain: string, platform: Platform): boolean => {
     if (domain === WILDCARD) {
-        return platform.product === ProductCode.Adg && !hasDeclarativeRules(platform);
+        return platform.product === ProductCode.Adg && platform.type !== PlatformType.Cb;
+    }
+
+    if (
+        domain.endsWith(ANY_TLD_SUFFIX)
+        && platform.product === ProductCode.Ubo
+        && DomainChecks.hasManifestV3(platform)
+    ) {
+        return false;
     }
 
     // Only AdGuard has apps
@@ -114,7 +124,8 @@ const isValidHost = (domain: string, platform: Platform): boolean => {
  * @param value String value to validate.
  * @param ctx Validation context to collect issues into.
  * @param platform Platform to validate against. By default, the value must be valid for all products. The limits of
- * content blockers and of Manifest V3 count only for their own platforms.
+ * content blockers and of Manifest V3 count only for their own platforms. With Manifest V3, AdGuard and Adblock Plus
+ * apply some rules themselves, so `RuleValidator` checks their limits with the whole rule.
  */
 const validatePipeSeparatedDomains = (value: string, ctx: ValidationContext, platform = Platform.Any): void => {
     if (!value) {
@@ -131,17 +142,23 @@ const validatePipeSeparatedDomains = (value: string, ctx: ValidationContext, pla
     }
 
     const invalidItems: string[] = [];
+    const regexps: string[] = [];
     for (let i = 0; i < domainList.children.length; i += 1) {
-        const item = domainList.children[i];
-        const isValid = RegExpUtils.isRegexPattern(item.value) ? isValidRegexp : isValidHost;
+        const { value: domain } = domainList.children[i];
+        const isRegexp = RegExpUtils.isRegexPattern(domain);
+        const isValid = isRegexp ? isValidRegexp : isValidHost;
 
-        if (!isValid(item.value, platform)) {
-            invalidItems.push(item.value);
+        if (!isValid(domain, platform) || DomainChecks.isTooLong(domain, platform)) {
+            invalidItems.push(domain);
+        } else if (isRegexp) {
+            regexps.push(domain);
         }
     }
 
     if (invalidItems.length > 0) {
         ctx.addError(ValueIssueId.InvalidDomainListValues, { values: invalidItems });
+    } else if (regexps.length > 0 && isSafari(platform)) {
+        ctx.addWarning(ValueIssueId.DomainRegexpInSafari, { values: regexps });
     }
 };
 

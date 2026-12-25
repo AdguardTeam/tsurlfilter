@@ -16,7 +16,7 @@ import { PermissionsProblem, ValueIssueId } from './messages';
 import { type ValidationContext, type Validator } from './types';
 
 /**
- * One of available tokens for $permission modifier value.
+ * One of available tokens for $permissions modifier value.
  *
  * @see {@link https://w3c.github.io/webappsec-permissions-policy/#structured-header-serialization}
  */
@@ -33,10 +33,10 @@ const PERMISSIONS_SEPARATOR = /\||\\,/;
 const DIRECTIVE_NAME = /^[a-z][a-z\d-]*$/;
 
 /**
- * Matches a character that is only between two origins. `URL` accepts it in an address, but only a space can separate
- * the origins, so browsers ignore the whole policy with a tab.
+ * Matches a quote or whitespace, which cannot be in an origin without its outer quotes. `URL` accepts them in an
+ * address, but browsers ignore the whole policy, e.g. with a tab between two origins.
  */
-const ORIGIN_SEPARATOR = /["\s]/;
+const INVALID_ORIGIN_CHARACTER = /["\s]/;
 
 /**
  * Problem of a policy.
@@ -67,7 +67,7 @@ const getOriginProblem = (origin: string): PermissionsProblem | null => {
 
     const url = QuoteUtils.removeQuotes(origin);
 
-    if (ORIGIN_SEPARATOR.test(url)) {
+    if (INVALID_ORIGIN_CHARACTER.test(url)) {
         return PermissionsProblem.InvalidOrigin;
     }
 
