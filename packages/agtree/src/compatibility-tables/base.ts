@@ -331,7 +331,9 @@ export abstract class CompatibilityTableBase<T extends BaseCompatibilityDataSche
      */
     public translate(name: string, platform: Platform): T | null {
         const normalizedName = this.normalizeName(name, platform);
-        const rows = this.getRows(normalizedName);
+        const platformRows = this.getRows(normalizedName);
+        // A name of another product can have a form that the platform does not know
+        const rows = platformRows.length > 0 ? platformRows : this.getRows(this.normalizeName(name));
 
         for (const row of rows) {
             const data = CompatibilityTableBase.collectDeclared(row, normalizedName, platform)[0];

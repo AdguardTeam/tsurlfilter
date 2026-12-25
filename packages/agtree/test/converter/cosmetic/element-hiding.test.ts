@@ -49,7 +49,7 @@ describe('element hiding rule conversion', () => {
                 expected: ["example.com##div:has(> span:has-text('hello')):has(> p:has-text('world'))"],
                 shouldConvert: true,
             },
-        ])("should convert '$actual'", (testData) => {
+        ])("should give '$expected' for '$actual'", (testData) => {
             expect(testData).toBeConvertedProperly(
                 RuleConverter,
                 'convertToUbo',

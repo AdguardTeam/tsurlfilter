@@ -19,6 +19,6 @@ ubo_any:
     - 1x1-transparent.gif
 
 abp_any:
-  name: 1x1-transparent-gif
+  name: abp-resource:1x1-transparent-gif
   docs: https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Redirecting-requests-to-a-blank-resource
   version_added: "3.5"

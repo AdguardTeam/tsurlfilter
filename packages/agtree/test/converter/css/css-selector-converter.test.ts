@@ -343,7 +343,7 @@ describe('CssSelectorConverter', () => {
                 expected: 'div:contains(test):has(div) + div:matches-css(before,content: *find me*)::after',
                 shouldConvert: true,
             },
-        ])('should convert \'$actual\' to \'$expected\'', ({ actual, expected, shouldConvert }) => {
+        ])("should give '$expected' for '$actual'", ({ actual, expected, shouldConvert }) => {
             // Convert the selector list with the converter API
             const conversionResult = CssSelectorConverter.convertToAdg(raw(actual));
 
@@ -561,7 +561,7 @@ describe('CssSelectorConverter', () => {
                 expected: "div[data-note=\":contains(foo)\"]:has-text('bar')",
                 shouldConvert: true,
             },
-        ])('should convert "$actual" to "$expected"', ({ actual, expected, shouldConvert }) => {
+        ])("should give '$expected' for '$actual'", ({ actual, expected, shouldConvert }) => {
             const conversionResult = CssSelectorConverter.convertToUbo(raw(actual));
 
             expect(conversionResult).toHaveProperty('isConverted');

@@ -452,6 +452,12 @@
             "issue": "v6-architecture"
         },
         {
+            "current": "src/compatibility-tables/utils/manifest-v3.ts",
+            "target": "src/compatibility-tables/utils/manifest-v3.ts",
+            "action": "keep",
+            "issue": "v6-architecture"
+        },
+        {
             "current": "src/compatibility-tables/utils/resource-type-helpers.ts",
             "target": "src/compatibility-tables/utils/resource-type-helpers.ts",
             "action": "keep",

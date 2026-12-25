@@ -57,7 +57,7 @@ export const convertCategoryToAdg = (rule: AnyRule): NodeConversionResult<AnyRul
 /**
  * Adblock filtering rule converter class.
  *
- * @todo Implement `convertToUbo` and `convertToAbp`.
+ * @todo Implement `convertToAbp`.
  */
 export class RuleConverter extends RuleConverterBase {
     /**

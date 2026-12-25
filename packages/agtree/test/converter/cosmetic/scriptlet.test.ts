@@ -519,6 +519,10 @@ const TO_UBO_ROWS: ConversionRow[] = [
         ],
     },
     {
+        actual: String.raw`[$domain=/^ads\[a-z\]*\.example\.org/]#%#//scriptlet('set-constant', 'foo', 'bar')`,
+        expected: [String.raw`/^ads[a-z]*\.example\.org/##+js(set-constant, foo, bar)`],
+    },
+    {
         actual: "[$domain=/^example\\d+\\.xyz/]#%#//scriptlet('set-constant', 'foo', 'bar')",
         expected: [
             '/^example\\d+\\.xyz/##+js(set-constant, foo, bar)',
@@ -679,6 +683,10 @@ const TO_UBO_ERRORS: ConversionErrorRow[] = [
         actual: "[$domain=example.com|~test.example.com,path=/page.html]#%#//scriptlet('trusted-click-element', 'form')",
         error: 'uBlock Origin scriptlet injection rules do not support cosmetic rule modifiers.',
     },
+    {
+        actual: "[$domain=example.org]example.com#%#//scriptlet('set-constant', 'foo', 'bar')",
+        error: 'The $domain modifier cannot be used with other domains in uBO',
+    },
     // non-valid domain syntax
     {
         actual: "[$domain=example.com| |example.org]#%#//scriptlet('set-constant', 'form')",
@@ -700,13 +708,13 @@ const TO_UBO_ERRORS: ConversionErrorRow[] = [
 
 describe('ScriptletRuleConverter', () => {
     describe('convertToAdg', () => {
-        test.each(TO_ADG_ROWS)("should convert '$actual' to '$expected'", (row) => {
+        test.each(TO_ADG_ROWS)("should give '$expected' for '$actual'", (row) => {
             expect(row).toBeConvertedProperly(RuleConverter, 'convertToAdg');
         });
     });
 
     describe('convertToUbo', () => {
-        test.each(TO_UBO_ROWS)("should convert '$actual' to '$expected'", (row) => {
+        test.each(TO_UBO_ROWS)("should give '$expected' for '$actual'", (row) => {
             expect(row).toBeConvertedProperly(RuleConverter, 'convertToUbo');
         });
 

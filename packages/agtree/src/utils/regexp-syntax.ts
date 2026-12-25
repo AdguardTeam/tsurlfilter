@@ -2,7 +2,7 @@
  * @file Syntax check of the regular expressions in rules.
  */
 
-import { ESCAPE_CHARACTER } from './constants';
+import { DOLLAR_SIGN, ESCAPE_CHARACTER } from './constants';
 
 /**
  * Characters that AdGuard apps unescape in the values of all modifiers, except for `$app`.
@@ -33,6 +33,16 @@ const SETTINGS = new RegExp(String.raw`^(?:\(\*(?:${[
  * the code and its digits, and the other escaped character. An unclosed code has no digits.
  */
 const ESCAPE_SEQUENCE = /\\(?:Q.*?(?:\\E|$)|g\{\d+\}|([xo])\{(?:([^}]*)\})?|(.))|\[:\^?\w+:\]/g;
+
+/**
+ * Matches `$`, or a part in which it is a character: an escape sequence or a character class.
+ */
+const ANY_DOLLAR = /\\.|\[(?:\\.|[^\]])*|\$/g;
+
+/**
+ * Matches the same position as `$`.
+ */
+const END_LOOKAHEAD = '(?!.)';
 
 /**
  * Matches an escaped bracket or backslash.
@@ -148,6 +158,17 @@ export class RegExpSyntax {
             (result, character) => result.replaceAll(`${ESCAPE_CHARACTER}${character}`, character),
             pattern,
         );
+    }
+
+    /**
+     * Writes every `$` that matches the end of the text as `(?!.)`.
+     *
+     * @param pattern Pattern, with or without the slashes.
+     *
+     * @returns Pattern with the same meaning.
+     */
+    public static encodeEnds(pattern: string): string {
+        return pattern.replace(ANY_DOLLAR, (part) => (part === DOLLAR_SIGN ? END_LOOKAHEAD : part));
     }
 
     /**

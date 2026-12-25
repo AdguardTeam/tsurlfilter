@@ -23980,8 +23980,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -23999,8 +23999,7 @@
       },
       "tests": [
         "doc-matrix-363"
-      ],
-      "releaseNote": "redirect `none` does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "REDIRECT-ubo-click2load.html",
@@ -26826,7 +26825,7 @@
     {
       "id": "REDIRECT-abp-blank-text",
       "category": "redirect",
-      "construct": "redirect `blank-text`",
+      "construct": "redirect `abp-resource:blank-text`",
       "dialects": [
         "abp"
       ],
@@ -26870,7 +26869,7 @@
     {
       "id": "REDIRECT-abp-blank-css",
       "category": "redirect",
-      "construct": "redirect `blank-css`",
+      "construct": "redirect `abp-resource:blank-css`",
       "dialects": [
         "abp"
       ],
@@ -26914,7 +26913,7 @@
     {
       "id": "REDIRECT-abp-blank-js",
       "category": "redirect",
-      "construct": "redirect `blank-js`",
+      "construct": "redirect `abp-resource:blank-js`",
       "dialects": [
         "abp"
       ],
@@ -26958,7 +26957,7 @@
     {
       "id": "REDIRECT-abp-blank-html",
       "category": "redirect",
-      "construct": "redirect `blank-html`",
+      "construct": "redirect `abp-resource:blank-html`",
       "dialects": [
         "abp"
       ],
@@ -27002,7 +27001,7 @@
     {
       "id": "REDIRECT-abp-blank-mp3",
       "category": "redirect",
-      "construct": "redirect `blank-mp3`",
+      "construct": "redirect `abp-resource:blank-mp3`",
       "dialects": [
         "abp"
       ],
@@ -27046,7 +27045,7 @@
     {
       "id": "REDIRECT-abp-blank-mp4",
       "category": "redirect",
-      "construct": "redirect `blank-mp4`",
+      "construct": "redirect `abp-resource:blank-mp4`",
       "dialects": [
         "abp"
       ],
@@ -27090,7 +27089,7 @@
     {
       "id": "REDIRECT-abp-1x1-transparent-gif",
       "category": "redirect",
-      "construct": "redirect `1x1-transparent-gif`",
+      "construct": "redirect `abp-resource:1x1-transparent-gif`",
       "dialects": [
         "abp"
       ],
@@ -27134,7 +27133,7 @@
     {
       "id": "REDIRECT-abp-2x2-transparent-png",
       "category": "redirect",
-      "construct": "redirect `2x2-transparent-png`",
+      "construct": "redirect `abp-resource:2x2-transparent-png`",
       "dialects": [
         "abp"
       ],
@@ -27178,7 +27177,7 @@
     {
       "id": "REDIRECT-abp-3x2-transparent-png",
       "category": "redirect",
-      "construct": "redirect `3x2-transparent-png`",
+      "construct": "redirect `abp-resource:3x2-transparent-png`",
       "dialects": [
         "abp"
       ],
@@ -27222,7 +27221,7 @@
     {
       "id": "REDIRECT-abp-32x32-transparent-png",
       "category": "redirect",
-      "construct": "redirect `32x32-transparent-png`",
+      "construct": "redirect `abp-resource:32x32-transparent-png`",
       "dialects": [
         "abp"
       ],

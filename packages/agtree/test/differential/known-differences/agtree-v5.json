@@ -718,7 +718,7 @@
                     "error": "Argument of special pseudo-class selector 'contains' is not valid in uBlock Origin: '\"branding\"'"
                 }
             },
-            "changelog": "CHANGELOG.md#ADG→uBO conversion raises a conversion error for a `:contains()` argument"
+            "changelog": "CHANGELOG.md#**BREAKING:** ADG→uBO conversion raises a conversion error for a `:contains()`"
         },
         {
             "id": "V5-D016",
@@ -1647,11 +1647,11 @@
             "regressionTest": "test/converter/released-differences.test.ts#writes the uBlock Origin names of VAST and VMAP resources: %s",
             "count": {
                 "fixtures@8899ddd89e88999bb5b95023edb706feac0ea336b017d6e9cfb36e8a79775d1d": 5,
-                "fixtures@a706fcceb34cec72a10d0dc4939f5f32fa68d200bbe5e2389dc744a1a1b8b595": 16,
+                "fixtures@a706fcceb34cec72a10d0dc4939f5f32fa68d200bbe5e2389dc744a1a1b8b595": 17,
                 "mutants@75f94b0712350eb35bf3b391077feb959f471105f50ff63be5b608fb7424aa3b": 4,
-                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 16,
+                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 17,
                 "padding@2fbf56bf06a17916f98d2f700a5b0f161d140f919b0526a33c23071261cd0d8a": 5,
-                "padding@e52f8c1624cdf4f14ae8b50ecdac59e512b9cd5f823e7cb3b909f48e9c8c6a59": 16
+                "padding@e52f8c1624cdf4f14ae8b50ecdac59e512b9cd5f823e7cb3b909f48e9c8c6a59": 17
             },
             "owner": "agtree",
             "review": {
@@ -1672,7 +1672,7 @@
                     ]
                 }
             },
-            "changelog": "CHANGELOG.md#Conversion of `$redirect` rules to uBlock Origin does not repeat a resource"
+            "changelog": "CHANGELOG.md#Conversion of `$redirect` rules to uBlock Origin adds no resource types if the"
         },
         {
             "id": "V5-D036",
@@ -2416,6 +2416,165 @@
                 }
             },
             "changelog": "CHANGELOG.md#`:matches-media()` converts to an AdGuard CSS injection rule with a media"
+        },
+        {
+            "id": "V5-D055",
+            "match": [
+                {
+                    "field": "released.conversion.ubo",
+                    "family": "network/network",
+                    "signature": "status converted->converted forms 1->1 -+:a",
+                    "inputPattern": "[$,]redirect(?:-rule)?=[^,]+:-?\\d+(?:,|\\s*$)",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.ubo",
+                    "family": "network/network",
+                    "signature": "status converted->unchanged forms 1->1 -+:a",
+                    "inputPattern": "[$,]redirect(?:-rule)?=[^,]+:-?\\d+(?:,|\\s*$)",
+                    "aspect": "conversion"
+                }
+            ],
+            "class": "reference-defect",
+            "explanation": "The conversion to uBlock Origin keeps the priority of a redirect. The previous version removes it.",
+            "references": [
+                "https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#redirect"
+            ],
+            "justification": "uBlock Origin chooses between the redirects of a request by their priority.",
+            "regressionTest": "test/converter/released-differences.test.ts#keeps the priority of a redirect for uBlock Origin",
+            "count": {
+                "fixtures@8899ddd89e88999bb5b95023edb706feac0ea336b017d6e9cfb36e8a79775d1d": 25,
+                "mutants@75f94b0712350eb35bf3b391077feb959f471105f50ff63be5b608fb7424aa3b": 23,
+                "padding@2fbf56bf06a17916f98d2f700a5b0f161d140f919b0526a33c23071261cd0d8a": 25
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "7.0.0"
+            },
+            "example": {
+                "input": "||googlesyndication.com/pagead/js/adsbygoogle.js$script,redirect=noopjs:10,domain=tsforum.pl",
+                "old": {
+                    "status": "converted",
+                    "forms": [
+                        "||googlesyndication.com/pagead/js/adsbygoogle.js$script,redirect=noop.js,domain=tsforum.pl"
+                    ]
+                },
+                "new": {
+                    "status": "converted",
+                    "forms": [
+                        "||googlesyndication.com/pagead/js/adsbygoogle.js$script,redirect=noop.js:10,domain=tsforum.pl"
+                    ]
+                }
+            },
+            "changelog": "CHANGELOG.md#The conversion to uBlock Origin keeps the priority of a redirect, e.g. `:99` in"
+        },
+        {
+            "id": "V5-D056",
+            "match": {
+                "field": "released.conversion.ubo",
+                "family": "cosmetic/html",
+                "signature": "status converted->error forms 1->0 error=uBlock Origin HTML filtering rules do not support cosmetic rule modifiers.",
+                "inputPattern": "^\\[\\$.*\\]\\$@?\\$",
+                "aspect": "conversion"
+            },
+            "class": "reference-defect",
+            "explanation": "An AdGuard HTML filtering rule with a modifier that uBlock Origin does not have cannot be converted. The previous version removes the modifier.",
+            "references": [
+                "https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#html-filters"
+            ],
+            "justification": "Without its modifier, the converted rule applies to more pages.",
+            "regressionTest": "test/converter/released-differences.test.ts#rejects an AdGuard HTML filtering rule with a modifier that uBlock Origin does not have",
+            "count": {
+                "fixtures@a706fcceb34cec72a10d0dc4939f5f32fa68d200bbe5e2389dc744a1a1b8b595": 1,
+                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 1,
+                "padding@e52f8c1624cdf4f14ae8b50ecdac59e512b9cd5f823e7cb3b909f48e9c8c6a59": 1
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "7.0.0"
+            },
+            "example": {
+                "input": "[$url=/^https:\\/\\/[0-9a-z]{5}[0-9a-z]?[0-9a-z]?[0-9a-z]?\\.[a-z]{2}[a-z]?[a-z]?[a-z]?\\/[0-9a-z-]+\\/[0-9A-Za-z]{12}[0-9A-Za-z]*\\?ref(erer)?=/]$$script:contains(/\\.add\\([\\s\\S]*?under:[\\s\\S]*?newTab:/)",
+                "old": {
+                    "status": "converted",
+                    "forms": [
+                        "##^script:has-text(/\\.add\\([\\s\\S]*?under:[\\s\\S]*?newTab:/)"
+                    ]
+                },
+                "new": {
+                    "status": "error",
+                    "error": "uBlock Origin HTML filtering rules do not support cosmetic rule modifiers."
+                }
+            },
+            "changelog": "CHANGELOG.md#**BREAKING:** an HTML filtering rule with a modifier other than `$domain`, e.g."
+        },
+        {
+            "id": "V5-D057",
+            "match": [
+                {
+                    "field": "released.conversion.ubo",
+                    "family": "network/network",
+                    "signature": "status converted->converted forms 1->1 -,a,a,a,a,a,a+",
+                    "inputPattern": "[$,]redirect(?:-rule)?=noop(?:text|\\.txt)(?::-?\\d+)?(?:,|\\s*$)",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.ubo",
+                    "family": "network/network",
+                    "signature": "status converted->unchanged forms 1->1 -,a,a,a,a,a,a+",
+                    "inputPattern": "[$,]redirect(?:-rule)?=noop(?:text|\\.txt)(?::-?\\d+)?(?:,|\\s*$)",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.ubo",
+                    "family": "network/network",
+                    "signature": "status converted->converted forms 1->1 -,a+",
+                    "inputPattern": "[$,]redirect(?:-rule)?=(?!noop(?:frame|\\.html|vast-|vmap-))",
+                    "aspect": "conversion"
+                },
+                {
+                    "field": "released.conversion.ubo",
+                    "family": "network/network",
+                    "signature": "status converted->unchanged forms 1->1",
+                    "inputPattern": "[$,]redirect(?:-rule)?=(?!noop(?:frame|\\.html|vast-|vmap-))",
+                    "aspect": "conversion"
+                }
+            ],
+            "class": "reference-defect",
+            "explanation": "The conversion of a redirect to uBlock Origin adds no resource types if the rule already has one. If nothing else changes, the rule is not reported as converted. The previous version adds the types of the resource.",
+            "references": [
+                "https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#redirect"
+            ],
+            "justification": "With the added types, the converted rule applies to more requests.",
+            "regressionTest": "test/converter/released-differences.test.ts#adds no resource types to a redirect that already has one",
+            "count": {
+                "fixtures@8899ddd89e88999bb5b95023edb706feac0ea336b017d6e9cfb36e8a79775d1d": 82,
+                "fixtures@a706fcceb34cec72a10d0dc4939f5f32fa68d200bbe5e2389dc744a1a1b8b595": 35,
+                "mutants@75f94b0712350eb35bf3b391077feb959f471105f50ff63be5b608fb7424aa3b": 73,
+                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 30,
+                "padding@2fbf56bf06a17916f98d2f700a5b0f161d140f919b0526a33c23071261cd0d8a": 82,
+                "padding@e52f8c1624cdf4f14ae8b50ecdac59e512b9cd5f823e7cb3b909f48e9c8c6a59": 35
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "7.0.0"
+            },
+            "example": {
+                "input": "||chaturgirl.com/affiliates/$subdocument,redirect=nooptext,important,domain=imgtorrnt.in",
+                "old": {
+                    "status": "converted",
+                    "forms": [
+                        "||chaturgirl.com/affiliates/$subdocument,redirect=noop.txt,important,domain=imgtorrnt.in,image,media,stylesheet,script,xhr,other"
+                    ]
+                },
+                "new": {
+                    "status": "converted",
+                    "forms": [
+                        "||chaturgirl.com/affiliates/$subdocument,redirect=noop.txt,important,domain=imgtorrnt.in"
+                    ]
+                }
+            },
+            "changelog": "CHANGELOG.md#Conversion of `$redirect` rules to uBlock Origin adds no resource types if the"
         }
     ]
 }

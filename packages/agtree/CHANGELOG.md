@@ -143,7 +143,7 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - **BREAKING:** white space in a comma-separated domain list, e.g.
   `example.com, example.org##.ad`, is an `AdblockSyntaxError`.
 - **BREAKING:** a `~` at the end of a domain, e.g. `example.com~##.ad`, or two
-  `~` in it, e.g. `example.com~~example.net##.ad`, are an `AdblockSyntaxError`.
+  `~` in it, e.g. `example.com~~example.org##.ad`, are an `AdblockSyntaxError`.
 - **BREAKING:** an unknown flag of a regexp domain is an `AdblockSyntaxError` if
   another domain follows, e.g. `/a/z,example.com##.ad`.
 - **BREAKING:** an `#$#` rule with an empty block, e.g. `#$#body { ; }` or
@@ -265,17 +265,15 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   locations are enabled.
 - ADG→uBO conversion keeps `:has-text()` as-is instead of throwing a
   mixed-syntax error, e.g. `$$div:has-text(example)` converts to
-  `##^div:has-text(example)`. `:has-text()` is native uBlock syntax and a
-  documented synonym of `:contains()`; only uBlock-only constructs such as
-  `:min-text-length()` still raise the mixed-syntax error.
+  `##^div:has-text(example)`. A quoted argument, e.g. `$$div:has-text("foo")`, is
+  still an error.
 - uBO→ADG conversion of HTML filtering `:has-text()` and `:contains()` now
   mirrors uBlock for plain text: one pair of outer quotes is removed and the
   text is matched case-insensitively through an escaped `:contains()` regexp
   with the `i` flag, e.g.
   `example.com##^script:has-text(x)` becomes
   `example.com$$script:contains(/x/i)`.
-  The `i` flag folds ASCII case only, because CoreLibs compiles `:contains()`
-  regexps with `PCRE2_NEVER_UTF`. The argument is not trimmed, so
+  In AdGuard apps, the `i` flag folds ASCII case only. The argument is not trimmed, so
   `##^div:has-text( "foo" )` keeps its spaces and quotes; a rule with
   characters after the closing quote, e.g. `##^div:has-text("foo"bar)`, is
   rejected, as in uBlock.
@@ -285,8 +283,9 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   `##^div:has-text(a):has-text(/b/i)` becomes
   `$$div:contains(/^(?=[\s\S]*?a)(?=[\s\S]*?(?:b))/i)`, and several
   `:min-text-length()` collapse to the largest one. Constraints with mixed
-  case sensitivity or capturing groups are rejected; tolerant whole-list
-  conversion keeps the original rule and records the degradation.
+  case sensitivity or capturing groups are rejected, but a text without letters,
+  e.g. `===`, fits any regexp; tolerant whole-list conversion keeps the original
+  rule and records the degradation.
 - Scriptlet compatibility data uses current upstream canonical names and
   `.js`-free uBlock Origin aliases. uBlock Origin token metadata includes the
   actual key-value arguments for `json-prune`, `json-edit`, `prevent-fetch`,
@@ -366,6 +365,9 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   `$~inline-script` or `$~ehide`, negated domains or paths before
   `##^responseheader()`, a `[min-length]` greater than `[max-length]`, and
   different `$domain` lists, e.g. `$domain=example.com,from=example.org`.
+- uBlock Origin scriptlets convert to a name that AdGuard has, e.g.
+  `##+js(prevent-setTimeout, ad)` to `#%#//scriptlet('prevent-setTimeout', 'ad')`,
+  and `##+js(popads)` to `#%#//scriptlet('prevent-popads-net')`.
 - **BREAKING:** uBlock Origin and Adblock Plus scriptlets without an AdGuard
   equivalent, e.g. `##+js(foo)`, are reported as conversion errors. This
   includes scriptlets that only have a trusted counterpart, e.g. `##+js(rpnt)`.
@@ -373,9 +375,22 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   error.
 - HTML filtering rules keep their `[$…]` modifiers when they are converted to
   AdGuard syntax.
+- An HTML filtering rule keeps the domains of `$domain` when it is converted to
+  uBlock Origin syntax, e.g. `[$domain=example.org]$$div` converts to
+  `example.org##^div`.
+- **BREAKING:** an HTML filtering rule with a modifier other than `$domain`, e.g.
+  `[$path=/page]example.org$$div`, cannot be converted to uBlock Origin syntax.
+- **BREAKING:** a cosmetic rule that has other domains besides `$domain` or `$url`,
+  e.g. `[$domain=example.org]example.com##.ad`, cannot be converted to uBlock
+  Origin syntax. The same applies to a `$domain` or `$url` that is negated or has
+  no value.
+- The conversion of a cosmetic rule with `$app` to uBlock Origin syntax throws a
+  `RuleConversionError`.
 - `:-abp-contains()` in a uBlock Origin HTML filtering rule converts to
   `:contains()`, e.g. `##^div:-abp-contains(ad)` to `$$div:contains(/ad/i)`.
 - `$from` converts to `$domain`.
+- The conversion to uBlock Origin syntax writes the names of network rule modifiers
+  in lower case, e.g. `$IMAGE` as `$image`.
 - `[-ext-abp-has="…"]` converts to `:has()`.
 - `@@||example.com^$csp,inline-script` converts to `@@||example.com^$csp`.
 - A cosmetic rule with the path `/`, e.g. `example.org/##.ad`, converts to
@@ -384,13 +399,21 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   `example.com/path,/path##.ad`, converts to `[$path=/path]##.ad`.
 - A cosmetic rule with a path in a regular expression of its domain list applies
   only to the end of the domain after its conversion, as in uBlock Origin, e.g.
-  `/example\.org\/x/##.ad` converts to `[$path=/\/x/]/example\.org$/##.ad`. An
-  HTML filtering rule gets `(?!.)` instead of this `$`.
+  `/example\.org\/x/##.ad` converts to `[$path=/\/x/]/example\.org$/##.ad`.
 - Escaped characters in this path keep their meaning, e.g.
   `/example\.org\/a\[b\]/##.ad` converts to
   `[$path=/\/a\x5Bb\x5D/]/example\.org$/##.ad`.
 - **BREAKING:** a cosmetic rule with a path in a group or a character class of a
   regular expression, e.g. `/(example\.org\/x)/##.ad`, is a conversion error.
+- AdGuard apps accept an HTML filtering rule with a `$` in a regular expression of
+  its domain list after the conversion, e.g. `/example\.org$/##^div` converts to
+  `/example\.org(?!.)/$$div`.
+- A comma in a regular expression of a cosmetic domain list is escaped for AdGuard,
+  e.g. `/example{1,2}\.org/##+js(aopr, a)` converts to
+  `/example{1\,2}\.org/#%#//scriptlet('ubo-aopr', 'a')`. The conversion to uBlock
+  Origin removes the `\`.
+- The conversion to uBlock Origin keeps the priority of a redirect, e.g. `:99` in
+  `||example.com^$script,redirect=noopjs:99`.
 - A rule with `:matches-path()` applies to the same pages after its conversion,
   e.g. `##.ad:matches-path(/a,b)` converts to `[$path=/\/a\,b/]##.ad`. Only the
   letter case is different: `$path` ignores it.
@@ -406,6 +429,10 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   these values.
 - Regular expressions in `[$path=…]` convert to `:matches-path()` without doubled
   escapes.
+- Regular expressions in `[$domain=…]` and `[$url=…]` convert to uBlock Origin
+  without the escapes of the modifier value, e.g.
+  `[$domain=/^ads\[0-9\]\.example\.org$/]##.ad` converts to
+  `/^ads[0-9]\.example\.org$/##.ad`.
 - `! Diff-Path:`, `! Diff-Name:`, `! Diff-Expires:` and `! Redirect:` are parsed
   as `MetadataCommentRule`. So are header names with a hyphen or with several
   spaces between the words, e.g. `! Last-Modified:`.
@@ -504,7 +531,7 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   permitted items.
 - Converting an HTML filtering rule whose selector list exceeds the parser's
   fixed region (more than eight comma-separated selectors) no longer throws:
-  the rule is kept as-is and tolerant filter-list conversion records a
+  the selectors are kept as-is and tolerant filter-list conversion records a
   non-fatal degradation. An AdGuard `$$` and a uBlock `##^` body behave the
   same way.
 - Bulk conversion no longer allocates a CSS cursor per extended-CSS selector
@@ -559,12 +586,12 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   a uBO `:matches-path()` modifier is taken as raw text, so parentheses
   inside a character class no longer change the modifier nesting, e.g.
   `##div:matches-path(/[(]/):style(color:red)`.
-- ADG→uBO conversion raises a conversion error for a `:contains()` argument
-  that uBlock would drop or change: unterminated quote, unbalanced block,
+- **BREAKING:** ADG→uBO conversion raises a conversion error for a `:contains()`
+  argument that uBlock would drop or change: unterminated quote, unbalanced block,
   unterminated comment, a `)` that ends the function before the argument is
   read, text after a closing quote, or a quoted argument that uBlock would
   unquote. A closer that does not match the innermost open block stays a plain
-  CSS token.
+  CSS token. The same applies to `:-abp-contains()` and `:has-text()`.
 - uBO CSS injection rules no longer treat modifier-like text inside a quoted
   CSS string as a rule modifier. `##div[title=":matches-path(/x)"]:style(color:red)`
   keeps the full attribute value; quoted `:style()`, `:remove()` and
@@ -748,10 +775,20 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   not have in the regular expressions of `$app` and of domain lists, e.g.
   `$domain=/(?i)example\.org/`.
 - The `%` prefix of uBlock Origin is supported in `$redirect` and
-  `$redirect-rule`: `$redirect=%noopjs` is valid for uBlock Origin, and converts
-  to `$redirect=noopjs` for AdGuard.
+  `$redirect-rule`: `$redirect=%noopjs` is valid for uBlock Origin, but not for
+  uBlock Origin Lite, and converts to `$redirect=noopjs` for AdGuard.
+- For uBlock Origin, but not for uBlock Origin Lite, the modifier validator accepts
+  a negative priority of a redirect, e.g. `$redirect=noop.js:-1`.
+- In a uBlock Origin rule, a redirect name with the `abp-resource:` prefix can have
+  a priority, e.g. `$redirect=abp-resource:blank-js:5`.
+- For uBlock Origin, the modifier validator accepts the redirects
+  `abp-resource:blank-js`, `abp-resource:blank-mp3` and `abp-resource:blank-mp4`.
+- **BREAKING:** in `redirectsCompatibilityTable`, the names of Adblock Plus
+  redirects have the `abp-resource:` prefix, e.g. `abp-resource:blank-js`, and a
+  lookup needs it.
 - The modifier validator accepts every directive name in `$permissions`, `|`
-  between the policies, and `=` in an origin.
+  between the policies, and `=` in an origin. Only `report-to` is not valid for
+  uBlock Origin, except after `|`.
 - **BREAKING:** the modifier validator accepts only spaces between the origins in
   `$permissions`. A tab is not valid, because browsers ignore such a policy.
 - For AdGuard and uBlock Origin, the modifier validator accepts `$csp`
@@ -772,9 +809,12 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   the other AdGuard products, it is only a warning.
 - The modifier validator names the problem of a modifier name that is not in lower
   case, e.g. `$SCRIPT`. For AdGuard apps, it is only a warning.
-- Conversion of `$redirect` rules to uBlock Origin does not repeat a resource
-  type, e.g. `||example.com^$css,redirect=noopcss` converts to
-  `||example.com^$stylesheet,redirect=noop.css`.
+- Conversion of `$redirect` rules to uBlock Origin adds no resource types if the
+  rule already has one, e.g. `||example.com^$xhr,redirect=nooptext` converts to
+  `||example.com^$xhr,redirect=noop.txt`.
+- The conversion to uBlock Origin ignores `[min-length="0"]` and `[wildcard="*"]`,
+  because every element matches them, e.g. `$$div[wildcard="*"]` converts to
+  `##^div`. A rule with nothing else, e.g. `$$[wildcard="*"]`, is a conversion error.
 
 ### Security
 
@@ -819,7 +859,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - `RegExpUtils.parseCoreLibsRegexArgument()` and
   `RegExpUtils.isCoreLibsRegexArgument()` are now exported. The first splits
   the `:contains()` arguments that CoreLibs reads as normal regular
-  expressions; the second also covers the underflow class, e.g. `/ads`.
+  expressions; the second also covers CoreLibs regular-expression arguments
+  without a usable pattern, e.g. `/ads`.
 - `SPECIAL_PSEUDO_CLASS_NAMES` is now exported, so consumers can use the
   same list of special pseudo-class names as the parser and the converter.
 - Added the `fingerprinting` value for the `$stealth` modifier.
@@ -846,8 +887,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   `##^div:min-text-length(1e2)` are no longer converted.
 - `[min-length]` and `[max-length]` values are validated the same way now:
   only digits are accepted, preceded by optional whitespace and an optional
-  `+`, matching CoreLibs' `strtoimax` parsing, so `"1e2"`, `"1.5"` and
-  `"5 "` are no longer converted.
+  `+`, as in AdGuard apps, so `"1e2"`, `"1.5"` and `"5 "` are no longer
+  converted.
 
 ### Fixed
 

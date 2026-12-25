@@ -15,6 +15,7 @@ import {
     PlatformType,
     ProductCode,
 } from '../platform';
+import { hasManifestV3 } from '../utils/manifest-v3';
 
 import { DomainChecks } from './domain-checks';
 import { ValueIssueId } from './messages';
@@ -58,7 +59,7 @@ const isValidForApps = (pattern: string): boolean => (
  */
 const hasRegexps = (platform: Platform): boolean => {
     if (platform.product === ProductCode.Ubo) {
-        return !DomainChecks.hasManifestV3(platform);
+        return !hasManifestV3(platform);
     }
 
     return platform.product === ProductCode.Adg && (platform.type !== PlatformType.Cb || isSafari(platform));
@@ -104,7 +105,7 @@ const isValidHost = (domain: string, platform: Platform): boolean => {
     if (
         domain.endsWith(ANY_TLD_SUFFIX)
         && platform.product === ProductCode.Ubo
-        && DomainChecks.hasManifestV3(platform)
+        && hasManifestV3(platform)
     ) {
         return false;
     }

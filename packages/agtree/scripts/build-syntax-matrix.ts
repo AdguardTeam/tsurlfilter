@@ -684,7 +684,7 @@ function generatedRows(
             add({
                 id: `REDIRECT-abp-${redirect[1]}`,
                 kind: GeneratedKind.Redirect,
-                name: redirect[1],
+                name: `abp-resource:${redirect[1]}`,
                 dialect: 'abp',
                 src: ['ABP#Redirecting-requests-to-a-blank-resource'],
             });
@@ -934,7 +934,7 @@ function generatedCase(row: GeneratedRow, index: number): CaseDraft {
             base.input = `${domain}#$#${row.name}`;
         }
     } else if (row.kind === GeneratedKind.Redirect) {
-        const modifier = row.dialect === 'abp' ? `rewrite=abp-resource:${row.name}` : `redirect=${row.name}`;
+        const modifier = `${row.dialect === 'abp' ? 'rewrite' : 'redirect'}=${row.name}`;
         base.input = `||${domain}^$${modifier}`;
         base.facts = {
             kind: 'Network',

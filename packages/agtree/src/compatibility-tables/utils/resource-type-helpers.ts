@@ -1,6 +1,6 @@
 import { modifiersCompatibilityTable } from '../modifiers';
 import { type Platform } from '../platform';
-import { ResourceType } from '../schemas/resource-type';
+import { type ResourceType } from '../schemas/resource-type';
 
 import { RESOURCE_TYPE_MODIFIER_MAP } from './resource-type-modifiers';
 
@@ -30,15 +30,4 @@ export const getResourceTypeModifier = (
     }
 
     return modifierData.name;
-};
-
-/**
- * Checks if the given resource type is valid.
- *
- * @param resourceType Resource type to check.
- *
- * @returns `true` if the resource type is valid, `false` otherwise.
- */
-export const isValidResourceType = (resourceType: string): boolean => {
-    return Object.values(ResourceType).includes(resourceType as ResourceType);
 };

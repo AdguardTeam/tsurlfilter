@@ -98,14 +98,14 @@ describe('Name lookups are pinned to the platform entry', () => {
             expect(redirectsCompatibilityTable.supports('chartbeat', Platform.UboExtChrome)).toBe(false);
             expect(redirectsCompatibilityTable.supports('chartbeat.js', Platform.AdgExtChrome)).toBe(true);
 
-            // `blank-js` is the ABP name only
-            expect(redirectsCompatibilityTable.supports('blank-js', Platform.AbpExtChrome)).toBe(true);
+            // ABP does not know a name without the prefix
+            expect(redirectsCompatibilityTable.supports('abp-resource:blank-js', Platform.AbpExtChrome)).toBe(true);
+            expect(redirectsCompatibilityTable.supports('blank-js', Platform.AbpExtChrome)).toBe(false);
             expect(redirectsCompatibilityTable.supports('noop.js', Platform.AbpExtChrome)).toBe(false);
         });
 
-        it('still normalizes the priority suffix and the ABP resource prefix', () => {
+        it('still normalizes the priority suffix', () => {
             expect(redirectsCompatibilityTable.supports('noop.js:99', Platform.UboExtChrome)).toBe(true);
-            expect(redirectsCompatibilityTable.supports('abp-resource:blank-js', Platform.AbpExtChrome)).toBe(true);
         });
 
         it('translates string names when looking up resource type modifiers', () => {
@@ -156,6 +156,14 @@ describe('Name lookups are pinned to the platform entry', () => {
             expect(scriptletsCompatibilityTable.translate('abort-current-inline-script', Platform.UboAny)?.name)
                 .toBe('abort-current-script.js');
             expect(redirectsCompatibilityTable.translate('noopjs', Platform.UboAny)?.name).toBe('noop.js');
+            expect(redirectsCompatibilityTable.translate('%noopjs', Platform.UboAny)?.name).toBe('noop.js');
+            // uBlock Origin does not have this name
+            expect(redirectsCompatibilityTable.translate('abp-resource:blank-css', Platform.UboAny)?.name)
+                .toBe('noop.css');
+            // uBlock Origin Lite does not have a negative priority, and ABP does not have any
+            expect(redirectsCompatibilityTable.translate('noop.js:-1', Platform.UboExtChromeMv3)?.name).toBe('noop.js');
+            expect(redirectsCompatibilityTable.translate('noop.js:5', Platform.AbpAny)?.name)
+                .toBe('abp-resource:blank-js');
             expect(redirectsCompatibilityTable.translate('silent-noeval.js', Platform.AdgAny)?.name).toBe('noeval');
             expect(redirectsCompatibilityTable.translate('silent-noeval.js', Platform.UboAny)?.name)
                 .toBe('noeval-silent.js');

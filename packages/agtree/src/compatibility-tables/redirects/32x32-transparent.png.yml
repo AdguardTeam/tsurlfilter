@@ -19,6 +19,6 @@ ubo_any:
     - 32x32-transparent.png
 
 abp_any:
-  name: 32x32-transparent-png
+  name: abp-resource:32x32-transparent-png
   docs: https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Redirecting-requests-to-a-blank-resource
   version_added: "3.5"

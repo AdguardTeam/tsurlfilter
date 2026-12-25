@@ -15,7 +15,7 @@ import { NetworkRuleModifierListConverter } from '../misc/network-rule-modifier'
 /**
  * Network rule converter class (also known as "basic rule converter").
  *
- * @todo Implement `convertToUbo` and `convertToAbp`.
+ * @todo Implement `convertToAbp`.
  */
 export class NetworkRuleConverter extends RuleConverterBase {
     /**

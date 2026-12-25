@@ -13,17 +13,15 @@
 
 import { sprintf } from 'sprintf-js';
 
-import { COLON, NEWLINE, SPACE } from '../utils/constants';
+import { EMPTY, NEWLINE, SPACE } from '../utils/constants';
 import { SOURCE_DATA_ERROR_PREFIX, VALIDATION_ERROR_PREFIX } from '../validator/constants';
 
 import { CompatibilityTableBase } from './base';
 import { type Platform, ProductCode } from './platform';
 import { redirectsCompatibilityTableData } from './redirects-compatibility-table-data';
 import { type RedirectDataSchema } from './schemas';
+import { hasManifestV3 } from './utils/manifest-v3';
 import { type ValidationContext } from './validators/types';
-
-const ABP_RESOURCE_PREFIX = 'abp-resource:';
-const ABP_RESOURCE_PREFIX_LENGTH = ABP_RESOURCE_PREFIX.length;
 
 /**
  * Prefix of a resource name with which uBlock Origin redirects to a `data:` URL.
@@ -31,10 +29,33 @@ const ABP_RESOURCE_PREFIX_LENGTH = ABP_RESOURCE_PREFIX.length;
 export const UBO_DATA_URL_PREFIX = '%';
 
 /**
+ * Matches the priority of a redirect in uBlock Origin, e.g. `:99` in `noop.js:99`. It can be negative, see AG-48788.
+ *
+ * @see https://github.com/AdguardTeam/tsurlfilter/issues/59
+ * @see https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#redirect
+ */
+const PRIORITY_SUFFIX = /:-?\d+$/;
+
+/**
+ * Matches the priority of a redirect in uBlock Origin Lite, which cannot be negative.
+ */
+const UBO_LITE_PRIORITY_SUFFIX = /:\d+$/;
+
+/**
+ * Returns the priority of a redirect.
+ *
+ * @param name Redirect name, e.g. `noop.js:99`.
+ *
+ * @returns Priority with the colon, e.g. `:99`, or an empty string.
+ */
+export const getRedirectPriority = (name: string): string => PRIORITY_SUFFIX.exec(name)?.[0] ?? EMPTY;
+
+/**
  * Normalizes the redirect name.
  *
- * Strips the ABP resource prefix and the `:[integer]` priority suffix. For uBlock Origin, it strips one `%` first,
- * because other products do not know this prefix.
+ * Strips the `:[integer]` priority suffix. For uBlock Origin, it strips one `%` first, because other products do not
+ * know this prefix. UBlock Origin Lite knows neither the prefix nor a negative priority, and Adblock Plus has no
+ * priorities.
  * Shared by {@link RedirectsCompatibilityTable} and the modifier table's
  * redirect resource validation.
  *
@@ -44,36 +65,28 @@ export const UBO_DATA_URL_PREFIX = '%';
  * @returns Normalized redirect name.
  *
  * @example
- * redirectNameNormalizer('abp-resource:my-resource') // => 'my-resource'
  * redirectNameNormalizer('noop.js:99') // => 'noop.js'
+ * redirectNameNormalizer('noop.js:99', Platform.AbpAny) // => 'noop.js:99'
  * redirectNameNormalizer('%noop.js', Platform.UboAny) // => 'noop.js'
  * redirectNameNormalizer('%noop.js', Platform.AdgAny) // => '%noop.js'
+ * redirectNameNormalizer('noop.js:-1', Platform.UboExtChromeMv3) // => 'noop.js:-1'
  */
 export const redirectNameNormalizer = (name: string, platform?: Platform): string => {
-    if (platform?.product === ProductCode.Ubo && name.startsWith(UBO_DATA_URL_PREFIX)) {
-        return redirectNameNormalizer(name.slice(UBO_DATA_URL_PREFIX.length));
+    if (platform?.product === ProductCode.Abp) {
+        return name;
     }
 
-    // Remove ABP resource prefix, if present
-    if (name.startsWith(ABP_RESOURCE_PREFIX)) {
-        return name.slice(ABP_RESOURCE_PREFIX_LENGTH);
+    if (platform?.product === ProductCode.Ubo) {
+        if (hasManifestV3(platform)) {
+            return name.replace(UBO_LITE_PRIORITY_SUFFIX, EMPTY);
+        }
+
+        const uboName = name.startsWith(UBO_DATA_URL_PREFIX) ? name.slice(UBO_DATA_URL_PREFIX.length) : name;
+
+        return uboName.replace(PRIORITY_SUFFIX, EMPTY);
     }
 
-    /**
-     * Remove :[integer] priority suffix from the name, if present.
-     *
-     * Note: negative values are also supported, see AG-48788.
-     *
-     * @see https://github.com/AdguardTeam/tsurlfilter/issues/59
-     * @see https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#redirect
-     */
-    const colonIndex = name.lastIndexOf(COLON);
-
-    if (colonIndex !== -1 && /^-?\d+$/.test(name.slice(colonIndex + 1))) {
-        return name.slice(0, colonIndex);
-    }
-
-    return name;
+    return name.replace(PRIORITY_SUFFIX, EMPTY);
 };
 
 /**

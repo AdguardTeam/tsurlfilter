@@ -1,0 +1,4 @@
+ubo_ext_chrome|ubo_ext_opera|ubo_ext_edge|ubo_ext_firefox:
+  name: none
+  description: Reserved keyword that disables the redirection of a request. It is not a resource.
+  docs: https://github.com/gorhill/uBlock/wiki/Resources-Library#available-empty-redirect-resources

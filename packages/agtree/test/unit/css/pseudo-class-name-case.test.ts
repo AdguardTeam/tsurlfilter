@@ -41,7 +41,7 @@ function convertText(rule: string, convert: (node: AnyRule) => { result: AnyRule
 describe('letter case of Extended CSS pseudo-class names', () => {
     it.each([
         ['example.com$$div:contains(foo)', ['example.com##^div:has-text(foo)']],
-        ['example.com$$div:has-text(foo)', ['example.com##^div:HAS-TEXT(foo)']],
+        ['example.com$$div:has-text(foo)', ['example.com##^div:has-text(foo)']],
         ['example.com$$div:min-text-length(5)', 'RuleConversionError'],
         ['example.com#?#div:contains(foo)', ["example.com##div:has-text('foo')"]],
         ['example.com#?#div:-abp-contains(foo)', ["example.com##div:has-text('foo')"]],

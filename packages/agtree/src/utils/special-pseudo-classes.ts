@@ -6,6 +6,16 @@
  */
 
 /**
+ * Special pseudo-classes which take a raw-text argument.
+ */
+export enum SpecialPseudoClass {
+    Contains = 'contains',
+    // AdGuard alias of `:contains()`
+    AbpContains = '-abp-contains',
+    HasText = 'has-text',
+}
+
+/**
  * Names of the special pseudo-classes which take a raw-text argument —
  * arbitrary text matched against the element content, which may contain
  * unbalanced parentheses, quotes or slashes without any escaping.
@@ -21,8 +31,8 @@
  * @see {@link https://adguard.com/kb/general/ad-filtering/create-own-filters/#html-filtering-rules--contains}
  */
 export const SPECIAL_PSEUDO_CLASS_NAMES = [
-    'contains',
-    // AdGuard alias of `:contains()`
-    '-abp-contains',
-    'has-text',
+    // The list is public, but the enum is not, so its items are plain strings
+    `${SpecialPseudoClass.Contains}`,
+    `${SpecialPseudoClass.AbpContains}`,
+    `${SpecialPseudoClass.HasText}`,
 ] as const;

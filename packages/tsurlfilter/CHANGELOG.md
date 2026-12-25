@@ -25,7 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **BREAKING:** a rule with an argument in `:remove()`, e.g. `##.ad:remove(1)`, or
   without an argument in `:matches-media()` is not loaded.
 - **BREAKING:** a network rule is not loaded if a domain of its `$domain` ends with
-  a `~`, has two `~`, e.g. `$domain=example.com~~example.net`, or starts with a
+  a `~`, has two `~`, e.g. `$domain=example.com~~example.org`, or starts with a
   `/` and is not a regular expression, e.g. `$domain=/example|example.com`.
 - A CSS injection rule with `remove: true` keeps its `debug` declaration, e.g. in
   `#$#.ad { remove: true; debug: true; }`.
@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   as a comment.
 - **BREAKING:** rules without an AdGuard equivalent, e.g.
   `##.ad:matches-media(print):remove()`, are not loaded.
+- **BREAKING:** an HTML filtering rule with more than eight selectors is not loaded.
 - Rules without an AdGuard equivalent, e.g. `example.com##+js(rpnt, …)` or
   `||example.com^$redirect=unknown`, are listed in the conversion errors of the
   filter list.
@@ -41,7 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Adblock Plus scriptlet, HTML filtering and CSS rules, e.g. `##^div`. Convert
   such a rule to AdGuard syntax first.
 - **BREAKING:** a rule with different `$domain` lists, e.g.
-  `||example.com^$domain=example.org,domain=example.net`, is not loaded and is
+  `||example.com^$domain=example.org,domain=example.com`, is not loaded and is
   listed in the conversion errors of the filter list.
 - **BREAKING:** `findNextLineBreakIndex()`, `getRuleSourceText()` and
   `retrieveRuleText()` treat a form feed as a character of the rule, not as a line
@@ -62,8 +63,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `DnsEngine` and `HostRule` match hostnames in any letter case, e.g.
   `0.0.0.0 EXAMPLE.com` blocks `example.com`.
-- `Engine` loads network rules with a `$` in the regular expression of a modifier,
-  e.g. `||example.com^$removeparam=/a$b/`.
+- `Engine` loads network rules with a `$` or a `,` in the regular expression of a
+  modifier, e.g. `||example.com^$removeparam=/a$b/` or
+  `||example.com^$replace=/a{1,2}/b/`.
 - `DnsEngine` loads host rules whose comment contains a cosmetic separator, e.g.
   `0.0.0.0 example.com##comment`.
 - `Engine` finds rules without a pattern whose `$domain` has a regular expression
@@ -75,13 +77,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `#$?#.ad { remove: true /* comment */; }`.
 - `Engine` loads network rules with a `$` in the pattern, e.g.
   `||example.com/ad$script.js`.
-- uBlock Origin rules with `$from` are loaded as rules with `$domain`.
+- uBlock Origin rules with `$from` are loaded as rules with `$domain`. Rules with
+  `$beacon`, `$responseheader`, `$background`, `$dtd` and `$xbl` are loaded too.
+- Rules with more uBlock Origin redirect resources are loaded, e.g.
+  `||example.com^$script,redirect=google-analytics.com/analytics.js`.
+- More uBlock Origin scriptlets are applied, e.g.
+  `example.com##+js(prevent-setTimeout, ad)` or `example.com##+js(popads)`.
+- uBlock Origin scriptlet rules with `:matches-path()`, e.g.
+  `example.com##+js(aopr, ads):matches-path(/page)`, apply to the pages with this
+  path.
+- uBlock Origin HTML filtering rules match a text in any letter case and without its
+  quotes, e.g. `example.com##^script:has-text("ads")`.
+- uBlock Origin rules with `:matches-media()`, e.g. `##.ad:matches-media(print)`,
+  apply only if the media query matches.
 - uBlock Origin rules with a comma in `:matches-path()`, e.g.
   `example.com##.ad:matches-path(/a,b)`, apply to the pages with this path.
 - A cosmetic rule with a path in a regular expression of its domain list, e.g.
   `/example\.org\/x/##.ad`, does not apply to `example.org.example.com`.
 - A cosmetic rule with a slash in a group of a regular expression of its domain
   list, e.g. `/^example\.(org|com)(\/|$)/##.ad`, applies.
+- A cosmetic rule with an escaped bracket in the path of a regular expression, e.g.
+  `/example\.org\/a\[b\]/##.ad`, applies to the pages with this path.
 - Rules with the path `/`, e.g. `example.org/##.ad`, are loaded.
 - A rule whose pattern is one capital letter, e.g. `[$path=A]##.ad`, applies.
 - `RuleSyntaxUtils.isRuleForUrl()` and `RuleSyntaxUtils.isRuleForDomain()` return

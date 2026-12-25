@@ -241,6 +241,8 @@ describe('modifier combinations', () => {
     const { REPEATED_MODIFIER, ...messages } = RULE_VALIDATION_MESSAGE;
     const INVALID_REMOVEPARAM_VALUE = `${VALIDATION_ERROR_PREFIX.VALUE_INVALID}: 'removeparam'`;
     const INVALID_URLTRANSFORM_VALUE = `${VALIDATION_ERROR_PREFIX.VALUE_INVALID}: 'urltransform'`;
+    const INVALID_PERMISSIONS_VALUE = `${VALIDATION_ERROR_PREFIX.INVALID_PERMISSION_DIRECTIVE}: `
+        + "'permissions': 'report-to'";
 
     it.each([
         ['||example.com^$domain=a.com,domain=b.com', `${REPEATED_MODIFIER}: 'domain'`, [APP, EXTENSION, UBO]],
@@ -307,7 +309,20 @@ describe('modifier combinations', () => {
         ['$queryprune=/[/', messages.INVALID_REMOVEPARAM_REGEXP, [APP, EXTENSION, UBO]],
         ['$queryprune=/a/b/', messages.INVALID_REMOVEPARAM_REGEXP, [APP, EXTENSION]],
         ['$urltransform=/(a/b/', INVALID_URLTRANSFORM_VALUE, [APP, EXTENSION]],
+        ['$urltransform=pct|/[a/b/', INVALID_URLTRANSFORM_VALUE, [APP, EXTENSION]],
+        ['$urltransform=/(?:a/b/', INVALID_URLTRANSFORM_VALUE, [APP, EXTENSION]],
+        ['$urltransform=/(?=a/b/', INVALID_URLTRANSFORM_VALUE, [APP, EXTENSION]],
+        ['$urltransform=/(?!a/b/', INVALID_URLTRANSFORM_VALUE, [APP, EXTENSION]],
+        // Only the regular expressions of the apps have this syntax
         ['$urltransform=/(?i)a/b/', INVALID_URLTRANSFORM_VALUE, [EXTENSION]],
+        ['$urltransform=/(?<=a)?b/c/', INVALID_URLTRANSFORM_VALUE, [EXTENSION]],
+        ['$urltransform=/a++/b/', INVALID_URLTRANSFORM_VALUE, [EXTENSION]],
+        ['$urltransform=/a*+/b/', INVALID_URLTRANSFORM_VALUE, [EXTENSION]],
+        ['$urltransform=/a?+/b/', INVALID_URLTRANSFORM_VALUE, [EXTENSION]],
+        ['$urltransform=/a{1}+/b/', INVALID_URLTRANSFORM_VALUE, [EXTENSION]],
+        [String.raw`$urltransform=/\Q(\E/b/`, INVALID_URLTRANSFORM_VALUE, [EXTENSION]],
+        [String.raw`$urltransform=/[\x{61}-\x{7a}]/b/`, INVALID_URLTRANSFORM_VALUE, [EXTENSION]],
+        ['$urltransform=/(*UTF)a/b/', INVALID_URLTRANSFORM_VALUE, [EXTENSION]],
         ['$urltransform=/a/b/i', INVALID_URLTRANSFORM_VALUE, []],
         ['$urltransform=/a/b/is', INVALID_URLTRANSFORM_VALUE, []],
         ['$urltransform=/a/b/si', INVALID_URLTRANSFORM_VALUE, []],
@@ -319,6 +334,18 @@ describe('modifier combinations', () => {
         ['$urltransform=/a/b/x', INVALID_URLTRANSFORM_VALUE, [APP, EXTENSION]],
         ['$urltransform=/a$b/c/', INVALID_URLTRANSFORM_VALUE, []],
         ['$urltransform=/a{1,2}/b/', INVALID_URLTRANSFORM_VALUE, []],
+        // Only uBlock Origin drops a rule with this directive
+        ['$permissions=report-to=()', INVALID_PERMISSIONS_VALUE, [UBO]],
+        [String.raw`$permissions=camera=()\, report-to=()`, INVALID_PERMISSIONS_VALUE, [UBO]],
+        ['$permissions=camera=("https://example.com/;report-to")', INVALID_PERMISSIONS_VALUE, [UBO]],
+        [
+            '$permissions=camera=("https://example.com/;Report-To")',
+            INVALID_PERMISSIONS_VALUE.replace('report-to', 'Report-To'),
+            [UBO],
+        ],
+        ['$permissions=camera=()|report-to=()', INVALID_PERMISSIONS_VALUE, []],
+        ['$permissions=x-report-to=()', INVALID_PERMISSIONS_VALUE, []],
+        ['$permissions=report-tool=()', INVALID_PERMISSIONS_VALUE, []],
         // The error of the value is enough
         ['$removeparam=/[,/', messages.INVALID_REMOVEPARAM_REGEXP, [EXTENSION, UBO]],
         [String.raw`$removeparam=/a\/b/`, messages.INVALID_REMOVEPARAM_REGEXP, []],
@@ -330,7 +357,7 @@ describe('modifier combinations', () => {
         ['*$header=a:b', messages.HEADER_WITH_REQUEST_HEADER, []],
         ['||example.com/Ad$match-case', messages.MATCH_CASE_WITHOUT_REGEXP, [UBO]],
         [String.raw`/Ad\d/$match-case`, messages.MATCH_CASE_WITHOUT_REGEXP, []],
-    ])('%s: %s', (text, message, expected) => {
+    ])('%s: %s on [%s]', (text, message, expected) => {
         for (const platform of [APP, EXTENSION, UBO]) {
             const count = validate(text, platform).filter((issue) => issue === `error: ${message}`).length;
             expect([platform.toString(), count]).toEqual([platform.toString(), expected.includes(platform) ? 1 : 0]);
@@ -353,6 +380,7 @@ describe('modifier combinations', () => {
 describe('regular expressions of AdGuard apps', () => {
     describe.each([
         ['removeparam', (pattern: string) => `/${pattern}/`],
+        ['urltransform', (pattern: string) => `/${pattern}/b/`],
         ['app', (pattern: string) => `/${pattern}/`],
         ['domain', (pattern: string) => `/${pattern}/`],
     ])('$%s', (name, getValue) => {

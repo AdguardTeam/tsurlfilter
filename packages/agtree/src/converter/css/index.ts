@@ -13,6 +13,7 @@ import {
 } from '../../utils/constants';
 import { startsWithName } from '../../utils/extended-css-pseudo-classes';
 import { QuoteType } from '../../utils/quotes';
+import { SpecialPseudoClass } from '../../utils/special-pseudo-classes';
 import { BaseConverter } from '../base-interfaces/base-converter';
 import { type ConversionResult, createConversionResult } from '../base-interfaces/conversion-result';
 import {
@@ -63,30 +64,22 @@ function findClosingQuote(s: string, start: number): number {
     return -1;
 }
 
-export const PseudoClasses = {
-    AbpContains: '-abp-contains',
+const PseudoClasses = {
+    AbpContains: SpecialPseudoClass.AbpContains,
     AbpHas: '-abp-has',
-    Contains: 'contains',
+    Contains: SpecialPseudoClass.Contains,
     Has: 'has',
-    HasText: 'has-text',
+    HasText: SpecialPseudoClass.HasText,
     MatchesCss: 'matches-css',
     MatchesCssAfter: 'matches-css-after',
     MatchesCssBefore: 'matches-css-before',
     Not: 'not',
 } as const;
 
-// intentionally naming the variable the same as the type
-// eslint-disable-next-line @typescript-eslint/no-redeclare
-type PseudoClasses = typeof PseudoClasses[keyof typeof PseudoClasses];
-
 const PseudoElements = {
     After: 'after',
     Before: 'before',
 } as const;
-
-// intentionally naming the variable the same as the type
-// eslint-disable-next-line @typescript-eslint/no-redeclare
-type PseudoElements = typeof PseudoElements[keyof typeof PseudoElements];
 
 const PSEUDO_ELEMENT_NAMES = new Set<string>([
     PseudoElements.After,

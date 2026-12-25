@@ -44,9 +44,9 @@ platform-specific.
 
 Aliases in a platform entry must come from that product's redirect manifest.
 Cross-product conversion uses `translate()`, so another product's aliases do
-not need to be copied into the target platform entry. uBlock Origin aliases
-with the `abp-resource:` prefix are stored without the prefix because
-`redirectNameNormalizer` strips it before lookup. Legacy exception:
+not need to be copied into the target platform entry. The names of Adblock Plus
+and the uBlock Origin aliases for them are stored with the `abp-resource:`
+prefix, because these products do not know them without it. Legacy exception:
 `googlesyndication-adsbygoogle.yml` keeps two domain-form aliases on the
 AdGuard entry for backward compatibility with AG-48910.
 
@@ -56,6 +56,19 @@ is not a part of the name, so do not add names with `%` to the data. A lookup
 for a uBlock Origin platform removes exactly one `%`, a lookup for another
 platform keeps it, so the name is unknown there. A conversion to AdGuard drops
 the prefix, and a conversion to uBlock Origin leaves the modifier as it is.
+
+The priority of a redirect in uBlock Origin, e.g. `:99` in
+`$redirect=noop.js:99`, is not a part of the name either, and the lookup removes
+it, except for Adblock Plus. A conversion to AdGuard drops the priority, and a
+conversion to uBlock Origin keeps it.
+
+uBlock Origin Lite knows neither the `%` prefix nor a negative priority, so a
+lookup for it keeps them, and the name is unknown.
+
+Only `translate()` is less strict, because the converters need the names of other
+products: if it does not find a name for the platform, it looks the name up again
+without the platform. For example, `translate('noop.js:-1', Platform.UboExtChromeMv3)`
+finds `noop.js`.
 
 Each platform-specific entry is an object with the following fields:
 

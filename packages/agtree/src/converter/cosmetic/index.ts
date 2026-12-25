@@ -8,13 +8,21 @@ import {
     type AnyRule,
     CosmeticRuleSeparator,
     CosmeticRuleType,
-    type DomainList,
     type ModifierList,
     RuleCategory,
 } from '../../nodes';
 import { COMMA } from '../../utils';
 import { clone } from '../../utils/clone';
-import { SYNTAX_ABP, SYNTAX_ADG, SYNTAX_UBO } from '../../utils/syntax-flags';
+import { DomainPath } from '../../utils/domain-path';
+import { RegExpSyntax } from '../../utils/regexp-syntax';
+import { StringUtils } from '../../utils/string';
+import {
+    isUnknown,
+    SYNTAX_ABP,
+    SYNTAX_ADG,
+    SYNTAX_UBO,
+    type SyntaxFlags,
+} from '../../utils/syntax-flags';
 import {
     type ConversionResult,
     createNodeConversionResult,
@@ -29,13 +37,15 @@ import { HtmlRuleConverter } from './html';
 import { MediaQueryConverter } from './media-query';
 import { convertPathInDomainToModifier } from './path-converter';
 import { AdgCosmeticRuleModifierConverter } from './rule-modifiers/adg';
-import { UboCosmeticRuleModifierConverter } from './rule-modifiers/ubo';
+import { UboCosmeticRuleModifierConverter, type UboModifiersAndDomains } from './rule-modifiers/ubo';
 import { ScriptletRuleConverter } from './scriptlet';
+
+const ABP_MODIFIERS_NOT_SUPPORTED = 'ABP does not support cosmetic rule modifiers';
 
 /**
  * Cosmetic rule converter class (also known as "non-basic rule converter").
  *
- * @todo Implement `convertToUbo` and `convertToAbp`.
+ * @todo Implement `convertToAbp`.
  */
 export class CosmeticRuleConverter extends RuleConverterBase {
     /**
@@ -103,7 +113,7 @@ export class CosmeticRuleConverter extends RuleConverterBase {
                 convertedModifiers = AdgCosmeticRuleModifierConverter.convertFromUbo(rule.modifiers);
             } else if (rule.syntax & SYNTAX_ABP) {
                 // TODO: Implement once ABP starts supporting cosmetic rule modifiers
-                throw new RuleConversionError('ABP don\'t support cosmetic rule modifiers');
+                throw new RuleConversionError(ABP_MODIFIERS_NOT_SUPPORTED);
             }
         }
 
@@ -127,10 +137,9 @@ export class CosmeticRuleConverter extends RuleConverterBase {
         let pathConversionHappened = false;
 
         for (const ruleToProcess of rulesToProcess) {
-            if (ruleToProcess.category === RuleCategory.Cosmetic) {
-                const pathConversionResult = convertPathInDomainToModifier(
-                    ruleToProcess as AnyCosmeticRule,
-                );
+            // The converters above can keep a uBO rule as it is, and it cannot have a modifier
+            if (ruleToProcess.category === RuleCategory.Cosmetic && ruleToProcess.syntax !== SYNTAX_UBO) {
+                const pathConversionResult = convertPathInDomainToModifier(ruleToProcess);
 
                 if (pathConversionResult) {
                     finalRules.push(...pathConversionResult.result);
@@ -144,11 +153,67 @@ export class CosmeticRuleConverter extends RuleConverterBase {
         }
 
         // Return result with combined conversion status
-        if (wasConverted || pathConversionHappened) {
-            return createNodeConversionResult(finalRules, true);
-        }
+        return CosmeticRuleConverter.convertRegexDomains(
+            createNodeConversionResult(finalRules, wasConverted || pathConversionHappened),
+            SYNTAX_ADG,
+            CosmeticRuleConverter.convertRegexDomainToAdg,
+        );
+    }
 
-        return createNodeConversionResult([rule], false);
+    /**
+     * Converts a regular expression in a domain list to AdGuard syntax.
+     *
+     * @param regex Regular expression between slashes, e.g. `/ads{1,2}\.org$/`.
+     * @param ruleType Type of the rule.
+     *
+     * @returns Regular expression with the same meaning.
+     */
+    private static convertRegexDomainToAdg(regex: string, ruleType: CosmeticRuleType): string {
+        // AdGuard apps divide the list at the other commas
+        const escaped = StringUtils.escapeCharacter(regex, COMMA);
+
+        // AdGuard apps do not find the `$$` of an HTML filtering rule after another `$`
+        return ruleType === CosmeticRuleType.HtmlFilteringRule ? RegExpSyntax.encodeEnds(escaped) : escaped;
+    }
+
+    /**
+     * Converts the regular expressions in the domain lists of the converted rules.
+     *
+     * @param conversion Result of the other conversions.
+     * @param syntax Target syntax. A rule that has only another syntax was kept as it is.
+     * @param convertRegex Function that converts a regular expression between slashes.
+     *
+     * @returns The same object if there is nothing to convert.
+     */
+    private static convertRegexDomains(
+        conversion: NodeConversionResult<AnyRule>,
+        syntax: SyntaxFlags,
+        convertRegex: (regex: string, ruleType: CosmeticRuleType) => string,
+    ): NodeConversionResult<AnyRule> {
+        let isChanged = false;
+
+        const result = conversion.result.map((rule) => {
+            if (rule.category !== RuleCategory.Cosmetic || !(isUnknown(rule.syntax) || rule.syntax & syntax)) {
+                return rule;
+            }
+
+            let convertedRule = rule;
+
+            rule.domains.children.forEach(({ value }, index) => {
+                const convertedValue = DomainPath.isRegex(value) ? convertRegex(value, rule.type) : value;
+
+                if (convertedValue !== value) {
+                    // The rule can still be the original one
+                    convertedRule = convertedRule === rule ? clone(rule) : convertedRule;
+                    convertedRule.domains.children[index].value = convertedValue;
+                    isChanged = true;
+                }
+            });
+
+            return convertedRule;
+        });
+
+        return isChanged ? createNodeConversionResult(result, true) : conversion;
     }
 
     /**
@@ -173,65 +238,67 @@ export class CosmeticRuleConverter extends RuleConverterBase {
             return createNodeConversionResult([rule], false);
         }
 
+        return CosmeticRuleConverter.convertRegexDomains(
+            CosmeticRuleConverter.convertPartsToUbo(rule),
+            SYNTAX_UBO,
+            // uBlock Origin reads `{1\,2}` as plain text
+            (regex) => RegExpSyntax.unescape(regex, COMMA),
+        );
+    }
+
+    /**
+     * Converts the modifiers of a cosmetic rule to uBlock Origin syntax.
+     *
+     * @param rule Rule node with the modifiers.
+     *
+     * @returns Properties of the converted rule, or `null` if they stay the same.
+     *
+     * @throws If the modifiers cannot be converted.
+     */
+    private static convertModifiersToUbo(rule: AnyCosmeticRule): UboModifiersAndDomains | null {
+        if (!rule.modifiers) {
+            return null;
+        }
+
+        if (rule.syntax & SYNTAX_ABP) {
+            // TODO: Implement once ABP starts supporting cosmetic rule modifiers
+            throw new RuleConversionError(ABP_MODIFIERS_NOT_SUPPORTED);
+        }
+
+        const { result, isConverted } = UboCosmeticRuleModifierConverter.convertFromAdg(rule.modifiers, rule.domains);
+
+        return isConverted ? result : null;
+    }
+
+    /**
+     * Converts a cosmetic rule to uBlock Origin syntax, except for the regular expressions in its domain list.
+     *
+     * @param rule Rule node to convert.
+     *
+     * @returns Result of the conversion.
+     *
+     * @throws If the rule is invalid or cannot be converted.
+     */
+    private static convertPartsToUbo(rule: AnyCosmeticRule): NodeConversionResult<AnyRule> {
         // TODO: Add support for other cosmetic rule types
         switch (rule.type) {
             case CosmeticRuleType.HtmlFilteringRule:
                 return HtmlRuleConverter.convertToUbo(rule);
             case CosmeticRuleType.ElementHidingRule: {
+                // The sub-converter handles the selectors and the separator
                 const elemHideResult = ElementHidingRuleConverter.convertToUbo(rule);
+                const convertedModifiers = CosmeticRuleConverter.convertModifiersToUbo(rule);
 
-                // If no modifiers to convert, return the sub-converter result directly.
-                // ElementHidingRuleConverter.convertToUbo() already handles
-                // selector conversion and separator normalization.
-                if (!rule.modifiers) {
+                if (!convertedModifiers) {
                     return elemHideResult;
                 }
 
-                // For rules with modifiers, apply modifier conversion on top
-                let convertedModifiers: ConversionResult<{
-                    /**
-                     * The modifier list value.
-                     */
-                    modifierList: ModifierList;
-                    /**
-                     * The domains value.
-                     */
-                    domains?: DomainList;
-                }> | undefined;
-
-                if (rule.syntax & SYNTAX_ABP) {
-                    throw new RuleConversionError('ABP does not support cosmetic rule modifiers');
-                } else if (rule.syntax & SYNTAX_ADG) {
-                    convertedModifiers = UboCosmeticRuleModifierConverter.convertFromAdg(rule.modifiers);
-                }
-
-                const wasConverted = elemHideResult.isConverted || (convertedModifiers?.isConverted ?? false);
-
-                // Use converted rule if available, otherwise clone original
-                const result = elemHideResult.isConverted
-                    ? elemHideResult.result[0]
-                    : clone(rule);
-
-                if (convertedModifiers?.isConverted) {
-                    result.modifiers = convertedModifiers.result.modifierList;
-
-                    if (convertedModifiers.result.domains) {
-                        result.domains = convertedModifiers.result.domains;
-                        result.domains.separator = COMMA;
-                    }
-                }
-
-                // Separator normalization is already handled by
-                // ElementHidingRuleConverter.convertToUbo() when elemHideResult.isConverted,
-                // but we still need it for the clone(rule) path.
-                if (!elemHideResult.isConverted) {
-                    result.syntax = SYNTAX_UBO;
-                    result.separator.value = rule.exception
-                        ? CosmeticRuleSeparator.ElementHidingException
-                        : CosmeticRuleSeparator.ElementHiding;
-                }
-
-                return createNodeConversionResult([result], wasConverted);
+                return createNodeConversionResult([{
+                    // The sub-converter gives the original node back if it converts nothing
+                    ...(elemHideResult.isConverted ? elemHideResult.result[0] : clone(rule)),
+                    ...convertedModifiers,
+                    syntax: SYNTAX_UBO,
+                }], true);
             }
             case CosmeticRuleType.ScriptletInjectionRule:
                 return ScriptletRuleConverter.convertToUbo(rule);
@@ -243,48 +310,16 @@ export class CosmeticRuleConverter extends RuleConverterBase {
                 break;
         }
 
-        let convertedModifiers: ConversionResult<{
-            /**
-             * The modifier list value.
-             */
-            modifierList: ModifierList;
-            /**
-             * The domains value.
-             */
-            domains?: DomainList;
-        }> | undefined;
-
-        // Convert cosmetic rule modifiers, if any
-        if (rule.modifiers) {
-            if (rule.syntax & SYNTAX_ABP) {
-                // TODO: Implement once ABP starts supporting cosmetic rule modifiers
-                throw new RuleConversionError('ABP does not support cosmetic rule modifiers');
-            } else if (rule.syntax & SYNTAX_ADG) {
-                convertedModifiers = UboCosmeticRuleModifierConverter.convertFromAdg(rule.modifiers);
-            }
-        }
-
-        const result = clone(rule);
-
-        result.syntax = SYNTAX_UBO;
-
-        if (convertedModifiers && convertedModifiers.isConverted) {
-            result.modifiers = convertedModifiers.result.modifierList;
-
-            if (convertedModifiers.result.domains) {
-                result.domains = convertedModifiers.result.domains;
-                result.domains.separator = COMMA;
-            }
-        }
+        const result = {
+            ...clone(rule),
+            ...CosmeticRuleConverter.convertModifiersToUbo(rule),
+            syntax: SYNTAX_UBO,
+        };
 
         // Handle separator to uBO format
-        let convertedSeparator = result.separator.value;
-
-        convertedSeparator = rule.exception
+        result.separator.value = rule.exception
             ? CosmeticRuleSeparator.ElementHidingException
             : CosmeticRuleSeparator.ElementHiding;
-
-        result.separator.value = convertedSeparator;
 
         return createNodeConversionResult([result], true);
     }

@@ -545,6 +545,10 @@ const TO_ADG_ROWS: ConversionRow[] = [
         actual: '||example.com^$script,rewrite=abp-resource:blank-js',
         expected: ['||example.com^$script,redirect=noopjs'],
     },
+    {
+        actual: '||example.com^$script,redirect=abp-resource:blank-js:5',
+        expected: ['||example.com^$script,redirect=noopjs'],
+    },
 
     // complex cases
     {
@@ -624,17 +628,115 @@ const TO_UBO_ROWS: ConversionRow[] = [
         actual: 'example.com$strict-third-party,queryprune=utm_source',
         expected: ['example.com$strict3p,removeparam=utm_source'],
     },
+    // the priority is kept
     {
         actual: '||example.com^$script,redirect=noopjs:99',
-        expected: ['||example.com^$script,redirect=noop.js'],
+        expected: ['||example.com^$script,redirect=noop.js:99'],
     },
     {
         actual: '@@||example.com^$script,redirect=noopjs:-1',
-        expected: ['@@||example.com^$script,redirect=noop.js'],
+        expected: ['@@||example.com^$script,redirect=noop.js:-1'],
+    },
+    {
+        actual: '||example.com^$image,redirect-rule=nooptext:5',
+        expected: ['||example.com^$image,redirect-rule=noop.txt:5'],
+    },
+    {
+        actual: '||example.com^$script,redirect=abp-resource:blank-js:5',
+        expected: ['||example.com^$script,redirect=noop.js:5'],
+    },
+    // uBlock Origin does not have this name of Adblock Plus
+    {
+        actual: '||example.com^$rewrite=abp-resource:blank-css',
+        expected: ['||example.com^$redirect=noop.css,stylesheet'],
+    },
+    {
+        actual: '||example.com^$script,redirect=none:5',
+        expected: ['||example.com^$script,redirect=none:5'],
+        shouldConvert: false,
+    },
+    // an unknown resource stays as it is
+    {
+        actual: '||example.com^$script,redirect=unknown:5',
+        expected: ['||example.com^$script,redirect=unknown:5'],
+        shouldConvert: false,
+    },
+    // a priority has at least one digit
+    {
+        actual: '||example.com^$script,redirect=noopjs:',
+        expected: ['||example.com^$script,redirect=noopjs:'],
+        shouldConvert: false,
+    },
+    {
+        actual: '||example.com^$script,rewrite=abp-resource:unknown',
+        expected: ['||example.com^$script,redirect=abp-resource:unknown'],
     },
     {
         actual: '||example.com^$xmlhttprequest,redirect=nooptext',
         expected: ['||example.com^$xhr,redirect=noop.txt'],
+    },
+    // the other names of the resource types
+    {
+        actual: '||example.com^$xhr,redirect=nooptext',
+        expected: ['||example.com^$xhr,redirect=noop.txt'],
+    },
+    {
+        actual: '||example.com^$css,redirect=nooptext',
+        expected: ['||example.com^$stylesheet,redirect=noop.txt'],
+    },
+    {
+        actual: '||example.com^$object-subrequest,redirect=noopjs',
+        expected: ['||example.com^$object,redirect=noop.js'],
+    },
+    {
+        actual: '||example.com^$all,redirect=noopjs',
+        expected: ['||example.com^$all,redirect=noop.js'],
+    },
+    // uBlock Origin knows the names only in lower case
+    {
+        actual: '||example.com^$IMAGE,redirect=noopjs',
+        expected: ['||example.com^$image,redirect=noop.js'],
+    },
+    {
+        actual: '||example.com^$~Script,DOMAIN=Example.org',
+        expected: ['||example.com^$~script,domain=Example.org'],
+    },
+    {
+        actual: '@@||example.com^$REDIRECT',
+        expected: ['@@||example.com^$redirect'],
+    },
+    // the type is after the redirect
+    {
+        actual: '||example.com^$redirect=noop.js,xhr',
+        expected: ['||example.com^$redirect=noop.js,xhr'],
+        shouldConvert: false,
+    },
+    {
+        actual: '||example.com^$subdocument,redirect-rule=noop.txt:-1',
+        expected: ['||example.com^$subdocument,redirect-rule=noop.txt:-1'],
+        shouldConvert: false,
+    },
+    // a type that the resource does not have
+    {
+        actual: '||example.com^$font,redirect=nooptext',
+        expected: ['||example.com^$font,redirect=noop.txt'],
+    },
+    {
+        actual: '||example.com^$~object,redirect=nooptext',
+        expected: ['||example.com^$~object,redirect=noop.txt'],
+    },
+    {
+        actual: '||example.com^$xmlhttprequest,redirect=noopjs',
+        expected: ['||example.com^$xhr,redirect=noop.js'],
+    },
+    // not a resource type
+    {
+        actual: '||example.com^$app=com.example,redirect=noopjs',
+        expected: ['||example.com^$app=com.example,redirect=noop.js,script'],
+    },
+    {
+        actual: '||example.com^$3p,redirect=nooptext',
+        expected: ['||example.com^$3p,redirect=noop.txt,image,media,subdocument,stylesheet,script,xhr,other'],
     },
     {
         actual: '||example.com/*.css$important,redirect=noopcss',
@@ -727,7 +829,7 @@ const TO_UBO_ROWS: ConversionRow[] = [
 
 describe('network rule conversion', () => {
     describe('convertToAdg', () => {
-        test.each(TO_ADG_ROWS)("should convert '$actual' to '$expected'", (row) => {
+        test.each(TO_ADG_ROWS)("should give '$expected' for '$actual'", (row) => {
             expect(row).toBeConvertedProperly(RuleConverter, 'convertToAdg');
         });
 
@@ -768,7 +870,7 @@ describe('network rule conversion', () => {
     });
 
     describe('convertToUbo', () => {
-        test.each(TO_UBO_ROWS)("should convert '$actual' to '$expected'", (row) => {
+        test.each(TO_UBO_ROWS)("should give '$expected' for '$actual'", (row) => {
             expect(row).toBeConvertedProperly(RuleConverter, 'convertToUbo');
         });
     });

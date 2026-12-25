@@ -257,6 +257,13 @@ describe('Domain modifier', () => {
             expect(modifier.matchDomain('a,b.test')).toBeTruthy();
         });
 
+        it('works with an escaped comma in a comma-separated domain list', () => {
+            const modifier = new DomainModifier(String.raw`/^a{1\,2}\.org$/,example.com`, COMMA_SEPARATOR);
+
+            expect(modifier.permittedDomains).toStrictEqual([String.raw`/^a{1,2}\.org$/`, 'example.com']);
+            expect(modifier.matchDomain('aa.org')).toBeTruthy();
+        });
+
         it('works with case-sensitive regexp classes kept intact', () => {
             const modifier = new DomainModifier(String.raw`/foo\D\.bar/`, PIPE_SEPARATOR, true);
 

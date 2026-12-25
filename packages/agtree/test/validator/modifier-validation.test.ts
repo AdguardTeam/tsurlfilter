@@ -1338,6 +1338,11 @@ const GROUPS: ModifierGroup[] = [
                 raw: 'redirect-rule=nonexistent',
                 error: "Value is invalid for the modifier: 'redirect-rule'",
             },
+            // Only uBlock Origin has this keyword.
+            {
+                raw: 'redirect=none',
+                error: "Value is invalid for the modifier: 'redirect'",
+            },
             // Domain-form aliases are declared by the uBO entry only.
             {
                 raw: 'redirect=google-analytics.com/analytics.js',
@@ -1551,6 +1556,8 @@ const GROUPS: ModifierGroup[] = [
             'redirect=noop.js',
             // A numeric priority suffix is stripped
             'redirect=noop.js:-1',
+            'redirect=none',
+            'redirect-rule=none:10',
             'redirect=noop-vmap1.xml',
             'redirect=doubleclick.net/instream/ad_status.js',
             'redirect=google-ima-dai.js',
@@ -1567,12 +1574,30 @@ const GROUPS: ModifierGroup[] = [
                 raw: 'redirect=1x1-transparent-gif',
                 error: "Value is invalid for the modifier: 'redirect'",
             },
-            // A non-numeric suffix is not a priority
+            // A suffix without a number is not a priority
+            {
+                raw: 'redirect=noop.js:',
+                error: "Value is invalid for the modifier: 'redirect'",
+            },
             {
                 raw: 'redirect=noop.js:abc',
                 error: "Value is invalid for the modifier: 'redirect'",
             },
+            // The priority is only at the end
+            {
+                raw: 'redirect=noop:99.js',
+                error: "Value is invalid for the modifier: 'redirect'",
+            },
         ],
+    },
+    {
+        name: 'uBlock Origin Lite, redirect resources',
+        platform: Platform.UboExtChromeMv3,
+        valid: ['redirect=noop.js', 'redirect=noop.js:15'],
+        invalid: ['none', 'noop.js:-1', 'noop:99.js', '%noop.js'].map((name) => ({
+            raw: `redirect=${name}`,
+            error: "Value is invalid for the modifier: 'redirect'",
+        })),
     },
     {
         name: 'Adblock Plus, supported',
@@ -1664,7 +1689,11 @@ const GROUPS: ModifierGroup[] = [
         name: 'Adblock Plus, redirect resources',
         platform: Platform.AbpExtChrome,
         invalid: [
-            // `blank-js` is the ABP name only.
+            // ABP knows only `blank-js`, and only with the prefix
+            {
+                raw: 'rewrite=blank-js',
+                error: "Value is invalid for the modifier: 'rewrite'",
+            },
             {
                 raw: 'rewrite=abp-resource:noopjs',
                 error: "Value is invalid for the modifier: 'rewrite'",
@@ -1690,6 +1719,10 @@ const GROUPS: ModifierGroup[] = [
             },
             {
                 raw: 'redirect=no-such-resource',
+                error: "Value is invalid for the modifier: 'redirect'",
+            },
+            {
+                raw: 'redirect=abp-resource:blank-js',
                 error: "Value is invalid for the modifier: 'redirect'",
             },
             // Removed in AdGuard but supported by ABP
@@ -2147,6 +2180,14 @@ test('an invalid value has no other warning', () => {
         valid: false,
         error: `${VALIDATION_ERROR_PREFIX.INVALID_LIST_VALUES}: 'domain': '/[a,b/'`,
     });
+});
+
+test('`report-to` in $permissions has no other error', () => {
+    const { issues } = validateWithTable(String.raw`permissions=a\, report-to=()`, Platform.UboExtFirefox);
+
+    expect(issues?.map(({ messageId, data }) => [messageId, data?.permission])).toEqual([
+        ['INVALID_PERMISSIONS_VALUE', 'report-to'],
+    ]);
 });
 
 test('the letter case of a name is reported before another error', () => {

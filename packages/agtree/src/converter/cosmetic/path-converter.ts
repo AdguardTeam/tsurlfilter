@@ -7,34 +7,17 @@ import { RuleConversionError } from '../../errors/rule-conversion-error';
 import {
     type AnyCosmeticRule,
     type AnyRule,
-    CosmeticRuleType,
     ListItemNodeType,
     ListNodeType,
     NodeType,
 } from '../../nodes';
 import { clone } from '../../utils/clone';
-import {
-    ADG_PATH_MODIFIER,
-    COMMA,
-    ESCAPE_CHARACTER,
-    REGEX_MARKER,
-} from '../../utils/constants';
+import { ADG_PATH_MODIFIER, COMMA } from '../../utils/constants';
 import { DomainPath } from '../../utils/domain-path';
-import { REGEX_END } from '../../utils/regexp';
 import { RegExpSyntax } from '../../utils/regexp-syntax';
+import { StringUtils } from '../../utils/string';
 import { SYNTAX_ADG } from '../../utils/syntax-flags';
 import { createNodeConversionResult, type NodeConversionResult } from '../base-interfaces/conversion-result';
-
-/**
- * Matches a comma, which can be escaped.
- */
-const ANY_COMMA = /\\?,/g;
-
-/**
- * Matches the end of the domain in an HTML filtering rule, as `$` in the other rules. AdGuard apps do not find the `$$`
- * after another `$`.
- */
-const HTML_RULE_REGEX_END = '(?!.)';
 
 /**
  * Escapes a regular expression of the domain list for the `$path` modifier, which removes the `\` before `[`, `]`, `,`
@@ -44,8 +27,10 @@ const HTML_RULE_REGEX_END = '(?!.)';
  *
  * @returns Value of the modifier.
  */
-const toPathValue = (regex: string): string => RegExpSyntax.encodeBrackets(RegExpSyntax.unescape(regex, COMMA))
-    .replace(ANY_COMMA, `${ESCAPE_CHARACTER}${COMMA}`);
+const toPathValue = (regex: string): string => StringUtils.escapeCharacter(
+    RegExpSyntax.encodeBrackets(RegExpSyntax.unescape(regex, COMMA)),
+    COMMA,
+);
 
 /**
  * Converts path-in-domain syntax to $path modifier.
@@ -62,11 +47,6 @@ const toPathValue = (regex: string): string => RegExpSyntax.encodeBrackets(RegEx
 export function convertPathInDomainToModifier(
     rule: AnyCosmeticRule,
 ): NodeConversionResult<AnyRule> | undefined {
-    // Only process rules with domains
-    if (!rule.domains || rule.domains.children.length === 0) {
-        return undefined;
-    }
-
     const parts = rule.domains.children.map(({ value }) => DomainPath.split(value));
 
     if (parts.every(({ path }) => path === undefined)) {
@@ -154,17 +134,11 @@ export function convertPathInDomainToModifier(
         return convertedRule;
     };
 
-    const isHtmlRule = rule.type === CosmeticRuleType.HtmlFilteringRule;
-
     // Group domains by the value of the `$path` modifier
     const pathGroups = new Map<string, string[]>();
     const domainsWithoutPaths: string[] = [];
 
-    parts.forEach(({ domain: host, path }, index) => {
-        const domain = isHtmlRule
-            ? host.replace(`${REGEX_END}${REGEX_MARKER}`, `${HTML_RULE_REGEX_END}${REGEX_MARKER}`)
-            : host;
-
+    parts.forEach(({ domain, path }, index) => {
         if (path === undefined) {
             domainsWithoutPaths.push(domain);
             return;

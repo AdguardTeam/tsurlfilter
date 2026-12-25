@@ -37,6 +37,18 @@ const TO_ADG_ROWS: ConversionRow[] = [
         actual: String.raw`/example\.org\/x/##^script:has-text(a)`,
         expected: [String.raw`[$path=/\/x/]/example\.org(?!.)/$$script:contains(/a/i)`],
     },
+    {
+        actual: String.raw`/^a{1,2}\.org$/,~/^(a$|[b]$|[c])/,example.org##^script:has-text(a)`,
+        expected: [
+            String.raw`/^a{1\,2}\.org(?!.)/,~/^(a(?!.)|[b](?!.)|[c])/,example.org$$script:contains(/a/i)`,
+        ],
+    },
+    // `$` is a character
+    {
+        actual: String.raw`/a\$[$][^\]$]/$$div`,
+        expected: [String.raw`/a\$[$][^\]$]/$$div`],
+        shouldConvert: false,
+    },
 
     // `[min-length]` special attribute selector
     {
@@ -280,16 +292,15 @@ const TO_ADG_ROWS: ConversionRow[] = [
     },
 
     // `[tag-content]` with a leading slash but no closing slash: not a normal
-    // CoreLibs regexp, but `/` followed only by lowercase letters makes
-    // CoreLibs strip all letters, read the leading slash as the delimiter,
-    // and take the regexp branch with an underflowed length. The escaped
-    // form matches the literal text instead
+    // CoreLibs regexp, but CoreLibs does not match `/` followed only by
+    // lowercase letters as literal text. The escaped form matches the
+    // literal text instead
     {
         actual: '$$div[tag-content="/ads"]',
         expected: [String.raw`$$div:contains(/\/ads/)`],
     },
 
-    // Same underflow class with two lowercase letters
+    // The same with two lowercase letters
     {
         actual: '$$div[tag-content="/ab"]',
         expected: [String.raw`$$div:contains(/\/ab/)`],
@@ -776,6 +787,12 @@ const TO_ADG_ROWS: ConversionRow[] = [
         actual: String.raw`example.com##^div:xpath(//div[@a="x\""])`,
         expected: [String.raw`example.com$$div:xpath(//div[@a="x\""])`],
     },
+
+    // uBlock accepts `:-abp-contains()` only in `#?#` rules, but the converter reads it as `:contains()`
+    {
+        actual: '##^div:-abp-contains(example)',
+        expected: ['$$div:contains(/example/i)'],
+    },
 ];
 
 /**
@@ -893,6 +910,12 @@ const TO_ADG_ERRORS: ConversionErrorRow[] = [
         error: "Value of special attribute selector 'min-length' must be an integer, got 'abc'",
     },
 
+    // invalid special pseudo-class selector - argument missing
+    {
+        actual: '$$div:-abp-contains()',
+        error: "Special pseudo-class selector '-abp-contains' requires an argument",
+    },
+
     // uBO to ADG
     // invalid special pseudo-class selector - argument missing
     {
@@ -943,6 +966,19 @@ const TO_UBO_ROWS: ConversionRow[] = [
         expected: ['##^div[attr="value"] + span:nth-child(2) > a[href^="https"]:not(.className)'],
     },
 
+    // `$domain` has the domains of the rule
+    {
+        actual: String.raw`[$domain=example.org|~a.example.org|/a{1\,2}\.org$/]$$div`,
+        expected: [String.raw`example.org,~a.example.org,/a{1,2}\.org$/##^div`],
+    },
+
+    // A rule that cannot be converted keeps its domains
+    {
+        actual: String.raw`/a{1\,2}/$$div[tag-content="<b>"]`,
+        expected: [String.raw`/a{1\,2}/$$div[tag-content="<b>"]`],
+        shouldConvert: false,
+    },
+
     // `[min-length]` special attribute selector
     {
         actual: '$$div[min-length="10"]',
@@ -957,8 +993,8 @@ const TO_UBO_ROWS: ConversionRow[] = [
 
     // uBlock accepts digits only, so the value is written without a space or a `+`
     {
-        actual: '$$div[min-length=" 5"][min-length="+007"][min-length="00"]',
-        expected: ['##^div:min-text-length(5):min-text-length(7):min-text-length(0)'],
+        actual: '$$div[min-length=" 5"][min-length="+007"]',
+        expected: ['##^div:min-text-length(5):min-text-length(7)'],
     },
     {
         actual: '$$div[min-length="99999999999999999999"]',
@@ -971,10 +1007,53 @@ const TO_UBO_ROWS: ConversionRow[] = [
         expected: ['##^div'],
     },
 
+    {
+        actual: '$$div#x[max-length="100"]',
+        expected: ['##^div#x'],
+    },
     // `[max-length]` special attribute selector (ignored during conversion) - multiple usages
     {
         actual: '$$div[max-length="100"][max-length="200"]',
         expected: ['##^div'],
+    },
+
+    // `[min-length="0"]` and a `[wildcard]` with only `*` match every element, so they are ignored too
+    {
+        actual: '$$div[min-length=" +00"][min-length="1"]',
+        expected: ['##^div:min-text-length(1)'],
+    },
+    {
+        actual: '$$div[wildcard="*"] > [wildcard="**"][max-length="1"]',
+        expected: ['##^div > *'],
+    },
+    // This `[wildcard]` has another character, so it is not ignored
+    {
+        actual: String.raw`$$script[wildcard="\*"]`,
+        expected: [String.raw`##^script:has-text(/^\.*$/)`],
+    },
+
+    // A rule that already matches every element stays the same
+    {
+        actual: '$$*',
+        expected: ['##^*'],
+    },
+
+    // A compound selector that has only `[max-length]` becomes `*`
+    {
+        actual: '$$div > [max-length="100"]',
+        expected: ['##^div > *'],
+    },
+    {
+        actual: '$$[max-length="100"] > div',
+        expected: ['##^* > div'],
+    },
+    {
+        actual: '$$div > [max-length="1"] > [max-length="2"] + span',
+        expected: ['##^div > * > * + span'],
+    },
+    {
+        actual: '$$.ad, div > *[max-length="1"]',
+        expected: ['##^.ad, div > *'],
     },
 
     // `[tag-content]` special attribute selector - the escaped
@@ -1285,8 +1364,17 @@ const TO_UBO_ROWS: ConversionRow[] = [
         expected: ['##^div:has-text(a/*)*/b)'],
     },
 
-    // `:has-text()` special pseudo-class selector - native uBlock
-    // syntax, kept as-is instead of a mixed-syntax error
+    // `:-abp-contains()` is an alias of `:contains()`
+    {
+        actual: '$$div:-abp-contains(example)',
+        expected: ['##^div:has-text(example)'],
+    },
+    {
+        actual: '$$div:-ABP-Contains(/ex.*ple/i)',
+        expected: ['##^div:has-text(/ex.*ple/i)'],
+    },
+
+    // `:has-text()` is an alias of `:contains()` in AdGuard too
     {
         actual: '$$div:has-text(example)',
         expected: ['##^div:has-text(example)'],
@@ -1596,6 +1684,63 @@ const TO_UBO_ERRORS: ConversionErrorRow[] = [
         error: "Argument of special pseudo-class selector 'contains' is not valid in uBlock Origin: 'a)b'",
     },
 
+    // The aliases of `:contains()` have the same checks
+    {
+        actual: '$$div:has-text("example")',
+        error: "Argument of special pseudo-class selector 'has-text' is not valid in uBlock Origin: '\"example\"'",
+    },
+    {
+        actual: "$$div:-abp-contains(it's)",
+        error: "Argument of special pseudo-class selector '-abp-contains' is not valid in uBlock Origin: 'it's'",
+    },
+    {
+        actual: '$$div:-abp-contains()',
+        error: "Special pseudo-class selector '-abp-contains' requires an argument",
+    },
+    {
+        actual: '$$div:has-text()',
+        error: "Special pseudo-class selector 'has-text' requires an argument",
+    },
+
+    // Only uBlock has `:min-text-length()`
+    {
+        actual: '$$div:min-text-length(5)',
+        error: 'Invalid HTML filtering rule: Mixed AdGuard and uBlock syntax',
+    },
+
+    // uBlock has no modifiers in HTML filtering rules
+    ...[
+        '[$path=/page]example.org$$div',
+        '[$app=com.example]example.org$$div',
+        '[$url=||example.org/page]$$div',
+        '[$domain=example.org,path=/page]$$div',
+    ].map((actual) => ({
+        actual,
+        error: 'uBlock Origin HTML filtering rules do not support cosmetic rule modifiers.',
+    })),
+    ...['[$domain]$$div', '[$~domain=example.org]$$div'].map((actual) => ({
+        actual,
+        error: 'The $domain modifier needs a value and cannot be negated',
+    })),
+    {
+        actual: '[$domain=example.org]example.com$$div',
+        error: 'The $domain modifier cannot be used with other domains in uBO',
+    },
+
+    // These rules would match every element
+    ...[
+        '$$[max-length="100"]',
+        '$$*[max-length="100"]',
+        '$$[max-length="1"] > [max-length="2"]',
+        '$$* > [max-length="100"]',
+        '$$div, [max-length="100"]',
+        '$$[wildcard="*"][max-length="1"]',
+        '$$[min-length="0"][max-length="5"]',
+    ].map((actual) => ({
+        actual,
+        error: 'Rule would match every element after its unsupported selectors are removed',
+    })),
+
     // Parsing errors
     {
         actual: '$$[attr="value"]div',
@@ -1663,7 +1808,7 @@ const BODY_MODES = [
 describe('HtmlRuleConverter', () => {
     describe('convertToAdg', () => {
         describe.each(BODY_MODES)('%s body', (_mode, options) => {
-            test.each(TO_ADG_ROWS)("should convert '$actual' to '$expected'", (row) => {
+            test.each(TO_ADG_ROWS)("should give '$expected' for '$actual'", (row) => {
                 expect(row).toBeConvertedProperly(RuleConverter, 'convertToAdg', options);
             });
 
@@ -1679,7 +1824,7 @@ describe('HtmlRuleConverter', () => {
 
     describe('convertToUbo', () => {
         describe.each(BODY_MODES)('%s body', (_mode, options) => {
-            test.each(TO_UBO_ROWS)("should convert '$actual' to '$expected'", (row) => {
+            test.each(TO_UBO_ROWS)("should give '$expected' for '$actual'", (row) => {
                 expect(row).toBeConvertedProperly(RuleConverter, 'convertToUbo', options);
             });
 
@@ -1811,8 +1956,20 @@ describe('HtmlRuleConverter', () => {
             expect(regexp.test('mc only')).toBe(false);
         });
 
+        test('should merge a text without letters with a case-sensitive regexp', () => {
+            const regexp = extractContainsRegexp(
+                convertToAdgText(String.raw`##^script:has-text(===):has-text(/[A-Z]\d{3}/)`),
+            );
+
+            expect(regexp.flags).toBe('');
+            expect(regexp.test('A123 ===')).toBe(true);
+            expect(regexp.test('a123 ===')).toBe(false);
+            expect(regexp.test('A123 ==')).toBe(false);
+        });
+
         test.each([
             '##^script:has-text("ab"):has-text(/C/)',
+            '##^script:has-text(AB):has-text(/c/)',
             '##^script:has-text(ä):has-text(/C/)',
             '##^script:has-text(/a/i):has-text(/b/)',
             '##^script:has-text(/(a)\\1/):has-text(/(b)\\1/)',

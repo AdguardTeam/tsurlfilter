@@ -22,6 +22,7 @@ import {
     CosmeticRuleType,
     type HtmlFilteringRule,
     type HtmlFilteringRuleBody,
+    NodeType,
     type PseudoClassSelector,
     type Raw,
     RuleCategory,
@@ -50,13 +51,13 @@ import {
 import { isExtendedCssPseudoClass, startsWithName } from '../../utils/extended-css-pseudo-classes';
 import { RegExpUtils } from '../../utils/regexp';
 import { AdgAttributeSelectors } from '../../utils/special-attributes';
-import { SPECIAL_PSEUDO_CLASS_NAMES } from '../../utils/special-pseudo-classes';
+import { SPECIAL_PSEUDO_CLASS_NAMES, SpecialPseudoClass } from '../../utils/special-pseudo-classes';
 import { SYNTAX_ABP, SYNTAX_ADG, SYNTAX_UBO } from '../../utils/syntax-flags';
 import { createNodeConversionResult, type NodeConversionResult } from '../base-interfaces/conversion-result';
 import { RuleConverterBase } from '../base-interfaces/rule-converter-base';
-import { PseudoClasses } from '../css';
 import { UBO_ONLY_PSEUDO_CLASSES } from '../data/css';
 
+import { UboCosmeticRuleModifierConverter } from './rule-modifiers/ubo';
 import { UboTextArgument } from './ubo-text-argument';
 
 /**
@@ -66,7 +67,7 @@ import { UboTextArgument } from './ubo-text-argument';
  * the set and logic in the converter methods accordingly.
  */
 const UboPseudoClasses = {
-    HasText: 'has-text',
+    HasText: SpecialPseudoClass.HasText,
     MinTextLength: 'min-text-length',
 } as const;
 
@@ -77,7 +78,8 @@ const UboPseudoClasses = {
  * the set and logic in the converter methods accordingly.
  */
 const AdgPseudoClasses = {
-    Contains: 'contains',
+    Contains: SpecialPseudoClass.Contains,
+    AbpContains: SpecialPseudoClass.AbpContains,
     Xpath: 'xpath',
 } as const;
 
@@ -104,6 +106,7 @@ const SUPPORTED_ADG_ATTRIBUTE_SELECTORS = new Set<string>([
  */
 const SUPPORTED_ADG_PSEUDO_CLASSES = new Set<string>([
     AdgPseudoClasses.Contains,
+    AdgPseudoClasses.AbpContains,
 ]);
 
 /**
@@ -117,20 +120,16 @@ const SUPPORTED_HTML_FILTERING_EXTENDED_CSS_PSEUDO_CLASSES = new Set<string>([
 ]);
 
 /**
- * Names of uBlock HTML filtering pseudo-classes carrying a text constraint.
- */
-const UBO_TEXT_PSEUDO_CLASS_NAMES = new Set<string>([
-    UboPseudoClasses.HasText,
-    UboPseudoClasses.MinTextLength,
-    AdgPseudoClasses.Contains,
-]);
-
-/**
  * Pattern for the value of `[min-length]` and `[max-length]`. The products
  * accept leading white space and a `+`, e.g. `" 5"` and `"+5"`, but no trailing
  * white space and no other number formats, e.g. `"5 "` and `"1e2"`.
  */
 const ADG_LENGTH_ATTRIBUTE_VALUE_PATTERN = /^\s*\+?\d+$/;
+
+/**
+ * Matches a value of `[wildcard]` that every text matches.
+ */
+const ANY_TEXT_WILDCARD_PATTERN = /^\*+$/;
 
 /**
  * The uBlock parser validates `:min-text-length()` with a digits-only pattern.
@@ -217,6 +216,7 @@ export const ERROR_MESSAGES = {
     LENGTH_RANGE_EMPTY: 'Minimum length %d is greater than maximum length %d',
     EMPTY_SELECTOR_LIST: 'Selector list of HTML filtering rule must not be empty',
     EMPTY_COMPLEX_SELECTOR: 'Complex selector of selector list must not be empty',
+    MATCHES_EVERY_ELEMENT: 'Rule would match every element after its unsupported selectors are removed',
     INVALID_SELECTOR_COMBINATOR: "Invalid selector combinator '%s' used between selectors",
     UNKNOWN_SELECTOR_TYPE: "Unknown selector type '%s' found during conversion",
 
@@ -261,15 +261,30 @@ type OnSpecialAttributeSelectorCallback = (
  * @param argument Argument of the special pseudo-class selector.
  *
  * @returns A {@link SimpleSelector} to add to the current complex selector,
- * or `false` to skip it, or `true` to keep it as-is.
+ * or `true` to keep it as-is.
  */
-type OnSpecialPseudoClassSelectorCallback = (name: string, argument: string) => SimpleSelector | boolean;
+type OnSpecialPseudoClassSelectorCallback = (name: string, argument: string) => SimpleSelector | true;
 
 /**
  * Callback type for marking a rule as converted when a special attribute
  * selector is deferred until its compound selector is processed.
  */
 type OnSpecialAttributeSelectorDeferredCallback = () => void;
+
+/**
+ * Limits of the content length from the `[min-length]` and `[max-length]` of a compound selector.
+ */
+interface LengthConstraints {
+    /**
+     * Minimum length, or `null` if there is no `[min-length]`.
+     */
+    min: number | null;
+
+    /**
+     * Maximum length, or `null` if there is no `[max-length]`.
+     */
+    max: number | null;
+}
 
 /**
  * Kinds of text constraints in a uBlock HTML filtering compound selector.
@@ -326,9 +341,7 @@ type HtmlFilteringRuleGenerator =
     | typeof UboHtmlFilteringBodyGenerator;
 
 /**
- * HTML filtering rule converter class.
- *
- * @todo Implement `convertToUbo` (ABP currently doesn't support HTML filtering rules).
+ * HTML filtering rule converter class. ABP does not support HTML filtering rules.
  */
 export class HtmlRuleConverter extends RuleConverterBase {
     /**
@@ -354,7 +367,7 @@ export class HtmlRuleConverter extends RuleConverterBase {
      */
     public static convertToAdg(rule: HtmlFilteringRule): NodeConversionResult<HtmlFilteringRule> {
         let onSpecialAttributeSelector: OnSpecialAttributeSelectorCallback;
-        let onSpecialPseudoClassSelector: OnSpecialPseudoClassSelectorCallback;
+        let onSpecialPseudoClassSelector: OnSpecialPseudoClassSelectorCallback | null = null;
 
         let isConverted = false;
         if (rule.syntax === SYNTAX_ADG) {
@@ -372,7 +385,7 @@ export class HtmlRuleConverter extends RuleConverterBase {
                 const result = HtmlRuleConverter.convertSpecialPseudoClassSelectorAdgToAdg(name, argument);
                 // Mark rule as converted in ADG -> ADG conversion if the special
                 // pseudo-class selector was replaced (e.g. `:has-text()` -> `:contains()`)
-                if (typeof result !== 'boolean') {
+                if (result !== true) {
                     isConverted = true;
                 }
                 return result;
@@ -383,7 +396,6 @@ export class HtmlRuleConverter extends RuleConverterBase {
              */
             isConverted = true;
             onSpecialAttributeSelector = HtmlRuleConverter.convertSpecialAttributeSelectorUboToAdg;
-            onSpecialPseudoClassSelector = HtmlRuleConverter.convertSpecialPseudoClassSelectorUboToAdg;
         } else {
             throw new RuleConversionError(ERROR_MESSAGES.ABP_NOT_SUPPORTED);
         }
@@ -400,7 +412,6 @@ export class HtmlRuleConverter extends RuleConverterBase {
                 () => {
                     isConverted = true;
                 },
-                rule.syntax === SYNTAX_UBO,
             );
         } catch (error) {
             // Tolerant fallback for AdGuard HTML filtering rules whose bodies
@@ -420,7 +431,7 @@ export class HtmlRuleConverter extends RuleConverterBase {
             const isAdgWithSpecialSelectorsWithError = rule.syntax === SYNTAX_ADG
                 && error instanceof AdblockSyntaxError
                 && HtmlRuleConverter.hasSpecialSimpleSelectors(
-                    rule.body.type === 'Raw' ? rule.body.value : '',
+                    rule.body.type === NodeType.Raw ? rule.body.value : '',
                 );
 
             // A selector list with more complex selectors than the parser can
@@ -452,7 +463,7 @@ export class HtmlRuleConverter extends RuleConverterBase {
 
                 // Convert the separator based on the exception status
                 separator: {
-                    type: 'Value',
+                    type: NodeType.Value,
                     value: rule.exception
                         ? CosmeticRuleSeparator.AdgHtmlFilteringException
                         : CosmeticRuleSeparator.AdgHtmlFiltering,
@@ -521,9 +532,8 @@ export class HtmlRuleConverter extends RuleConverterBase {
                 isUnconvertible = true;
                 // Keep the selector: `convertBody()` converts the body
                 // before `isUnconvertible` is checked below, and dropping the
-                // only selector of a complex selector makes it throw
-                // `RuleConversionError: Complex selector cannot be empty`.
-                // The converted body is discarded anyway.
+                // only selector of a complex selector makes it throw a
+                // `RuleConversionError`. The converted body is discarded anyway.
                 return true;
             }
 
@@ -565,10 +575,10 @@ export class HtmlRuleConverter extends RuleConverterBase {
                 syntax: SYNTAX_UBO,
 
                 exception: rule.exception,
-                domains: cloneDomainListNode(rule.domains),
+                domains: UboCosmeticRuleModifierConverter.convertDomains(rule, 'HTML filtering'),
 
                 separator: {
-                    type: 'Value',
+                    type: NodeType.Value,
                     value: rule.exception
                         ? CosmeticRuleSeparator.ElementHidingException
                         : CosmeticRuleSeparator.ElementHiding,
@@ -700,21 +710,6 @@ export class HtmlRuleConverter extends RuleConverterBase {
     }
 
     /**
-     * Rejects a special pseudo-class selector that was not deferred during
-     * uBlock to AdGuard conversion.
-     *
-     * @param name Name of the special pseudo-class selector.
-     *
-     * @throws If the pseudo-class is not supported in conversion.
-     */
-    private static convertSpecialPseudoClassSelectorUboToAdg(name: string): never {
-        throw new RuleConversionError(sprintf(
-            ERROR_MESSAGES.SPECIAL_PSEUDO_CLASS_SELECTOR_NOT_SUPPORTED,
-            name,
-        ));
-    }
-
-    /**
      * Checks whether a special attribute selector value contains HTML markup
      * characters (`<` or `>`).
      *
@@ -796,7 +791,8 @@ export class HtmlRuleConverter extends RuleConverterBase {
      *   used and `[\s\S]` replaces the dots.
      * - `[min-length="min"]` -> `:min-text-length(min)`
      *   direct conversion, no changes to value
-     * - `[max-length]` is skipped.
+     * - `[max-length]` is skipped, and so are `[min-length="0"]` and
+     *   `[wildcard="*"]`, because they match every element.
      *
      * Note: values that contain HTML markup or an ampersand are passed to this
      * method only for elements whose content is serialized literally, where
@@ -826,7 +822,7 @@ export class HtmlRuleConverter extends RuleConverterBase {
             // `[wildcard="*content*"]` -> `:has-text(/^[\s\S]*content[\s\S]*$/)`
             // convert search pattern to a uBlock-compatible regular expression
             case AdgAttributeSelectors.Wildcard: {
-                return HtmlRuleConverter.getPseudoClassSelectorNode(
+                return !ANY_TEXT_WILDCARD_PATTERN.test(value) && HtmlRuleConverter.getPseudoClassSelectorNode(
                     UboPseudoClasses.HasText,
                     RegExpUtils.globToUboRegExp(value),
                 );
@@ -834,10 +830,10 @@ export class HtmlRuleConverter extends RuleConverterBase {
 
             // `[min-length="min"]` -> `:min-text-length(min)`
             case AdgAttributeSelectors.MinLength: {
-                return HtmlRuleConverter.getPseudoClassSelectorNode(
-                    UboPseudoClasses.MinTextLength,
-                    HtmlRuleConverter.getLengthDigits(name, value),
-                );
+                const minLength = HtmlRuleConverter.getLengthDigits(name, value);
+
+                return Number(minLength) > 0
+                    && HtmlRuleConverter.getPseudoClassSelectorNode(UboPseudoClasses.MinTextLength, minLength);
             }
 
             // `[max-length]` is skipped, but its value has to be valid
@@ -864,9 +860,9 @@ export class HtmlRuleConverter extends RuleConverterBase {
      *   A quoted argument (e.g. `:contains("foo")`) is not converted either:
      *   uBlock unquotes it and matches `foo`, while AdGuard matches the quotes
      *   as literal characters.
-     * - `:has-text(text)` -> kept as-is
-     *   `:has-text()` is native uBlock syntax and a documented synonym of
-     *   `:contains()` in AdGuard products, so no conversion is needed.
+     * - `:-abp-contains(text)` and `:has-text(text)` -> `:has-text(text)`
+     *   Both are documented synonyms of `:contains()` in AdGuard products, so
+     *   their arguments have the same limits.
      *
      * Known limitation: uBlock matches a plain `:has-text()` argument
      * case-insensitively against `textContent`, while AdGuard matches
@@ -881,20 +877,21 @@ export class HtmlRuleConverter extends RuleConverterBase {
      * @param name Name of the special pseudo-class selector.
      * @param argument Argument of the special pseudo-class selector.
      *
-     * @returns A {@link SimpleSelector} to add to the current complex selector,
-     * or `true` to keep the original pseudo-class selector as-is.
+     * @returns A {@link SimpleSelector} to add to the current complex selector.
      *
      * @throws If a uBlock-only pseudo-class selector is found in an AdGuard rule,
-     * or the `:contains()` argument is not valid in uBlock.
+     * or the text argument is not valid in uBlock.
      */
     private static convertSpecialPseudoClassSelectorAdgToUbo(
         name: string,
         argument: string,
-    ): SimpleSelector | true {
+    ): SimpleSelector {
         switch (name) {
-            // `:contains(text)` -> `:has-text(text)`
+            // `:contains(text)` and its aliases -> `:has-text(text)`
             // direct conversion, no changes to argument
-            case AdgPseudoClasses.Contains: {
+            case AdgPseudoClasses.Contains:
+            case AdgPseudoClasses.AbpContains:
+            case UboPseudoClasses.HasText: {
                 if (!HtmlRuleConverter.isUboTextArgumentSupported(argument)) {
                     throw new RuleConversionError(sprintf(
                         ERROR_MESSAGES.SPECIAL_PSEUDO_CLASS_SELECTOR_ARGUMENT_INVALID_IN_UBO,
@@ -907,11 +904,6 @@ export class HtmlRuleConverter extends RuleConverterBase {
                     UboPseudoClasses.HasText,
                     argument,
                 );
-            }
-
-            // `:has-text(text)` is native uBlock syntax, so it is kept as-is
-            case UboPseudoClasses.HasText: {
-                return true;
             }
 
             // Throw an error if the uBlock-only pseudo-class selector
@@ -953,7 +945,7 @@ export class HtmlRuleConverter extends RuleConverterBase {
         let compoundStart = 0;
 
         for (let i = index - 1; i >= 0; i -= 1) {
-            if (selectors[i].type === 'SelectorCombinator') {
+            if (selectors[i].type === NodeType.SelectorCombinator) {
                 compoundStart = i + 1;
                 break;
             }
@@ -961,7 +953,7 @@ export class HtmlRuleConverter extends RuleConverterBase {
 
         const firstSelector = selectors[compoundStart];
 
-        if (firstSelector.type !== 'TypeSelector') {
+        if (firstSelector.type !== NodeType.TypeSelector) {
             return null;
         }
 
@@ -984,23 +976,14 @@ export class HtmlRuleConverter extends RuleConverterBase {
      */
     private static collectLengthConstraints(
         selectors: (SimpleSelector | SelectorCombinator)[],
-    ): {
-        /**
-         * The min value.
-         */
-            min: number | null;
-            /**
-             * The max value.
-             */
-            max: number | null;
-        } | null {
+    ): LengthConstraints | null {
         const minValues: number[] = [];
         const maxValues: number[] = [];
 
         for (let i = 0; i < selectors.length; i += 1) {
             const selector = selectors[i];
 
-            if (selector.type !== 'AttributeSelector') {
+            if (selector.type !== NodeType.AttributeSelector) {
                 continue;
             }
 
@@ -1123,13 +1106,13 @@ export class HtmlRuleConverter extends RuleConverterBase {
     }
 
     /**
-     * Converts a HTML filtering rule body by handling special simple selectors via callbacks.
-     * Special simple selectors are skipped in the converted selector list and should be handled from callee.
+     * Converts a HTML filtering rule body. The callbacks replace, remove or keep its special simple selectors.
      *
      * @param body HTML filtering rule body to convert.
      * @param generator HTML filtering rule body generator used for generating raw value bodies.
      * @param onSpecialAttributeSelector Callback invoked when a special attribute selector is found.
-     * @param onSpecialPseudoClassSelector Callback invoked when a special pseudo-class selector is found.
+     * @param onSpecialPseudoClassSelector Callback invoked when a special pseudo-class selector is found,
+     * or `null` to merge the uBlock text constraints of each compound selector into one AdGuard `:contains()` regexp.
      * @param shouldMergeSpecialAttributeSelectors If true, deprecated special attribute
      * selectors of a compound selector are merged into CoreLibs-safe `:contains()`
      * pseudo-classes: `[min-length]` and `[max-length]` are combined, and
@@ -1138,25 +1121,21 @@ export class HtmlRuleConverter extends RuleConverterBase {
      * @param onSpecialAttributeSelectorDeferred Callback invoked instead of
      * `onSpecialAttributeSelector` when a special attribute selector is deferred.
      * Defaults to `undefined`.
-     * @param shouldMergeUboTextSelectors If true, uBlock text constraints of
-     * each compound selector are merged into one AdGuard `:contains()` regexp.
-     * Defaults to `false`.
      *
-     * @returns Converted selector list without special simple selectors.
+     * @returns Converted body.
      */
     private static convertBody(
         body: Raw | HtmlFilteringRuleBody,
         generator: HtmlFilteringRuleGenerator,
         onSpecialAttributeSelector: OnSpecialAttributeSelectorCallback,
-        onSpecialPseudoClassSelector: OnSpecialPseudoClassSelectorCallback,
+        onSpecialPseudoClassSelector: OnSpecialPseudoClassSelectorCallback | null,
         shouldMergeSpecialAttributeSelectors = false,
         onSpecialAttributeSelectorDeferred?: OnSpecialAttributeSelectorDeferredCallback,
-        shouldMergeUboTextSelectors = false,
     ): Raw | HtmlFilteringRuleBody {
         // Handle case when body is raw value string.
         // If so, parse it first as we need to work with AST nodes.
         let processedBody: HtmlFilteringRuleBody;
-        if (body.type === 'Raw') {
+        if (body.type === NodeType.Raw) {
             processedBody = parseHtmlFilteringBody(body);
         } else {
             processedBody = body;
@@ -1181,16 +1160,7 @@ export class HtmlRuleConverter extends RuleConverterBase {
             // the same compound selector — see appendSpecialAttributePseudoClasses
             let deferredTagContentValues: string[] = [];
             let deferredWildcardValues: string[] = [];
-            let lengthConstraints: {
-                /**
-                 * The min value.
-                 */
-                min: number | null;
-                /**
-                 * The max value.
-                 */
-                max: number | null;
-            } | null = null;
+            let lengthConstraints: LengthConstraints | null = null;
             let deferredUboTextConstraints: UboTextConstraint[] = [];
 
             // Length constraints and deferred values are scoped to a compound
@@ -1200,7 +1170,8 @@ export class HtmlRuleConverter extends RuleConverterBase {
             let needsCompoundInit = shouldMergeSpecialAttributeSelectors;
 
             // Convert each selector
-            const convertedSelectors: (SimpleSelector | SelectorCombinator)[] = [];
+            let convertedSelectors: (SimpleSelector | SelectorCombinator)[] = [];
+            let hasDroppedSelector = false;
             for (let j = 0; j < selectors.length; j += 1) {
                 const selector = selectors[j];
 
@@ -1208,7 +1179,7 @@ export class HtmlRuleConverter extends RuleConverterBase {
                     const compoundSelectors: SimpleSelector[] = [];
                     for (
                         let k = j;
-                        k < selectors.length && selectors[k].type !== 'SelectorCombinator';
+                        k < selectors.length && selectors[k].type !== NodeType.SelectorCombinator;
                         k += 1
                     ) {
                         compoundSelectors.push(selectors[k] as SimpleSelector);
@@ -1219,15 +1190,15 @@ export class HtmlRuleConverter extends RuleConverterBase {
                 }
 
                 switch (selector.type) {
-                    case 'SelectorCombinator': {
+                    case NodeType.SelectorCombinator: {
                         // Throw if selector combinator used incorrectly
                         if (
                             // If first selector in the complex selector (`> div`)
                             j === 0
-                            // If the previous selector is also a combinator (`div > + span`)
-                            || j === selectors.length - 1
                             // If the last selector in the complex selector (`div +`)
-                            || (j > 0 && selectors[j - 1].type === 'SelectorCombinator')
+                            || j === selectors.length - 1
+                            // If the previous selector is also a combinator (`div > + span`)
+                            || selectors[j - 1].type === NodeType.SelectorCombinator
                         ) {
                             throw new RuleConversionError(sprintf(
                                 ERROR_MESSAGES.INVALID_RULE,
@@ -1250,17 +1221,12 @@ export class HtmlRuleConverter extends RuleConverterBase {
                             );
                         }
 
-                        if (shouldMergeUboTextSelectors) {
-                            HtmlRuleConverter.appendUboTextConstraints(
-                                convertedSelectors,
-                                deferredUboTextConstraints,
-                            );
-                        }
+                        HtmlRuleConverter.appendUboTextConstraints(convertedSelectors, deferredUboTextConstraints);
 
                         break;
                     }
 
-                    case 'AttributeSelector': {
+                    case NodeType.AttributeSelector: {
                         // Not a special attribute selector - clone as-is after the switch
                         if (!SUPPORTED_ADG_ATTRIBUTE_SELECTORS.has(selector.name.value)) {
                             break;
@@ -1346,18 +1312,16 @@ export class HtmlRuleConverter extends RuleConverterBase {
                             convertedSelectors.push(result);
                             continue;
                         } else if (result === false) {
+                            hasDroppedSelector = true;
                             continue;
                         }
 
                         break;
                     }
 
-                    case 'PseudoClassSelector': {
+                    case NodeType.PseudoClassSelector: {
                         // The converters below compare the name with lowercase literals
-                        let name = selector.name.value.toLowerCase();
-                        if (shouldMergeUboTextSelectors && name === PseudoClasses.AbpContains) {
-                            name = AdgPseudoClasses.Contains;
-                        }
+                        const name = selector.name.value.toLowerCase();
                         if (UBO_ONLY_PSEUDO_CLASSES.has(name) || (
                             isExtendedCssPseudoClass(name, 0, name.length)
                             && !SUPPORTED_HTML_FILTERING_EXTENDED_CSS_PSEUDO_CLASSES.has(name)
@@ -1386,7 +1350,7 @@ export class HtmlRuleConverter extends RuleConverterBase {
 
                         const argument = selector.argument.value;
 
-                        if (shouldMergeUboTextSelectors && UBO_TEXT_PSEUDO_CLASS_NAMES.has(name)) {
+                        if (!onSpecialPseudoClassSelector) {
                             deferredUboTextConstraints.push(
                                 HtmlRuleConverter.collectUboTextConstraint(name, argument),
                             );
@@ -1394,22 +1358,18 @@ export class HtmlRuleConverter extends RuleConverterBase {
                         }
 
                         // Invoke callback and:
-                        // - add returned simple selector if it's not boolean
-                        // - skip adding if returned value is false
-                        // - keep original simple selector if returned value is true
+                        // - add returned simple selector if it's not `true`
+                        // - keep original simple selector if returned value is `true`
                         const result = onSpecialPseudoClassSelector(name, argument);
-                        if (typeof result !== 'boolean') {
+                        if (result !== true) {
                             convertedSelectors.push(result);
-                            continue;
-                        } else if (result === false) {
                             continue;
                         }
 
                         break;
                     }
 
-                    // Increment total simple selectors for other
-                    // selector types and clone them as-is after the switch
+                    // Clone the other selector types as-is after the switch
                     default: {
                         break;
                     }
@@ -1418,7 +1378,7 @@ export class HtmlRuleConverter extends RuleConverterBase {
                 // Clone selector if previous conditions are not met
                 convertedSelectors.push(HtmlRuleConverter.cloneSelector(selector));
 
-                if (selector.type === 'SelectorCombinator') {
+                if (selector.type === NodeType.SelectorCombinator) {
                     if (shouldMergeSpecialAttributeSelectors) {
                         // Start a new compound selector
                         deferredTagContentValues = [];
@@ -1427,9 +1387,7 @@ export class HtmlRuleConverter extends RuleConverterBase {
                         needsCompoundInit = true;
                     }
 
-                    if (shouldMergeUboTextSelectors) {
-                        deferredUboTextConstraints = [];
-                    }
+                    deferredUboTextConstraints = [];
                 }
             }
 
@@ -1446,37 +1404,74 @@ export class HtmlRuleConverter extends RuleConverterBase {
                 );
             }
 
-            if (shouldMergeUboTextSelectors) {
-                HtmlRuleConverter.appendUboTextConstraints(
-                    convertedSelectors,
-                    deferredUboTextConstraints,
-                );
+            HtmlRuleConverter.appendUboTextConstraints(convertedSelectors, deferredUboTextConstraints);
+
+            if (hasDroppedSelector) {
+                convertedSelectors = HtmlRuleConverter.fillEmptyCompounds(convertedSelectors);
             }
 
             convertedComplexSelectors.push({
-                type: 'ComplexSelector',
+                type: NodeType.ComplexSelector,
                 children: convertedSelectors,
             });
         }
 
         let convertedBody: Raw | HtmlFilteringRuleBody = {
-            type: 'HtmlFilteringRuleBody',
+            type: NodeType.HtmlFilteringRuleBody,
             selectorList: {
-                type: 'SelectorList',
+                type: NodeType.SelectorList,
                 children: convertedComplexSelectors,
             },
         };
 
         // Convert back to Raw if the original body was Raw
-        if (body.type === 'Raw') {
+        if (body.type === NodeType.Raw) {
             const generatedValue = generator.generate(convertedBody);
             convertedBody = {
-                type: 'Raw',
+                type: NodeType.Raw,
                 value: generatedValue,
             };
         }
 
         return convertedBody;
+    }
+
+    /**
+     * Adds `*` to every compound selector that became empty because its only
+     * selectors were dropped, e.g. `div > [max-length="1"]` -> `div > *`.
+     *
+     * @param selectors Converted selectors of a complex selector.
+     *
+     * @returns Selectors without empty compound selectors.
+     *
+     * @throws If nothing but `*` is left. Such a rule would remove the whole
+     * content of a page.
+     */
+    private static fillEmptyCompounds(
+        selectors: (SimpleSelector | SelectorCombinator)[],
+    ): (SimpleSelector | SelectorCombinator)[] {
+        if (selectors.every((selector) => selector.type === NodeType.SelectorCombinator
+            || (selector.type === NodeType.TypeSelector && selector.value === ASTERISK))) {
+            throw new RuleConversionError(ERROR_MESSAGES.MATCHES_EVERY_ELEMENT);
+        }
+
+        const result: (SimpleSelector | SelectorCombinator)[] = [];
+        let isCompoundEmpty = true;
+
+        for (const selector of selectors) {
+            const isCombinator = selector.type === NodeType.SelectorCombinator;
+            if (isCombinator && isCompoundEmpty) {
+                result.push({ type: NodeType.TypeSelector, value: ASTERISK });
+            }
+            result.push(selector);
+            isCompoundEmpty = isCombinator;
+        }
+
+        if (isCompoundEmpty) {
+            result.push({ type: NodeType.TypeSelector, value: ASTERISK });
+        }
+
+        return result;
     }
 
     /**
@@ -1554,16 +1549,7 @@ export class HtmlRuleConverter extends RuleConverterBase {
         convertedSelectors: (SimpleSelector | SelectorCombinator)[],
         tagContentValues: string[],
         wildcardGlobValues: string[],
-        lengthConstraints: {
-            /**
-             * The min value.
-             */
-            min: number | null;
-            /**
-             * The max value.
-             */
-            max: number | null;
-        } | null,
+        lengthConstraints: LengthConstraints | null,
     ): void {
         // Nothing was deferred
         if (
@@ -1598,14 +1584,13 @@ export class HtmlRuleConverter extends RuleConverterBase {
             // A value that CoreLibs reads as a regular expression must be
             // emitted as an escaped regular expression: CoreLibs compiles
             // such an argument with PCRE2, but a `[tag-content]` value is
-            // always a literal substring match. The check mirrors
-            // CoreLibs' `extract_regex()`: it takes the last slash as the
-            // delimiter and ignores escapes and character classes, so values
-            // such as `/a++/`, `/a\/`, and `///` are escaped too. The check
-            // also covers `/` followed only by lowercase letters, e.g.
-            // `/ads`: CoreLibs strips those letters as flags, reads the
-            // leading slash as the delimiter, and takes the regexp branch. A
-            // value that CoreLibs matches as literal text stays raw.
+            // always a literal substring match. The check mirrors CoreLibs: it
+            // takes the last slash as the delimiter and ignores escapes and
+            // character classes, so values such as `/a++/`, `/a\/`, and `///`
+            // are escaped too. The check also covers `/` followed only by two
+            // or more lowercase letters, e.g. `/ads`, which CoreLibs does not
+            // match as literal text. A value that CoreLibs matches as literal
+            // text stays raw.
             const argument = RegExpUtils.isCoreLibsRegexArgument(literal)
                 ? `${SLASH}${RegExpUtils.escapeRegexSpecials(literal)}${SLASH}`
                 : literal;
@@ -1709,21 +1694,21 @@ export class HtmlRuleConverter extends RuleConverterBase {
     ): SimpleSelector | SelectorCombinator {
         const { type } = selector;
         switch (type) {
-            case 'TypeSelector':
-            case 'IdSelector':
-            case 'ClassSelector':
+            case NodeType.TypeSelector:
+            case NodeType.IdSelector:
+            case NodeType.ClassSelector:
                 return {
                     type: selector.type,
                     value: selector.value,
                 };
 
-            case 'SelectorCombinator':
+            case NodeType.SelectorCombinator:
                 return {
                     type: selector.type,
                     value: selector.value,
                 };
 
-            case 'AttributeSelector': {
+            case NodeType.AttributeSelector: {
                 const attributeSelectorClone: AttributeSelector = {
                     type: selector.type,
                     name: {
@@ -1754,7 +1739,7 @@ export class HtmlRuleConverter extends RuleConverterBase {
                 return attributeSelectorClone;
             }
 
-            case 'PseudoClassSelector': {
+            case NodeType.PseudoClassSelector: {
                 const pseudoClassSelectorClone: PseudoClassSelector = {
                     type: selector.type,
                     name: {
@@ -1795,13 +1780,13 @@ export class HtmlRuleConverter extends RuleConverterBase {
      */
     private static getPseudoClassSelectorNode(name: string, argument?: string): PseudoClassSelector {
         return {
-            type: 'PseudoClassSelector',
+            type: NodeType.PseudoClassSelector,
             name: {
-                type: 'Value',
+                type: NodeType.Value,
                 value: name,
             },
             argument: argument ? {
-                type: 'Value',
+                type: NodeType.Value,
                 value: argument,
             } : undefined,
         };
@@ -1935,8 +1920,9 @@ export class HtmlRuleConverter extends RuleConverterBase {
     }
 
     /**
-     * Collects a uBlock `:has-text()`, `:contains()` or `:min-text-length()`
-     * constraint before the constraints of its compound selector are merged.
+     * Collects a uBlock `:has-text()`, `:contains()`, `:-abp-contains()` or
+     * `:min-text-length()` constraint before the constraints of its compound
+     * selector are merged.
      *
      * @param name Name of the special pseudo-class selector.
      * @param argument Raw argument of the special pseudo-class selector.
@@ -1948,7 +1934,8 @@ export class HtmlRuleConverter extends RuleConverterBase {
     private static collectUboTextConstraint(name: string, argument: string): UboTextConstraint {
         switch (name) {
             case UboPseudoClasses.HasText:
-            case AdgPseudoClasses.Contains: {
+            case AdgPseudoClasses.Contains:
+            case AdgPseudoClasses.AbpContains: {
                 const text = UboTextArgument.unquote(argument);
 
                 if (text === null) {
@@ -2053,7 +2040,8 @@ export class HtmlRuleConverter extends RuleConverterBase {
      * Each constraint becomes a lookahead. Constraints with mixed case
      * sensitivity or capturing groups cannot be represented by one portable
      * JavaScript regexp without changing their matching semantics, so those
-     * conversions are rejected. `[\s\S]` scans the whole text without
+     * conversions are rejected. A text without letters, e.g. `===`, fits both
+     * kinds of case sensitivity. `[\s\S]` scans the whole text without
      * changing the dot semantics of embedded uBlock regexps.
      *
      * @param constraints Text constraints to merge, at least two.
@@ -2075,7 +2063,8 @@ export class HtmlRuleConverter extends RuleConverterBase {
         }
 
         const hasCaseInsensitiveConstraint = constraints.some(
-            (constraint) => constraint.kind === UboTextConstraintKind.Text
+            (constraint) => (constraint.kind === UboTextConstraintKind.Text
+                    && constraint.value.toLowerCase() !== constraint.value.toUpperCase())
                 || (constraint.kind === UboTextConstraintKind.Regexp
                     && constraint.argument.endsWith(`${SLASH}i`)),
         );

@@ -344,7 +344,7 @@ export const SEMANTIC_CASES: readonly EdgeCase[] = [
         'doc-validation-042',
         '||example.com^$redirect=none',
         ['ALIAS-03'],
-        rules([ValidationPlatform.UboAny], ValidationVerdict.Ok, KnownIssue.LibraryDefect),
+        rules([ValidationPlatform.UboAny], ValidationVerdict.Ok),
     ),
     network(
         'doc-validation-043',

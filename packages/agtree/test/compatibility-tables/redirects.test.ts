@@ -70,6 +70,35 @@ describe('Redirects Compatibility Table', () => {
         ['%noopjs', Platform.AdgExtChrome, false],
         ['%noopjs', Platform.AdgAny, false],
         ['%noopjs', Platform.AbpAny, false],
+        // uBlock Origin Lite has neither the prefix nor a negative priority
+        ['noopjs:0', Platform.UboExtChromeMv3, true],
+        ['noopjs:1', Platform.UboExtChromeMv3, true],
+        ['noopjs:-1', Platform.UboExtChrome, true],
+        ['noopjs:-1', Platform.UboExtChromeMv3, false],
+        ['%noopjs', Platform.UboExtChromeMv3, false],
+        ['noopjs:-1', Platform.AdgExtChromeMv3, true],
+        // uBlock Origin knows the names of Adblock Plus only with their prefix
+        ['abp-resource:blank-js', Platform.UboExtChrome, true],
+        ['abp-resource:blank-js', Platform.UboExtChromeMv3, true],
+        ['blank-js', Platform.UboExtChrome, false],
+        ['blank-js', Platform.UboExtChromeMv3, false],
+        ['blank-mp3', Platform.UboAny, false],
+        ['abp-resource:blank-mp3', Platform.UboAny, true],
+        ['blank-mp4', Platform.UboAny, false],
+        ['abp-resource:blank-mp4', Platform.UboAny, true],
+        // Adblock Plus, too, and AdGuard only without it
+        ['abp-resource:blank-js', Platform.AbpAny, true],
+        ['blank-js', Platform.AbpAny, false],
+        ['abp-resource:blank-js', Platform.AdgAny, false],
+        ['blank-js', Platform.AdgAny, true],
+        // the priority is after the prefix
+        ['abp-resource:blank-js:5', Platform.UboExtChrome, true],
+        ['%abp-resource:blank-js:-1', Platform.UboExtChrome, true],
+        ['abp-resource:blank-js:5', Platform.UboExtChromeMv3, true],
+        ['abp-resource:blank-js:-1', Platform.UboExtChromeMv3, false],
+        ['abp-resource:blank-js:5', Platform.Any, true],
+        // Adblock Plus has no priorities
+        ['abp-resource:blank-js:5', Platform.AbpAny, false],
     ])('looks up %s for %s: %s', (name, platform, isSupported) => {
         const context = new ValidationContext();
         redirectsCompatibilityTable.validate(name, context, platform);
@@ -77,6 +106,13 @@ describe('Redirects Compatibility Table', () => {
         expect(redirectsCompatibilityTable.supports(name, platform)).toBe(isSupported);
         expect(redirectsCompatibilityTable.query(name, platform) !== null).toBe(isSupported);
         expect(context.valid).toBe(isSupported);
+    });
+
+    it('finds a name with the prefix of Adblock Plus for every product that has it', () => {
+        const redirects = redirectsCompatibilityTable.queryAll('abp-resource:blank-js', Platform.Any);
+
+        expect(redirects.map(({ name }) => name).sort()).toEqual(['abp-resource:blank-js', 'noop.js']);
+        expect(redirectsCompatibilityTable.has('abp-resource:blank-js')).toBe(true);
     });
 
     it('does not overflow the stack with a long prefix', () => {

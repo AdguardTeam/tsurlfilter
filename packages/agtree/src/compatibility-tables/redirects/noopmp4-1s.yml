@@ -16,11 +16,11 @@ ubo_any:
     - media
   aliases:
     - noopmp4-1s
-    - blank-mp4
+    - abp-resource:blank-mp4
   docs: https://github.com/gorhill/uBlock/wiki/Resources-Library#available-empty-redirect-resources
 
 abp_any:
-  name: blank-mp4
+  name: abp-resource:blank-mp4
   docs: https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Redirecting-requests-to-a-blank-resource
   version_added: "3.5"
   description: Redirects to a blank MP4 video (a single black frame, 0.04 s).

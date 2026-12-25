@@ -19,6 +19,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with a byte order mark is `1`, e.g. the `ruleIndex` of a filtering log event.
   `retrieveRuleText()` finds this rule by the index `0` too, but its text has no byte
   order mark.
+- **BREAKING:** rules with white space around the `$`, `,`, `~` or `=` of a modifier
+  list, e.g. `||example.org^ $third-party`, or in a cosmetic domain list, e.g.
+  `example.com, example.org##.ad`, are not applied (via [@adguard/tsurlfilter]).
+- **BREAKING:** invalid CSS rules, e.g. `#$#body { ; }`,
+  `#$#.ad { top: 0; } .b { top: 0; }` or `##.ad:remove(1)`, are not applied (via
+  [@adguard/tsurlfilter]).
+- **BREAKING:** a rule with different `$domain` lists, e.g.
+  `||example.com^$domain=example.org,domain=example.com`, or with a wrong `~` in
+  `$domain`, e.g. `$domain=example.com|example.org~`, is not applied (via
+  [@adguard/tsurlfilter]).
+- **BREAKING:** uBlock Origin rules without an AdGuard equivalent, e.g.
+  `||example.com^$~inline-script`, are not applied (via [@adguard/tsurlfilter]).
+- **BREAKING:** an HTML filtering rule with more than eight selectors is not applied
+  (via [@adguard/tsurlfilter]).
+- **BREAKING:** a line such as `## .ad` is an element hiding rule, not a comment (via
+  [@adguard/tsurlfilter]).
 
 ### Deprecated
 
@@ -32,6 +48,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   applied (via [@adguard/tsurlfilter]).
 - Rules with white space around them, e.g. a cosmetic rule with a space before it, or
   any rule with a no-break space, are applied (via [@adguard/tsurlfilter]).
+- Network rules with a `$` in the pattern, or with a `$` or a `,` in the regular
+  expression of a modifier, are applied, e.g. `||example.com/ad$script.js` or
+  `||example.com^$removeparam=/a$b/` (via [@adguard/tsurlfilter]).
+- Rules with a cosmetic separator in a regular expression or in the text of an HTML
+  filtering rule are applied, e.g. `[$path=/a|b##c/]example.com##.ad` or
+  `example.com$$div:contains(a$$b)` (via [@adguard/tsurlfilter]).
+- Rules without a pattern are applied if their `$domain` has a regular expression with
+  a `,` or `|`, white space around the `|`, or capital letters, e.g.
+  `$script,domain=example.org | example.com` (via [@adguard/tsurlfilter]).
+- Cosmetic rules with the path `/`, e.g. `example.org/##.ad`, or with a slash in a
+  group of a regular expression, e.g. `/^example\.(org|com)(\/|$)/##.ad`, are applied
+  (via [@adguard/tsurlfilter]).
+- Cosmetic rules with an escaped bracket in the path of a regular expression, e.g.
+  `/example\.org\/a\[b\]/##.ad`, are applied to the pages with this path (via
+  [@adguard/tsurlfilter]).
+- CSS injection rules with a comment next to `remove: true`, e.g.
+  `#$?#.ad { remove: true /* comment */; }`, are applied (via
+  [@adguard/tsurlfilter]).
+- More uBlock Origin rules are applied, e.g. rules with `$from`, with
+  `$redirect=google-analytics.com/analytics.js` or with a comma in `:matches-path()`,
+  and `example.com##+js(prevent-setTimeout, ad)` (via [@adguard/tsurlfilter]).
+- uBlock Origin HTML filtering rules match a text in any letter case and without its
+  quotes, e.g. `example.com##^script:has-text("ads")` (via [@adguard/tsurlfilter]).
+- uBlock Origin rules with `:matches-media()`, e.g. `##.ad:matches-media(print)`, are
+  applied only if the media query matches (via [@adguard/tsurlfilter]).
 
 ### Security
 

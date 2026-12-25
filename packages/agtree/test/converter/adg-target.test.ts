@@ -296,6 +296,7 @@ const FAILED: string[] = [
 
     // HTML filtering and header removal
     'example.org$$script[min-length="9000"][max-length="1000"]',
+    'example.com$$script:-abp-contains()',
     'example.com##^script:has-text("x" y)',
     'example.com##^script:has-text(/a/):has-text(/b/i)',
     '~a.com##^responseheader(x)',
@@ -322,7 +323,6 @@ const UNCHANGED: string[] = [
     '[$matches-media=(hover)]example.com##.ad',
     'example.com#$?#@media (min-width: 800px) { .ad:upward(2) { color: red } }',
     'example.com$$script:-abp-contains(a)',
-    'example.com$$script:-abp-contains()',
 ];
 
 /**
@@ -352,12 +352,12 @@ describe('exact conversion to AdGuard', () => {
         }));
     }));
 
-    test.each([
+    test.each([...new Set([
         ...CONVERTED.map(([input]) => input),
         ...FAILED,
         ...UNCHANGED,
         ...scriptletRules,
-    ])('gives the same result with the node, rule and list converter for %s', (input) => {
+    ])])('gives the same result with the node, rule and list converter for %s', (input) => {
         const raw = getOutcome(() => RawRuleConverter.convertToAdg(input).result.join('\n'));
 
         expect(getOutcome(() => {

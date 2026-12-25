@@ -151,7 +151,7 @@ const ERRORS: ConversionErrorRow[] = [
 ];
 
 describe('RawRuleConverter.convertToAdg', () => {
-    test.each(ROWS)("should convert '$actual' to '$expected'", ({ actual, expected, shouldConvert = true }) => {
+    test.each(ROWS)("should give '$expected' for '$actual'", ({ actual, expected, shouldConvert = true }) => {
         const { result, isConverted } = RawRuleConverter.convertToAdg(actual);
 
         expect(isConverted).toBe(shouldConvert);

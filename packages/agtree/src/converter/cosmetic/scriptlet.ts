@@ -3,7 +3,6 @@
  */
 
 import { cloneDomainListNode, cloneModifierListNode, cloneScriptletRuleNode } from '../../ast-utils/clone';
-import { parseDomainList } from '../../ast-utils/parsing';
 import {
     getScriptletName,
     setScriptletName,
@@ -14,18 +13,8 @@ import {
 import { Platform, scriptletsCompatibilityTable } from '../../compatibility-tables';
 import { type ScriptletDataSchema } from '../../compatibility-tables/schemas';
 import { RuleConversionError } from '../../errors/rule-conversion-error';
-import {
-    CosmeticRuleSeparator,
-    type DomainList,
-    type ParameterList,
-    type ScriptletInjectionRule,
-} from '../../nodes';
-import {
-    ADG_DOMAINS_MODIFIER,
-    EMPTY,
-    PIPE_MODIFIER_SEPARATOR,
-    SPACE,
-} from '../../utils/constants';
+import { CosmeticRuleSeparator, type ParameterList, type ScriptletInjectionRule } from '../../nodes';
+import { EMPTY, SPACE } from '../../utils/constants';
 import {
     getParameterQuoteType,
     QUOTE_SET,
@@ -36,6 +25,8 @@ import { SYNTAX_ABP, SYNTAX_ADG, SYNTAX_UBO } from '../../utils/syntax-flags';
 import { isNull, isUndefined } from '../../utils/type-guards';
 import { createNodeConversionResult, type NodeConversionResult } from '../base-interfaces/conversion-result';
 import { RuleConverterBase } from '../base-interfaces/rule-converter-base';
+
+import { UboCosmeticRuleModifierConverter } from './rule-modifiers/ubo';
 
 const ABP_SCRIPTLET_PREFIX = 'abp-';
 const UBO_SCRIPTLET_PREFIX = 'ubo-';
@@ -109,7 +100,7 @@ const REGEXP_PARAMETER_REGEX = /^\/.+\/[a-z]*$/;
 /**
  * Scriptlet injection rule converter class.
  *
- * @todo Implement `convertToUbo` and `convertToAbp`.
+ * @todo Implement `convertToAbp`.
  */
 export class ScriptletRuleConverter extends RuleConverterBase {
     /**
@@ -196,10 +187,7 @@ export class ScriptletRuleConverter extends RuleConverterBase {
             return createNodeConversionResult([rule], false);
         }
 
-        const separator = rule.separator.value;
-        let convertedSeparator = separator;
-
-        convertedSeparator = rule.exception
+        const convertedSeparator = rule.exception
             ? CosmeticRuleSeparator.AdgJsInjectionException
             : CosmeticRuleSeparator.AdgJsInjection;
 
@@ -403,54 +391,9 @@ export class ScriptletRuleConverter extends RuleConverterBase {
             return createNodeConversionResult([rule], false);
         }
 
-        let ruleDomainsList: DomainList | undefined = cloneDomainListNode(rule.domains);
+        const ruleDomainsList = UboCosmeticRuleModifierConverter.convertDomains(rule, 'scriptlet injection');
 
-        if (rule.syntax === SYNTAX_ADG && rule.modifiers?.children.length) {
-            const { modifiers } = rule;
-
-            // Validate modifiers structure
-            if (!modifiers || !modifiers.children || modifiers.children.length === 0) {
-                throw new RuleConversionError('Invalid modifiers in AdGuard rule.');
-            }
-
-            // Check for single domain modifier
-            const [domainModifier] = modifiers.children;
-            const hasSingleDomainModifier = (
-                modifiers.children.length === 1
-                && domainModifier.name?.value === ADG_DOMAINS_MODIFIER
-                && domainModifier.value?.value
-            );
-
-            if (!hasSingleDomainModifier) {
-                throw new RuleConversionError(
-                    'uBlock Origin scriptlet injection rules do not support cosmetic rule modifiers.',
-                );
-            }
-
-            // Validate domain modifier
-            if (!domainModifier.value?.value) {
-                throw new RuleConversionError('Invalid domain modifier in AdGuard rule.');
-            }
-
-            // Parse domain list
-            const parsedDomainList = parseDomainList(
-                domainModifier.value.value,
-                domainModifier.start,
-                PIPE_MODIFIER_SEPARATOR,
-            );
-
-            // Merge domain lists
-            if (ruleDomainsList) {
-                ruleDomainsList.children.push(...parsedDomainList.children);
-            } else {
-                ruleDomainsList = parsedDomainList;
-            }
-        }
-
-        const separator = rule.separator.value;
-        let convertedSeparator = separator;
-
-        convertedSeparator = rule.exception
+        const convertedSeparator = rule.exception
             ? CosmeticRuleSeparator.ElementHidingException
             : CosmeticRuleSeparator.ElementHiding;
 

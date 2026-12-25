@@ -3,6 +3,8 @@
  * TODO: Implement a compatibility table for Extended CSS.
  */
 
+import { SpecialPseudoClass } from '../../utils/special-pseudo-classes';
+
 /**
  * Legacy Extended CSS attribute prefix.
  *
@@ -56,7 +58,7 @@ export const NATIVE_CSS_PSEUDO_CLASSES: ReadonlySet<string> = new Set([
 export const EXT_CSS_PSEUDO_CLASSES_STRICT: ReadonlySet<string> = new Set([
     // AdGuard
     // https://github.com/AdguardTeam/ExtendedCss
-    'contains',
+    SpecialPseudoClass.Contains,
     'if-not',
     'matches-attr',
     'matches-css',
@@ -68,7 +70,7 @@ export const EXT_CSS_PSEUDO_CLASSES_STRICT: ReadonlySet<string> = new Set([
 
     // uBlock Origin
     // https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#procedural-cosmetic-filters
-    'has-text',
+    SpecialPseudoClass.HasText,
     'matches-css-after',
     'matches-css-before',
     'matches-path',
@@ -78,7 +80,7 @@ export const EXT_CSS_PSEUDO_CLASSES_STRICT: ReadonlySet<string> = new Set([
 
     // Adblock Plus
     // https://help.eyeo.com/adblockplus/how-to-write-filters#elemhide-emulation
-    '-abp-contains',
+    SpecialPseudoClass.AbpContains,
     '-abp-has',
     '-abp-properties',
 ]);

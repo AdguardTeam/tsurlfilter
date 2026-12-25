@@ -8,6 +8,7 @@ import { ModifierChecks } from '../compatibility-tables/modifier-checks';
 import { modifiersCompatibilityTable } from '../compatibility-tables/modifiers';
 import { type Platform, PlatformType, ProductCode } from '../compatibility-tables/platform';
 import { scriptletsCompatibilityTable } from '../compatibility-tables/scriptlets';
+import { hasManifestV3 } from '../compatibility-tables/utils/manifest-v3';
 import { DomainChecks } from '../compatibility-tables/validators/domain-checks';
 import { type ValidationContext } from '../compatibility-tables/validators/types';
 import {
@@ -205,7 +206,7 @@ export class RuleValidator {
         const reportedConflicts = new Set<string>();
         const validModifiers = new Set<Modifier>();
         const mainNames = names.map((name) => modifiersCompatibilityTable.query(name, platform)?.name);
-        const isAppliedByBrowser = DomainChecks.hasManifestV3(platform)
+        const isAppliedByBrowser = hasManifestV3(platform)
             && !mainNames.some((name) => EXTENSION_MODIFIERS.has(name));
         const pattern = rule.pattern.value;
         const listStart = ModifierChecks.findListStart(pattern, modifiers);

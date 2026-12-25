@@ -16,10 +16,10 @@ ubo_any:
     - script
   aliases:
     - noopjs
-    - blank-js
+    - abp-resource:blank-js
   docs: https://github.com/gorhill/uBlock/wiki/Resources-Library#available-empty-redirect-resources
 
 abp_any:
-  name: blank-js
+  name: abp-resource:blank-js
   docs: https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Redirecting-requests-to-a-blank-resource
   version_added: "3.5"

@@ -17,12 +17,12 @@ provided `ValidationContext`.
 - `value` - String value to validate
 - `ctx` - `ValidationContext` instance to collect issues into
 - `platform` - Optional `Platform` to validate against. The products do not
-  accept the same values in `csp_value`, `pipe_separated_domains`,
-  `pipe_separated_denyallow_domains` and `pipe_separated_methods`. For several
-  products, e.g. for `Platform.AdgAny`, only the values that all of them accept
-  are valid, but the limits of content blockers and of Manifest V3 count only for
-  their own platforms, e.g. for `Platform.UboExtChromeMv3`. The default is
-  `Platform.Any`.
+  accept the same values in `csp_value`, `permissions_value`,
+  `pipe_separated_domains`, `pipe_separated_denyallow_domains` and
+  `pipe_separated_methods`. For several products, e.g. for `Platform.AdgAny`,
+  only the values that all of them accept are valid, but the limits of content
+  blockers and of Manifest V3 count only for their own platforms, e.g. for
+  `Platform.UboExtChromeMv3`. The default is `Platform.Any`.
 
 **Throws:** Error if the validator name is not recognized.
 
@@ -275,7 +275,8 @@ Validates Permissions Policy directives for the `$permissions` modifier.
 
 - A directive name starts with a lowercase letter, and consists of lowercase
   letters, digits and `-`. The names are not checked against a list, because the
-  products accept any of them
+  products accept any of them. Only uBlock Origin drops a rule with `report-to`,
+  except after `|`
 - An unescaped comma is not allowed
 
 **Allowlist format:**
@@ -301,6 +302,7 @@ Validates Permissions Policy directives for the `$permissions` modifier.
 **Invalid examples:**
 
 - `Wi Fi=()` (invalid directive)
+- `report-to=()` (only for uBlock Origin)
 - `autoplay=('*')` (use `*` without quotes or parentheses)
 - `autoplay=(*)` (use `*` without parentheses)
 - `geolocation=(https://example.com)` (origins must be quoted)

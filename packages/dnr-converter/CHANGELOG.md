@@ -15,10 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   modifier list, e.g. `||example.org^ $third-party`, is reported as an error.
 - **BREAKING:** a rule is reported as an error if a domain of its `$domain`, `$to`
   or `$denyallow` ends with a `~`, has two `~`, e.g.
-  `$domain=example.com~~example.net`, or starts with a `/` and is not a regular
+  `$domain=example.com~~example.org`, or starts with a `/` and is not a regular
   expression, e.g. `$domain=/example`.
 - **BREAKING:** a rule with different `$domain` lists, e.g.
-  `||example.com^$domain=example.org,domain=example.net`, is reported as an error.
+  `||example.com^$domain=example.org,domain=example.com`, is reported as an error.
 - **BREAKING:** the `sourceRuleIndex` of a rule in the first line of a filter that
   starts with a byte order mark is `1`, e.g. in the list of `getSourceRuleIndexes()`.
 - **BREAKING:** a form feed is a character of the rule, not a line break, so rules
@@ -35,8 +35,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   correctly, and the text of its source rule has no byte order mark.
 - uBlock Origin redirect resources, e.g. `google-analytics.com/analytics.js`,
   convert to the AdGuard resources.
-- **BREAKING:** a rule with a redirect resource that AdGuard does not have is
-  reported as an error.
+- **BREAKING:** a rule with a redirect resource or a negated modifier that AdGuard
+  does not have, e.g. `||example.com^$~inline-script`, is reported as an error.
+- Rules with the uBlock Origin modifiers `$from`, `$beacon` and `$responseheader`, or
+  with the Adblock Plus modifiers `$background`, `$dtd` and `$xbl`, are converted,
+  e.g. `||example.com^$from=example.org`.
 - The source rule of a declarative rule is found also if the filter has lone CR
   line breaks.
 - A rule after a byte order mark in the middle of a filter, or with other Unicode
@@ -115,7 +118,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   cannot hold one.
 - An exception with a permitted `$domain` against a blocker with the additional
   `main_frame` rule is rejected only when the excluded domain overlaps the
-  target domains: `*$csp=x,domain=a.com` + `@@||cdn.example.net^$csp,domain=a.com`
+  target domains: `*$csp=x,domain=a.com` + `@@||cdn.example.org^$csp,domain=a.com`
   is resolvable, while an exception for `sub.a.com` stays rejected.
 - A `$csp` exception applies only when it outranks the blocking rule, so
   `$important` keeps its policy: `@@||example.com^$csp` does not cancel

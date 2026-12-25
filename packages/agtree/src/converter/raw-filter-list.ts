@@ -1,13 +1,14 @@
 /**
  * @file Raw filter list → raw filter list converter.
  *
- * Walks the source line by line, running exactly ONE structural parse per line
- * via {@link RuleParserPipeline.parseStructural} (tokenize + structural parse,
- * no AST). Non-candidate rules are copied verbatim from their source span with
- * zero AST allocation; only conversion candidates build an AST — from the SAME
- * populated context via {@link RuleParserPipeline.parseFromCurrentCtx}, so a
- * candidate is never parsed twice. Produces a {@link FilterListConversionResult}
- * with a reverse source map.
+ * Walks the source line by line. Every line that is not blank gets one
+ * structural parse via {@link RuleParserPipeline.parseStructural} (tokenize +
+ * structural parse, no AST), and a second one only after a syntax error.
+ * Non-candidate rules are copied verbatim without an AST; only conversion
+ * candidates build an AST — from the SAME populated context via
+ * {@link RuleParserPipeline.parseFromCurrentCtx}, so it needs no other
+ * structural parse. Produces a {@link FilterListConversionResult} with a
+ * reverse source map.
  *
  * @todo Implement `convertToUbo` and `convertToAbp`.
  */
@@ -108,11 +109,10 @@ export class RawFilterListConverter extends BaseConverter {
 
             // Set when the first parse failed only because a selector list of
             // an HTML filtering body does not fit the parser's fixed region.
-            // The rule is then kept as-is and recorded as a degradation.
             let selectorListOverflow = false;
 
             try {
-                // ONE structural parse per line (tokenize + structural, no AST).
+                // Tokenize + structural parse, no AST
                 let parseOptions: Readonly<ParseOptions> = CONVERTER_PARSE_OPTIONS;
                 let structuralResult: StructuralParseResult;
 
@@ -142,7 +142,7 @@ export class RawFilterListConverter extends BaseConverter {
                 const { kind, ctx } = structuralResult;
 
                 if (!isConversionCandidate(kind, ctx)) {
-                    // Non-candidate: verbatim copy, zero AST allocation.
+                    // Non-candidate: verbatim copy, no AST
                     append(line + lineBreak);
                     offset = nextOffset;
                     continue;
@@ -153,18 +153,21 @@ export class RawFilterListConverter extends BaseConverter {
                 const ast = listParser.parseFromCurrentCtx(line, kind, parseOptions);
                 const conversion = convertCategoryToAdg(ast);
 
-                if (!conversion.isConverted) {
-                    // A selector list over the parser's capacity is a
-                    // degradation, not a conversion error: the rule stays as
-                    // it was, but callers should be able to report it (D-16).
-                    if (selectorListOverflow && tolerant) {
-                        errors.push({
-                            rule: line,
-                            offset,
-                            message: `${SELECTOR_LIST_MAX_COMPLEX_MESSAGE} — the rule was kept unchanged`,
-                        });
-                    }
+                // A selector list over the parser's capacity is a degradation, not
+                // a conversion error: the selectors stay as they were, but
+                // callers should be able to report it (D-16). The domains of
+                // the rule can still be converted.
+                if (selectorListOverflow && tolerant) {
+                    const kept = conversion.isConverted ? 'selectors were' : 'rule was';
 
+                    errors.push({
+                        rule: line,
+                        offset,
+                        message: `${SELECTOR_LIST_MAX_COMPLEX_MESSAGE} — the ${kept} kept unchanged`,
+                    });
+                }
+
+                if (!conversion.isConverted) {
                     append(line + lineBreak);
                     offset = nextOffset;
                     continue;

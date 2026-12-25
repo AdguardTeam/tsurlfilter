@@ -15,10 +15,10 @@ ubo_any:
     - media
   aliases:
     - noopmp3-0.1s
-    - blank-mp3
+    - abp-resource:blank-mp3
   docs: https://github.com/gorhill/uBlock/wiki/Resources-Library#available-empty-redirect-resources
 
 abp_any:
-  name: blank-mp3
+  name: abp-resource:blank-mp3
   docs: https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Redirecting-requests-to-a-blank-resource
   version_added: "3.5"

@@ -65,6 +65,12 @@ describe('conversion differences from previous AGTree versions', () => {
         expect(convert(`example.com#%#//scriptlet('${adg}')`).ubo()).toEqual([`example.com##+js(${ubo})`]);
     });
 
+    it('keeps the priority of a redirect for uBlock Origin', () => {
+        expect(convert('||example.com^$script,redirect=noopjs:99').ubo()).toEqual([
+            '||example.com^$script,redirect=noop.js:99',
+        ]);
+    });
+
     // waits for an update of the compatibility data
     it.fails('[library-defect] uses the uBlock Origin resource name of the amazon-apstag scriptlet', () => {
         expect(convert("example.com#%#//scriptlet('amazon-apstag')").ubo()).toEqual([
@@ -100,6 +106,12 @@ describe('conversion differences from previous AGTree versions', () => {
     it('rejects an AdGuard HTML text argument that uBlock Origin reads differently', () => {
         expect(() => convert('example.com$$script:contains("ad")').ubo()).toThrow(
             /not valid in uBlock Origin/,
+        );
+    });
+
+    it('rejects an AdGuard HTML filtering rule with a modifier that uBlock Origin does not have', () => {
+        expect(() => convert('[$url=||example.org/page]$$div').ubo()).toThrow(
+            'uBlock Origin HTML filtering rules do not support cosmetic rule modifiers.',
         );
     });
 
@@ -200,6 +212,11 @@ describe('conversion differences from previous AGTree versions', () => {
         expect(convert('||example.com^$xmlhttprequest,redirect=noopjson').ubo()).toEqual([
             '||example.com^$xhr,redirect=noop.json',
         ]);
+    });
+
+    it('adds no resource types to a redirect that already has one', () => {
+        expect(convert('||example.com^$xhr,redirect=nooptext').ubo()).toEqual(['||example.com^$xhr,redirect=noop.txt']);
+        expect(convert('||example.com^$xhr,redirect=noopjs').ubo()).toEqual(['||example.com^$xhr,redirect=noop.js']);
     });
 
     it('merges AdGuard special attributes into one text pattern', () => {

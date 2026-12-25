@@ -86,6 +86,14 @@ const METADATA = list(
  */
 const OVERFLOW_DECLARATIONS = 'a:1;b:2;c:3;d:4;e:5;f:6;g:7;h:8;i:9;j:10;k:11;l:12;m:13;n:14;o:15;p:16;q:17';
 
+/**
+ * HTML filtering rules with more selectors than the parser can record, and the message about them.
+ */
+const OVERFLOW_ADG_HTML_RULE = `example.com,example.org$$${selectors(9)}`;
+const OVERFLOW_ADG_HTML_RULE_WITH_REGEXP = `/a{1,2}/$$${selectors(9)}`;
+const OVERFLOW_UBO_HTML_RULE = `/a{1,2}/,example.org/page##^${selectors(9)}`;
+const OVERFLOW_MESSAGE = 'Selector list exceeds maximum complex selector capacity — the rule was kept unchanged';
+
 const ROWS: ListConversionRow[] = [
     {
         name: 'nothing to convert',
@@ -271,13 +279,27 @@ const ROWS: ListConversionRow[] = [
     },
     {
         name: 'selector list over the capacity limit is kept and recorded (D-16)',
-        input: list('||example.org^', `example.com,example.org$$${selectors(9)}`),
-        output: list('||example.org^', `example.com,example.org$$${selectors(9)}`),
+        input: list('||example.org^', OVERFLOW_ADG_HTML_RULE),
+        output: list('||example.org^', OVERFLOW_ADG_HTML_RULE),
         isConverted: false,
+        errors: [{ rule: OVERFLOW_ADG_HTML_RULE, offset: 15, message: OVERFLOW_MESSAGE }],
+    },
+    {
+        name: 'the domains of a kept uBlock Origin rule are not converted',
+        input: OVERFLOW_UBO_HTML_RULE,
+        output: OVERFLOW_UBO_HTML_RULE,
+        isConverted: false,
+        errors: [{ rule: OVERFLOW_UBO_HTML_RULE, offset: 0, message: OVERFLOW_MESSAGE }],
+    },
+    {
+        name: 'the domains of an AdGuard rule are converted without its selectors',
+        input: OVERFLOW_ADG_HTML_RULE_WITH_REGEXP,
+        output: `/a{1\\,2}/$$${selectors(9)}`,
+        isConverted: true,
         errors: [{
-            rule: `example.com,example.org$$${selectors(9)}`,
-            offset: 15,
-            message: 'Selector list exceeds maximum complex selector capacity — the rule was kept unchanged',
+            rule: OVERFLOW_ADG_HTML_RULE_WITH_REGEXP,
+            offset: 0,
+            message: 'Selector list exceeds maximum complex selector capacity — the selectors were kept unchanged',
         }],
     },
     {
@@ -333,6 +355,7 @@ describe('list conversion to AdGuard', () => {
             const strict = RawFilterListConverter.convertToAdg(row.input, { tolerant: false });
             expect(strict.converted).toBe(row.output);
             expect(strict.isConverted).toBe(row.isConverted);
+            expect(strict.errors).toEqual([]);
         }
     });
 });

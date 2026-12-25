@@ -9458,10 +9458,8 @@ const cases: Case[] = [
                 name: 'none',
                 platform: ValidationPlatform.UboAny,
                 verdict: ValidationVerdict.Ok,
-                known: KnownIssue.LibraryDefect,
             },
         ],
-        refs: [KnownIssue.LibraryDefect],
     },
     {
         id: 'doc-matrix-364',
@@ -10917,7 +10915,7 @@ const cases: Case[] = [
         validation: [
             {
                 kind: ValidationKind.Redirect,
-                name: 'blank-text',
+                name: 'abp-resource:blank-text',
                 platform: ValidationPlatform.AbpAny,
                 verdict: ValidationVerdict.Ok,
             },
@@ -10937,7 +10935,7 @@ const cases: Case[] = [
         validation: [
             {
                 kind: ValidationKind.Redirect,
-                name: 'blank-css',
+                name: 'abp-resource:blank-css',
                 platform: ValidationPlatform.AbpAny,
                 verdict: ValidationVerdict.Ok,
             },
@@ -10957,7 +10955,7 @@ const cases: Case[] = [
         validation: [
             {
                 kind: ValidationKind.Redirect,
-                name: 'blank-js',
+                name: 'abp-resource:blank-js',
                 platform: ValidationPlatform.AbpAny,
                 verdict: ValidationVerdict.Ok,
             },
@@ -10977,7 +10975,7 @@ const cases: Case[] = [
         validation: [
             {
                 kind: ValidationKind.Redirect,
-                name: 'blank-html',
+                name: 'abp-resource:blank-html',
                 platform: ValidationPlatform.AbpAny,
                 verdict: ValidationVerdict.Ok,
             },
@@ -10997,7 +10995,7 @@ const cases: Case[] = [
         validation: [
             {
                 kind: ValidationKind.Redirect,
-                name: 'blank-mp3',
+                name: 'abp-resource:blank-mp3',
                 platform: ValidationPlatform.AbpAny,
                 verdict: ValidationVerdict.Ok,
             },
@@ -11017,7 +11015,7 @@ const cases: Case[] = [
         validation: [
             {
                 kind: ValidationKind.Redirect,
-                name: 'blank-mp4',
+                name: 'abp-resource:blank-mp4',
                 platform: ValidationPlatform.AbpAny,
                 verdict: ValidationVerdict.Ok,
             },
@@ -11037,7 +11035,7 @@ const cases: Case[] = [
         validation: [
             {
                 kind: ValidationKind.Redirect,
-                name: '1x1-transparent-gif',
+                name: 'abp-resource:1x1-transparent-gif',
                 platform: ValidationPlatform.AbpAny,
                 verdict: ValidationVerdict.Ok,
             },
@@ -11057,7 +11055,7 @@ const cases: Case[] = [
         validation: [
             {
                 kind: ValidationKind.Redirect,
-                name: '2x2-transparent-png',
+                name: 'abp-resource:2x2-transparent-png',
                 platform: ValidationPlatform.AbpAny,
                 verdict: ValidationVerdict.Ok,
             },
@@ -11077,7 +11075,7 @@ const cases: Case[] = [
         validation: [
             {
                 kind: ValidationKind.Redirect,
-                name: '3x2-transparent-png',
+                name: 'abp-resource:3x2-transparent-png',
                 platform: ValidationPlatform.AbpAny,
                 verdict: ValidationVerdict.Ok,
             },
@@ -11097,7 +11095,7 @@ const cases: Case[] = [
         validation: [
             {
                 kind: ValidationKind.Redirect,
-                name: '32x32-transparent-png',
+                name: 'abp-resource:32x32-transparent-png',
                 platform: ValidationPlatform.AbpAny,
                 verdict: ValidationVerdict.Ok,
             },

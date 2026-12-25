@@ -103,7 +103,6 @@ readonly {
  */
 export const DATA_DEFECT_NAMES: ReadonlySet<string> = new Set([
     'ubo redirect doubleclick_instream_ad_status',
-    'ubo redirect none',
     'abp scriptlet hide-if-graph-matches',
     'abp scriptlet prevent-element-src-loading',
     'abp scriptlet prevent-window-open',

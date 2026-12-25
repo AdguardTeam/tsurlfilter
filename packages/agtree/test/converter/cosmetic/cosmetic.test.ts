@@ -5,7 +5,12 @@
 /* eslint-disable max-len */
 import { describe, expect, test } from 'vitest';
 
+import { RuleParserPipeline } from '../../../src/ast-builder/rule-parser';
 import { RuleConverter } from '../../../src/converter/rule';
+import { RuleConversionError } from '../../../src/errors/rule-conversion-error';
+import { RuleGenerator } from '../../../src/generator';
+import { type AnyCosmeticRule, type ElementHidingRule } from '../../../src/nodes';
+import { SYNTAX_ABP, SYNTAX_UNKNOWN } from '../../../src/utils/syntax-flags';
 import { type ConversionErrorRow, type ConversionRow, expectConversionError } from '../conversion-table';
 
 const TO_ADG_ROWS: ConversionRow[] = [
@@ -240,6 +245,31 @@ const TO_ADG_ROWS: ConversionRow[] = [
     {
         actual: String.raw`/example\.org\/a{1,2}b{3,4}/##.ad`,
         expected: [String.raw`[$path=/\/a{1\,2}b{3\,4}/]/example\.org$/##.ad`],
+    },
+    // Every comma in a regular expression of the domains gets a `\`
+    {
+        actual: String.raw`/a{1,2}b{3\,4}c{5,}\.org/,~/d{6,7}/,example.org##.ad:remove()`,
+        expected: [String.raw`/a{1\,2}b{3\,4}c{5\,}\.org/,~/d{6\,7}/,example.org#$?#.ad { remove: true; }`],
+    },
+    {
+        actual: String.raw`/a{1,2}\.org\/x/,/b{1,2}/##.ad`,
+        expected: [
+            String.raw`[$path=/\/x/]/a{1\,2}\.org$/##.ad`,
+            String.raw`/b{1\,2}/##.ad`,
+        ],
+    },
+    {
+        actual: '/a{1,2}/##.ad',
+        expected: [String.raw`/a{1\,2}/##.ad`],
+    },
+    {
+        actual: '[$path=/id]/a{1,2}/#?#.ad:contains(ads)',
+        expected: [String.raw`[$path=/id]/a{1\,2}/#?#.ad:contains(ads)`],
+    },
+    {
+        actual: String.raw`/a{1\,2}/##.ad`,
+        expected: [String.raw`/a{1\,2}/##.ad`],
+        shouldConvert: false,
     },
     // The domain list removes only the second `\`
     {
@@ -621,6 +651,11 @@ const TO_ADG_ERRORS: ConversionErrorRow[] = [
 ];
 
 const TO_UBO_ROWS: ConversionRow[] = [
+    // both the modifiers and the selectors are converted
+    {
+        actual: '[$path=/x]example.org#?#.ad:contains(a)',
+        expected: ["example.org##:matches-path(/x) .ad:has-text('a')"],
+    },
     // Cosmetic rule modifiers
     // [$path=....] modifier
     // No value
@@ -755,6 +790,39 @@ const TO_UBO_ROWS: ConversionRow[] = [
             'example.com,example.org#@##adblock',
         ],
     },
+    // The commas in the regular expressions of the domains lose their `\`
+    {
+        actual: String.raw`/a{1\,2}b{3,4}/,~/c{5\,6}\,d{7\,}/,example.org/a\,b#$?#.ad { remove: true; }`,
+        expected: [String.raw`/a{1,2}b{3,4}/,~/c{5,6},d{7,}/,example.org/a\,b##.ad:remove()`],
+    },
+    {
+        actual: String.raw`/a{1\,2}/#%#//scriptlet('ubo-aopr', 'ads')`,
+        expected: ['/a{1,2}/##+js(aopr, ads)'],
+    },
+    {
+        actual: String.raw`[$domain=/a{1\,2}/|example.org]##.ad`,
+        expected: ['/a{1,2}/,example.org##.ad'],
+    },
+    {
+        actual: String.raw`/a{1\,2}/##.ad`,
+        expected: ['/a{1,2}/##.ad'],
+    },
+    {
+        actual: '/a{1,2}/##.ad',
+        expected: ['/a{1,2}/##.ad'],
+        shouldConvert: false,
+    },
+    {
+        actual: String.raw`/a{1\,2}/##+js(aopr, ads)`,
+        expected: [String.raw`/a{1\,2}/##+js(aopr, ads)`],
+        shouldConvert: false,
+    },
+    // Without the `\`, uBlock Origin would read two domains
+    {
+        actual: String.raw`example.org/a\,b##.ad`,
+        expected: [String.raw`example.org/a\,b##.ad`],
+        shouldConvert: false,
+    },
     // PIPE separator escaped for now because of issue with parser
     // https://github.com/AdguardTeam/tsurlfilter/issues/121
     {
@@ -802,6 +870,25 @@ const TO_UBO_ROWS: ConversionRow[] = [
         expected: [
             String.raw`/^example\.org$/##body > * > * > * > *:not(div)[id][class] ~ *:not(div)[id][class] > *:not(div)[class] article:matches-css(height: /^(148(?:\.\d{1,3})?|149(?:\.\d{1,3})?|150(?:\.0{1,3})?)px$/):remove()`,
         ],
+    },
+    // The escapes of a modifier value are removed, also in [$url=....]
+    {
+        actual: String.raw`[$domain=~/^ads\[0-9\]{1\,2}\\d\.example\.org$/|example.org]##.ad`,
+        expected: [String.raw`~/^ads[0-9]{1,2}\d\.example\.org$/,example.org##.ad`],
+    },
+    {
+        actual: String.raw`[$url=/ads\[0-9\]\.example\.org/]##.ad`,
+        expected: [String.raw`/ads[0-9]\.example\.org/##.ad`],
+    },
+    // Without the escape, the comma of a path would divide the domain list
+    {
+        actual: String.raw`[$domain=example.com/a\,b|example.org]##.ad`,
+        expected: [String.raw`example.com/a\,b,example.org##.ad`],
+    },
+    // A domain list without a modifier does not have these escapes
+    {
+        actual: String.raw`/ads\[0-9\]\.org/#?#.ad`,
+        expected: [String.raw`/ads\[0-9\]\.org/##.ad`],
     },
     // [$url=....] modifier
     {
@@ -899,20 +986,148 @@ const TO_UBO_ROWS: ConversionRow[] = [
     },
 ];
 
+/**
+ * Rules which cannot be converted to uBlock Origin syntax.
+ */
+const TO_UBO_ERRORS: ConversionErrorRow[] = [
+    // Both the modifier and the rule have domains
+    ...[
+        '[$domain=example.org]example.com##.ad',
+        '[$domain=example.org]example.com#$#.ad { color: red; }',
+        '[$domain=example.org,domain=example.com]##.ad',
+        '[$url=/x/,domain=example.org]##.ad',
+    ].map((actual) => ({ actual, error: 'The $domain modifier cannot be used with other domains in uBO' })),
+    ...[
+        '[$url=/category/*]example.com##.ad',
+        '[$domain=example.org,url=/x/]##.ad',
+    ].map((actual) => ({ actual, error: 'The $url modifier cannot be used with other domains in uBO' })),
+    ...['[$domain]##.ad', '[$~domain=example.org]##.ad'].map((actual) => ({
+        actual,
+        error: 'The $domain modifier needs a value and cannot be negated',
+    })),
+    ...['[$url]##.ad', '[$~url=||example.org/x]##.ad'].map((actual) => ({
+        actual,
+        error: 'The $url modifier needs a value and cannot be negated',
+    })),
+];
+
 describe('cosmetic rule conversion', () => {
+    test.each([
+        ['convertToAdg', '/a{1,2}/##.ad', '/a{1\\,2}/##.ad'],
+        ['convertToUbo', '/a{1\\,2}/##.ad', '/a{1,2}/##.ad'],
+    ] as const)('%s should convert the regexp domain of a node without a known syntax', (method, actual, expected) => {
+        const rule = new RuleParserPipeline().parse(actual);
+        rule.syntax = SYNTAX_UNKNOWN;
+
+        expect(RuleConverter[method](rule).result.map(RuleGenerator.generate)).toEqual([expected]);
+    });
+
+    test.each(['convertToAdg', 'convertToUbo'] as const)(
+        '%s should throw a conversion error on the modifiers of an Adblock Plus node',
+        (method) => {
+            // The parser gives this syntax only to snippets
+            const rule = new RuleParserPipeline().parse('[$path=/x]example.org##.ad');
+            rule.syntax = SYNTAX_ABP;
+
+            expect(() => RuleConverter[method](rule))
+                .toThrow(new RuleConversionError('ABP does not support cosmetic rule modifiers'));
+        },
+    );
+
     describe('convertToAdg', () => {
-        test.each(TO_ADG_ROWS)("should convert '$actual' to '$expected'", (row) => {
+        test.each(TO_ADG_ROWS)("should give '$expected' for '$actual'", (row) => {
             expect(row).toBeConvertedProperly(RuleConverter, 'convertToAdg');
         });
 
         test.each(TO_ADG_ERRORS)("should throw '$error' on '$actual'", (row) => {
             expectConversionError(row, RuleConverter.convertToAdg);
         });
+
+        test('should convert the path of a node without a known syntax', () => {
+            const rule = new RuleParserPipeline().parse('example.org/x##.ad');
+            rule.syntax = SYNTAX_UNKNOWN;
+
+            expect(RuleConverter.convertToAdg(rule).result.map(RuleGenerator.generate)).toEqual([
+                '[$path=/x]example.org##.ad',
+            ]);
+        });
     });
 
     describe('convertToUbo', () => {
-        test.each(TO_UBO_ROWS)("should convert '$actual' to '$expected'", (row) => {
+        test.each(TO_UBO_ROWS)("should give '$expected' for '$actual'", (row) => {
             expect(row).toBeConvertedProperly(RuleConverter, 'convertToUbo');
         });
+
+        test('should convert the modifiers of a node without a known syntax', () => {
+            const rule = new RuleParserPipeline().parse('[$path=/x]example.org##.ad');
+            rule.syntax = SYNTAX_UNKNOWN;
+            const original = structuredClone(rule);
+            const { result, isConverted } = RuleConverter.convertToUbo(rule);
+
+            expect(isConverted).toBe(true);
+            expect(result.map(RuleGenerator.generate)).toEqual(['example.org##:matches-path(/x) .ad']);
+            expect(rule).toEqual(original);
+            expect((result[0] as ElementHidingRule).body).not.toBe((rule as ElementHidingRule).body);
+        });
+
+        test.each(['[$foo=bar]##.ad', '[$foo=bar]#$#.ad { color: red; }'])(
+            'should not share the unknown modifier of %s with the converted rule',
+            (text) => {
+                const rule = new RuleParserPipeline().parse(text) as AnyCosmeticRule;
+                const [{ modifiers }] = RuleConverter.convertToUbo(rule).result as [AnyCosmeticRule];
+
+                expect(modifiers).toEqual(rule.modifiers);
+                expect(modifiers).not.toBe(rule.modifiers);
+            },
+        );
+
+        test('should throw a conversion error on `$app`', () => {
+            expectConversionError({
+                actual: '[$app=com.example]example.org##.ad',
+                error: 'The $app modifier is not supported by uBO',
+            }, RuleConverter.convertToUbo);
+        });
+
+        test.each(TO_UBO_ERRORS)("should throw '$error' on '$actual'", (row) => {
+            expectConversionError(row, RuleConverter.convertToUbo);
+        });
+
+        test.each(['##.ad', '#$#.ad { color: red; }', '$$div', "#%#//scriptlet('noeval')"])(
+            'should keep the positions of the domains before %s',
+            (body) => {
+                const text = `[$domain=example.org|~a.example.org]${body}`;
+                const node = new RuleParserPipeline().parse(text, { isLocIncluded: true });
+
+                expect(RuleConverter.convertToUbo(node).result[0]).toMatchObject({
+                    domains: {
+                        separator: ',',
+                        children: [
+                            { value: 'example.org', start: 9, end: 20 },
+                            { value: 'a.example.org', start: 22, end: 35 },
+                        ],
+                    },
+                });
+            },
+        );
+
+        test('should give the position of the $url value to the domains', () => {
+            const node = new RuleParserPipeline().parse('[$url=/x/]##.ad', { isLocIncluded: true });
+
+            expect(RuleConverter.convertToUbo(node).result[0]).toMatchObject({
+                domains: { children: [{ start: 6, end: 9 }], start: 6, end: 9 },
+            });
+        });
+
+        test.each(['[$domain=example.org]##.ad', '[$url=/x/]##.ad'])(
+            'should give no positions to the domains of %s if the rule has none',
+            (text) => {
+                const node = new RuleParserPipeline().parse(text, { isLocIncluded: false });
+                const [{ domains }] = RuleConverter.convertToUbo(node).result as [ElementHidingRule];
+
+                for (const { start, end } of [domains, ...domains.children]) {
+                    expect([start, end]).toEqual([undefined, undefined]);
+                }
+            },
+        );
     });
 });

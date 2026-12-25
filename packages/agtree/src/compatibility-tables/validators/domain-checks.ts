@@ -14,22 +14,7 @@ import {
 } from '../../utils/constants';
 import { RegExpUtils } from '../../utils/regexp';
 import { RegExpSyntax } from '../../utils/regexp-syntax';
-import {
-    Platform,
-    PlatformSpecific,
-    PlatformType,
-    ProductCode,
-} from '../platform';
-
-/**
- * Browsers whose extensions have Manifest V3.
- */
-const MV3_BROWSERS: ReadonlySet<PlatformSpecific | undefined> = new Set([
-    PlatformSpecific.ChromeMv3,
-    PlatformSpecific.OperaMv3,
-    PlatformSpecific.EdgeMv3,
-    PlatformSpecific.FirefoxMv3,
-]);
+import { Platform, PlatformType, ProductCode } from '../platform';
 
 /**
  * Matches a domain between slashes that has no other unescaped slash.
@@ -46,17 +31,6 @@ const MAX_APP_DOMAIN_LENGTH = 255;
  * Checks of a domain or of a regular expression in a domain list.
  */
 export class DomainChecks {
-    /**
-     * Checks whether a platform is a browser extension with Manifest V3, where the browser applies most network rules.
-     *
-     * @param platform Platform to check.
-     *
-     * @returns `true` if the platform has Manifest V3, `false` otherwise, e.g. for `Platform.AdgExtAny`.
-     */
-    public static hasManifestV3(platform: Platform): boolean {
-        return MV3_BROWSERS.has(platform.specific);
-    }
-
     /**
      * Finds the domains that a browser with Manifest V3 does not support in the rules that it applies. It supports only
      * plain domains, but AdGuard also converts `example.*`, and `*` in `$to`.

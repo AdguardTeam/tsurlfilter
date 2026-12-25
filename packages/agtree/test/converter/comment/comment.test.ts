@@ -97,7 +97,7 @@ const TO_ADG_ROWS: ConversionRow[] = [
 
 describe('CommentRuleConverter', () => {
     describe('convertToAdg', () => {
-        test.each(TO_ADG_ROWS)("should convert '$actual' to '$expected'", (row) => {
+        test.each(TO_ADG_ROWS)("should give '$expected' for '$actual'", (row) => {
             expect(row).toBeConvertedProperly(RuleConverter, 'convertToAdg');
         });
     });

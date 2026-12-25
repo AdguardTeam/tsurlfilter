@@ -5,8 +5,8 @@
 import { cloneModifierListNode } from '../../ast-utils/clone';
 import { createModifierNode } from '../../ast-utils/modifiers';
 import { modifiersCompatibilityTable, Platform, redirectsCompatibilityTable } from '../../compatibility-tables';
-import { UBO_DATA_URL_PREFIX } from '../../compatibility-tables/redirect-resource-bridge';
-import { isValidResourceType } from '../../compatibility-tables/utils/resource-type-helpers';
+import { getRedirectPriority, UBO_DATA_URL_PREFIX } from '../../compatibility-tables/redirect-resource-bridge';
+import { RESOURCE_TYPE_MODIFIERS } from '../../compatibility-tables/utils/resource-type-modifiers';
 import { RuleConversionError } from '../../errors/rule-conversion-error';
 import { type Modifier, type ModifierList } from '../../nodes';
 import {
@@ -17,7 +17,6 @@ import {
 } from '../../utils/constants';
 import { MultiValueMap } from '../../utils/multi-value-map';
 import { isValidNoopModifier } from '../../utils/noop-modifier';
-import { isUndefined } from '../../utils/type-guards';
 import { BaseConverter } from '../base-interfaces/base-converter';
 import { type ConversionResult, createConversionResult } from '../base-interfaces/conversion-result';
 
@@ -80,11 +79,6 @@ const REDIRECT_MODIFIER = 'redirect';
 const REDIRECT_RULE_MODIFIER = 'redirect-rule';
 
 /**
- * @see {@link https://github.com/gorhill/uBlock/wiki/Resources-Library#empty-redirect-resources}
- */
-const UBO_NOOP_TEXT_RESOURCE = 'noop.txt';
-
-/**
  * Redirect-related modifiers.
  */
 const REDIRECT_MODIFIERS = new Set([
@@ -102,14 +96,17 @@ const ADG_CONVERSION_MAP = new Map<string, ModifierConversion[]>([
     ['css', [{ name: () => 'stylesheet' }]],
     ['doc', [{ name: () => 'document' }]],
     ['ehide', [{ name: () => 'elemhide' }]],
-    ['empty', [{ name: () => 'redirect', value: () => 'nooptext' }]],
+    ['empty', [{ name: () => REDIRECT_MODIFIER, value: () => 'nooptext' }]],
     ['first-party', [{ name: () => 'third-party', exception: (actual) => !actual }]],
     ['frame', [{ name: () => 'subdocument' }]],
     ['from', [{ name: () => ADG_DOMAINS_MODIFIER }]],
     ['ghide', [{ name: () => 'generichide' }]],
     ['inline-font', [{ name: () => CSP_MODIFIER, value: () => `font-src ${COMMON_CSP_PARAMS}` }]],
     ['inline-script', [{ name: () => CSP_MODIFIER, value: () => `script-src ${COMMON_CSP_PARAMS}` }]],
-    ['mp4', [{ name: () => 'redirect', value: () => 'noopmp4-1s' }, { name: () => 'media', value: () => undefined }]],
+    ['mp4', [
+        { name: () => REDIRECT_MODIFIER, value: () => 'noopmp4-1s' },
+        { name: () => 'media', value: () => undefined },
+    ]],
     ['queryprune', [{ name: () => 'removeparam' }]],
     ['shide', [{ name: () => 'specifichide' }]],
     ['xhr', [{ name: () => 'xmlhttprequest' }]],
@@ -162,6 +159,25 @@ const checkNegation = (modifier: Modifier, adgName: string): void => {
 };
 
 /**
+ * Modifier of every resource type.
+ */
+const ALL_MODIFIER = 'all';
+
+/**
+ * Checks whether a rule has a modifier of a resource type in uBlock Origin, e.g. `$xhr`, `$~image` or `$all`.
+ *
+ * @param modifierList Modifiers of the rule.
+ *
+ * @returns `true` if the rule has a resource type.
+ */
+const hasResourceType = (modifierList: ModifierList): boolean => modifierList.children.some(({ name }) => {
+    // `$object-subrequest` is another name of `$object` only in uBlock Origin
+    const uboName = modifiersCompatibilityTable.translate(name.value, Platform.UboAny)?.name ?? name.value;
+
+    return uboName === ALL_MODIFIER || RESOURCE_TYPE_MODIFIERS.has(findAdgName(uboName) ?? uboName);
+});
+
+/**
  * Returns raw modifier names which are converted to the given ADG modifier
  * name, i.e. its aliases in the original filter syntax.
  *
@@ -184,7 +200,7 @@ export function getModifierAliases(adgModifierName: string): string[] {
 /**
  * Helper class for converting network rule modifier lists.
  *
- * @todo Implement `convertToUbo` and `convertToAbp`.
+ * @todo Implement `convertToAbp`.
  */
 export class NetworkRuleModifierListConverter extends BaseConverter {
     /**
@@ -443,6 +459,19 @@ export class NetworkRuleModifierListConverter extends BaseConverter {
      */
     // TODO: Optimize
     public static convertToUbo(modifierList: ModifierList, isException = false): ConversionResult<ModifierList> {
+        // AdGuard apps ignore the letter case of the names, but uBlock Origin does not
+        if (modifierList.children.some(({ name }) => name.value !== name.value.toLowerCase())) {
+            const lowerCaseList: ModifierList = {
+                ...modifierList,
+                children: modifierList.children.map(({ name, value, exception }) => (
+                    createModifierNode(name.value.toLowerCase(), value?.value, exception)
+                )),
+            };
+            const { result } = NetworkRuleModifierListConverter.convertToUbo(lowerCaseList, isException);
+
+            return createConversionResult(result, true);
+        }
+
         const conversionMap = new MultiValueMap<number, Modifier>();
         const resourceTypeModifiersToAdd = new Set<string>();
 
@@ -496,66 +525,29 @@ export class NetworkRuleModifierListConverter extends BaseConverter {
                     return;
                 }
 
-                const convertedRedirectResourceName = convertedRedirectResourceData?.name ?? redirectResourceName;
+                // Keep the priority, because uBlock Origin chooses between the redirects of a request by it.
+                // An unknown redirect resource stays as it is, and the validator reports it later
+                const convertedRedirectResourceName = convertedRedirectResourceData
+                    ? `${convertedRedirectResourceData.name}${getRedirectPriority(redirectResourceName)}`
+                    : redirectResourceName;
 
-                // uBlock requires the $redirect modifier to have a resource type
+                // Without a resource type, uBlock Origin redirects every request. The types of the resource make such a
+                // rule apply only to the requests that the resource is for. A rule that has a type could apply to more
+                // requests with them.
                 // https://github.com/AdguardTeam/Scriptlets/issues/101
-                if (convertedRedirectResourceData?.resourceTypes?.length) {
-                    // Convert the resource types to uBO modifiers
-                    const uboResourceTypeModifiers = redirectsCompatibilityTable.getResourceTypeModifiers(
+                if (convertedRedirectResourceData && !hasResourceType(modifierList)) {
+                    redirectsCompatibilityTable.getResourceTypeModifiers(
                         convertedRedirectResourceData,
                         Platform.UboAny,
-                    );
-
-                    // Special case: noop text resource
-                    // If any of resource type is already present, we don't need to add other resource types,
-                    // otherwise, add all resource types
-                    // TODO: Optimize this logic
-
-                    // Check if the current resource is the noop text resource
-                    const isNoopTextResource = convertedRedirectResourceName === UBO_NOOP_TEXT_RESOURCE;
-
-                    // Determine if there are any valid resource types already present
-                    const hasValidResourceType = modifierList.children.some((modifier) => {
-                        const name = modifier.name.value;
-                        if (!isValidResourceType(name)) {
-                            return false;
-                        }
-
-                        const convertedModifierData = modifiersCompatibilityTable.translate(
-                            name,
-                            Platform.UboAny,
-                        );
-
-                        return uboResourceTypeModifiers.has(convertedModifierData?.name ?? name);
-                    });
-
-                    // If it's not the noop text resource or if no valid resource types are present
-                    if (!isNoopTextResource || !hasValidResourceType) {
-                        uboResourceTypeModifiers.forEach((resourceType) => {
-                            resourceTypeModifiersToAdd.add(resourceType);
-                        });
-                    }
+                    ).forEach((resourceType) => resourceTypeModifiersToAdd.add(resourceType));
                 }
 
                 // Check if the modifier name or the redirect resource name is different from the original modifier.
                 // If so, add the converted modifier to the list
-                if (
-                    modifierName !== originalModifierName
-                    || (
-                        !isUndefined(convertedRedirectResourceName)
-                        && convertedRedirectResourceName !== redirectResourceName
-                    )
-                ) {
+                if (modifierName !== originalModifierName || convertedRedirectResourceName !== redirectResourceName) {
                     conversionMap.add(
                         index,
-                        createModifierNode(
-                            modifierName,
-                            // If the redirect resource name is unknown, fall back to the original one
-                            // Later, the validator will throw an error if the resource name is invalid
-                            convertedRedirectResourceName || redirectResourceName,
-                            modifierNode.exception,
-                        ),
+                        createModifierNode(modifierName, convertedRedirectResourceName, modifierNode.exception),
                     );
                 }
 
@@ -571,7 +563,7 @@ export class NetworkRuleModifierListConverter extends BaseConverter {
             }
         });
 
-        // Prepare the result if there are any converted modifiers or $csp modifiers
+        // Prepare the result if there are any converted modifiers or added resource types
         if (conversionMap.size || resourceTypeModifiersToAdd.size) {
             const modifierListClone = cloneModifierListNode(modifierList);
 
@@ -593,15 +585,9 @@ export class NetworkRuleModifierListConverter extends BaseConverter {
                 modifierListClone.children,
             );
 
-            if (resourceTypeModifiersToAdd.size) {
-                const modifierNameSet = new Set(modifierListClone.children.map((m) => m.name.value));
-
-                resourceTypeModifiersToAdd.forEach((resourceType) => {
-                    if (!modifierNameSet.has(resourceType)) {
-                        modifierListClone.children.push(createModifierNode(resourceType));
-                    }
-                });
-            }
+            resourceTypeModifiersToAdd.forEach((resourceType) => {
+                modifierListClone.children.push(createModifierNode(resourceType));
+            });
 
             return createConversionResult(modifierListClone, true);
         }

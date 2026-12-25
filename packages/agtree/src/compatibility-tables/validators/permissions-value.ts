@@ -11,6 +11,7 @@ import {
     WILDCARD,
 } from '../../utils/constants';
 import { QuoteType, QuoteUtils } from '../../utils/quotes';
+import { type Platform, ProductCode } from '../platform';
 
 import { PermissionsProblem, ValueIssueId } from './messages';
 import { type ValidationContext, type Validator } from './types';
@@ -31,6 +32,12 @@ const PERMISSIONS_SEPARATOR = /\||\\,/;
  * Matches a directive name. The names are not checked against a list, because the adblockers accept any of them.
  */
 const DIRECTIVE_NAME = /^[a-z][a-z\d-]*$/;
+
+/**
+ * Matches the directive that sends reports to an address. A rule that contains it is not valid in uBlock Origin,
+ * except after `|`.
+ */
+const REPORT_DIRECTIVE = /(?:^|[,;])\s*(report-to)\b/i;
 
 /**
  * Matches a quote or whitespace, which cannot be in an origin without its outer quotes. `URL` accepts them in an
@@ -149,10 +156,21 @@ const validateSinglePermission = (permission: string): PermissionIssue | null =>
  *
  * @param value String value to validate.
  * @param ctx Validation context to collect issues into.
+ * @param platform Platform to validate against. Only uBlock Origin rejects the `report-to` directive.
  */
-const validatePermissionsValue = (value: string, ctx: ValidationContext): void => {
+const validatePermissionsValue = (value: string, ctx: ValidationContext, platform?: Platform): void => {
     if (!value) {
         ctx.addError(ValueIssueId.EmptyPermissionsValue);
+        return;
+    }
+
+    const reportDirective = platform?.product === ProductCode.Ubo && REPORT_DIRECTIVE.exec(value)?.[1];
+
+    if (reportDirective) {
+        ctx.addError(ValueIssueId.InvalidPermissionsValue, {
+            message: PermissionsProblem.InvalidDirective,
+            permission: reportDirective,
+        });
         return;
     }
 
