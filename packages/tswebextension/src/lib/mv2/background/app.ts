@@ -572,7 +572,7 @@ export class TsWebExtension implements AppInterface<
      * @param filterId Filter list identifier.
      * @param ruleIndex Rule index.
      *
-     * @returns Text before the conversion, or `null` if the rule was not converted.
+     * @returns Text before the conversion, or `null` if there is no such rule or it was not converted.
      */
     public retrieveOriginalRuleText(filterId: number, ruleIndex: number): string | null {
         return this.engineApi.retrieveOriginalRuleText(filterId, ruleIndex);

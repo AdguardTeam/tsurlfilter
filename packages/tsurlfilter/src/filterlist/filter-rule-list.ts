@@ -108,7 +108,7 @@ export class FilterRuleList implements IRuleList {
      *
      * @param ruleIdx Rule index.
      *
-     * @returns Text of the rule, or `null` if the rule was not converted.
+     * @returns Text of the rule, or `null` if there is no such rule or it was not converted.
      */
     public retrieveOriginalRuleText(ruleIdx: number): string | null {
         return this.list.getConvertedRuleOriginal(ruleIdx);
