@@ -51,16 +51,6 @@ describe('web request api', () => {
         vi.mocked(removeParamInjectionService.invalidateTab).mockClear();
     });
 
-    it('start', () => {
-        WebRequestApi.start();
-        expect(true).toBe(true);
-    });
-
-    it('stop', () => {
-        WebRequestApi.stop();
-        expect(true).toBe(true);
-    });
-
     describe('onBeforeRequest', () => {
         it('marks a replaced document context as awaiting its commit', () => {
             const context = {
@@ -927,7 +917,7 @@ describe('web request api', () => {
             vi.restoreAllMocks();
         });
 
-        it('keeps the request context until completion after a Firefox socket activity error', () => {
+        it('keeps the request context until completion after NS_ERROR_NET_ON_TLS_HANDSHAKE_STARTING', () => {
             const loggerError = vi.spyOn(logger, 'error').mockImplementation(() => {});
             const logScriptRules = vi.spyOn(CosmeticApi, 'logScriptRules').mockImplementation(() => {});
             const cosmeticResult = {};
@@ -955,6 +945,22 @@ describe('web request api', () => {
                 contentType: ContentType.Document,
                 timestamp: 123,
             });
+            expect(requestContextStorage.has(requestId)).toBe(false);
+        });
+
+        it('keeps the request context until completion after NS_ERROR_NET_ON_RECEIVING_FROM', () => {
+            browser.webRequest.onErrorOccurred.dispatch({
+                ...commonDetails,
+                error: 'NS_ERROR_NET_ON_RECEIVING_FROM',
+            });
+
+            expect(requestContextStorage.has(requestId)).toBe(true);
+
+            browser.webRequest.onCompleted.dispatch({
+                ...commonDetails,
+                statusCode: 200,
+            });
+
             expect(requestContextStorage.has(requestId)).toBe(false);
         });
 

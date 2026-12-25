@@ -101,7 +101,7 @@ export class RequestContextStorage extends Map<string, RequestContext> {
      * @param requestId Request id.
      * @param data Request context with a omitted eventId field. It is automatically generated.
      *
-     * @returns Request context storage instance.
+     * @returns Created request context.
      */
     public create(requestId: string, data: CreateRequestContext): RequestContext {
         const requestContext: RequestContext = {

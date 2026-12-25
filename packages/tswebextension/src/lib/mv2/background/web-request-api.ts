@@ -31,7 +31,7 @@
  *
  * The specified {@link RequestContext} will be removed from {@link requestContextStorage}
  * on {@link RequestEvents.onCompleted} or {@link RequestEvents.onErrorOccurred} events,
- * except for the errors with {@link FIREFOX_SOCKET_ACTIVITY_ERROR_PREFIX}.
+ * except for the errors with {@link FIREFOX_NETWORK_ACTIVITY_ERROR_PREFIX}.
  *
  *
  *  Applying {@link CosmeticRule} from the background page.
@@ -122,8 +122,9 @@
  *
  *                                       ┌─────────────────────────────┐
  * Remove the request information        │                             │
- * from {@link requestContextStorage}.   │       onErrorOccurred       │
- *                                       │                             │
+ * from {@link requestContextStorage},   │       onErrorOccurred       │
+ * except for the errors with the        │                             │
+ * Firefox network activity prefix.      │                             │
  *                                       └─────────────────────────────┘.
  *
  *
@@ -138,9 +139,8 @@
  *                                       ┌──────────────▼──────────────┐
  * Create {@link TabContext}             │                             │
  * if it's not created before,           │       onBeforeNavigate      │
- * and update main frame data with       │                             │
- * {@link updateMainFrameData}           └──────────────┬──────────────┘
- * and pre-calculate cosmetics                          │
+ * create a new frame context            │                             │
+ * and pre-calculate cosmetics           └──────────────┬──────────────┘
  * so it can be applied later.                          │
  *                                                      │
  *                                                      │
@@ -224,21 +224,20 @@ import { FrameMV2 } from './tabs/frame';
 import { browserDetectorMV2 } from './utils/browser-detector';
 
 /**
- * Prefix of the errors that Firefox builds from the last socket activity of a request.
+ * Prefix of the errors that Firefox 150 and older build from the last network activity of a request.
  *
- * Such an error names a connection state, not a failure: the request can still
+ * Such an error names the last step of the request, not a failure: the request can still
  * succeed and get `onCompleted`, e.g. when HTTP/3 races against a TCP connection.
+ *
+ * Firefox 151 and newer use only `NS_ERROR_NET_ON_RECEIVING_FROM`, for a request
+ * that ended without response headers, and `onCompleted` does not follow it.
+ * The check is needed while Firefox 150 and older are supported.
+ *
+ * @see {@link https://bugzilla.mozilla.org/show_bug.cgi?id=1881986}
  */
-const FIREFOX_SOCKET_ACTIVITY_ERROR_PREFIX = 'NS_ERROR_NET_ON_';
+const FIREFOX_NETWORK_ACTIVITY_ERROR_PREFIX = 'NS_ERROR_NET_ON_';
 
 export type WebRequestEventResponse = WebRequest.BlockingResponseOrPromiseOrVoid;
-
-export type InjectCosmeticParams = {
-    frameId: number;
-    tabId: number;
-    timestamp: number;
-    url: string;
-};
 
 type OnBeforeNavigateDetailsType = WebNavigation.OnBeforeNavigateDetailsType & {
     /**
@@ -876,7 +875,7 @@ export class WebRequestApi {
     }: RequestData<WebRequest.OnErrorOccurredDetailsType>): WebRequestEventResponse {
         // The context is still needed if `onCompleted` follows. Otherwise, the
         // scheduled cleanup of the storage removes it.
-        if (details.error.startsWith(FIREFOX_SOCKET_ACTIVITY_ERROR_PREFIX)) {
+        if (details.error.startsWith(FIREFOX_NETWORK_ACTIVITY_ERROR_PREFIX)) {
             return;
         }
 
@@ -1189,12 +1188,7 @@ export class WebRequestApi {
     }
 
     /**
-     * Intercepts csp_report requests.
-     * Check the URL of the report.
-     * For chromium and firefox:
-     * If it's sent to a third party, block it right away.
-     * For firefox only:
-     * If it contains moz://extension with our extension ID, block it as well.
+     * Blocks `csp_report` requests to third parties.
      *
      * @see https://github.com/AdguardTeam/AdguardBrowserExtension/issues/1792.
      *

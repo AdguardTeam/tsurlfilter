@@ -144,7 +144,7 @@ export class RequestEvents {
         const onHeadersReceivedOptionTypes = (browser as ChromiumBrowser).webRequest.OnHeadersReceivedOptions;
 
         if (typeof onHeadersReceivedOptionTypes !== 'undefined'
-            && Object.prototype.hasOwnProperty.call(onBeforeSendHeadersOptionTypes, 'EXTRA_HEADERS')) {
+            && Object.prototype.hasOwnProperty.call(onHeadersReceivedOptionTypes, 'EXTRA_HEADERS')) {
             onHeadersReceivedOptions.push('extraHeaders');
         }
 

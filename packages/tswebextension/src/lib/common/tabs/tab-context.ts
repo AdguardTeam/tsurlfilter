@@ -133,20 +133,6 @@ export abstract class TabContextCommon<F extends FrameCommon> {
     }
 
     /**
-     * Updates main frame data.
-     *
-     * Note: this method will be called on tab reload before the first {@link browser.tabs.onUpdated} event
-     * and {@link handleTabUpdate} calls.
-     *
-     * @param tabId Tab ID.
-     * @param url Url.
-     */
-    public updateMainFrameData(tabId: number, url: string): void {
-        this.info.url = url;
-        this.info.id = tabId;
-    }
-
-    /**
      * Increments blocked requests count.
      */
     public incrementBlockedRequestCount(): void {

@@ -105,9 +105,8 @@
  *                                       ┌──────────────▼──────────────┐
  * Create {@link TabContext}             │                             │
  * if it's not created before,           │       onBeforeNavigate      │
- * and update main frame data with       │                             │
- * {@link updateMainFrameData}           └──────────────┬──────────────┘
- * and matches {@link CosmeticResult}.                  │
+ * create a new frame context            │                             │
+ * and matches {@link CosmeticResult}.   └──────────────┬──────────────┘
  *                                                      │
  *                                                      │
  *                                       ┌──────────────▼──────────────┐

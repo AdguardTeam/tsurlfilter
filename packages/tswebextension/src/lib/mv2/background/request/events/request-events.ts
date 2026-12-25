@@ -148,7 +148,7 @@ export class RequestEvents {
         const onHeadersReceivedOptionTypes = (browser as ChromiumBrowser).webRequest.OnHeadersReceivedOptions;
 
         if (typeof onHeadersReceivedOptionTypes !== 'undefined'
-            && Object.prototype.hasOwnProperty.call(onBeforeSendHeadersOptionTypes, 'EXTRA_HEADERS')) {
+            && Object.prototype.hasOwnProperty.call(onHeadersReceivedOptionTypes, 'EXTRA_HEADERS')) {
             onHeadersReceivedOptions.push('extraHeaders');
         }
 
@@ -366,14 +366,7 @@ export class RequestEvents {
     private static handleSendHeaders(
         details: WebRequest.OnSendHeadersDetailsType,
     ): RequestData<WebRequest.OnSendHeadersDetailsType> {
-        const { requestId, timeStamp } = details;
-
-        const context = requestContextStorage.update(requestId, {
-            state: RequestContextState.SendHeaders,
-            timestamp: timeStamp,
-        });
-
-        return { details, context };
+        return RequestEvents.updateContext(details, RequestContextState.SendHeaders);
     }
 
     /**
@@ -421,14 +414,7 @@ export class RequestEvents {
     private static handleOnAuthRequired(
         details: WebRequest.OnAuthRequiredDetailsType,
     ): RequestData<WebRequest.OnAuthRequiredDetailsType> {
-        const { requestId, timeStamp } = details;
-
-        const context = requestContextStorage.update(requestId, {
-            state: RequestContextState.AuthRequired,
-            timestamp: timeStamp,
-        });
-
-        return { details, context };
+        return RequestEvents.updateContext(details, RequestContextState.AuthRequired);
     }
 
     /**
@@ -441,14 +427,7 @@ export class RequestEvents {
     private static handleOnBeforeRedirect(
         details: WebRequest.OnBeforeRedirectDetailsType,
     ): RequestData<WebRequest.OnBeforeRedirectDetailsType> {
-        const { requestId, timeStamp } = details;
-
-        const context = requestContextStorage.update(requestId, {
-            state: RequestContextState.BeforeRedirect,
-            timestamp: timeStamp,
-        });
-
-        return { details, context };
+        return RequestEvents.updateContext(details, RequestContextState.BeforeRedirect);
     }
 
     /**
@@ -461,14 +440,7 @@ export class RequestEvents {
     private static handleOnResponseStarted(
         details: WebRequest.OnResponseStartedDetailsType,
     ): RequestData<WebRequest.OnResponseStartedDetailsType> {
-        const { requestId, timeStamp } = details;
-
-        const context = requestContextStorage.update(requestId, {
-            state: RequestContextState.ResponseStarted,
-            timestamp: timeStamp,
-        });
-
-        return { details, context };
+        return RequestEvents.updateContext(details, RequestContextState.ResponseStarted);
     }
 
     /**
@@ -481,14 +453,7 @@ export class RequestEvents {
     private static handleOnCompleted(
         details: WebRequest.OnCompletedDetailsType,
     ): RequestData<WebRequest.OnCompletedDetailsType> {
-        const { requestId, timeStamp } = details;
-
-        const context = requestContextStorage.update(requestId, {
-            state: RequestContextState.Completed,
-            timestamp: timeStamp,
-        });
-
-        return { details, context };
+        return RequestEvents.updateContext(details, RequestContextState.Completed);
     }
 
     /**
@@ -501,11 +466,24 @@ export class RequestEvents {
     private static handleOnErrorOccurred(
         details: WebRequest.OnErrorOccurredDetailsType,
     ): RequestData<WebRequest.OnErrorOccurredDetailsType> {
-        const { requestId, timeStamp } = details;
+        return RequestEvents.updateContext(details, RequestContextState.Error);
+    }
 
-        const context = requestContextStorage.update(requestId, {
-            state: RequestContextState.Error,
-            timestamp: timeStamp,
+    /**
+     * Updates the state and the timestamp of the request context.
+     *
+     * @param details WebRequest details.
+     * @param state New state of the request.
+     *
+     * @returns Request data with context.
+     */
+    private static updateContext<T extends { requestId: string; timeStamp: number }>(
+        details: T,
+        state: RequestContextState,
+    ): RequestData<T> {
+        const context = requestContextStorage.update(details.requestId, {
+            state,
+            timestamp: details.timeStamp,
         });
 
         return { details, context };
