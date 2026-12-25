@@ -1,6 +1,8 @@
 import browser from 'sinon-chrome';
 import {
+    afterAll,
     afterEach,
+    beforeAll,
     beforeEach,
     describe,
     expect,
@@ -42,6 +44,23 @@ import { createNetworkRule } from '../../../helpers/rule-creator';
 vi.mock('../../../../src/lib/mv2/background/api');
 
 describe('web request api', () => {
+    const createRequestContext = (overrides: Partial<RequestContext> = {}): RequestContext => ({
+        requestType: RequestType.Document,
+        tabId: 1,
+        frameId: MAIN_FRAME_ID,
+        requestUrl: 'https://example.com/',
+        referrerUrl: 'https://example.com/',
+        eventId: 'event-id',
+        requestId: 'request-id',
+        state: RequestContextState.BeforeRequest,
+        contentType: ContentType.Document,
+        timestamp: Date.now(),
+        thirdParty: false,
+        method: HTTPMethod.GET,
+        requestFrameId: MAIN_FRAME_ID,
+        ...overrides,
+    });
+
     beforeEach(() => {
         // The automock returns `undefined`, while the real injection service
         // always returns a promise that `onCommitted` attaches a catch to.
@@ -53,21 +72,7 @@ describe('web request api', () => {
 
     describe('onBeforeRequest', () => {
         it('marks a replaced document context as awaiting its commit', () => {
-            const context = {
-                requestType: RequestType.Document,
-                tabId: 1,
-                frameId: MAIN_FRAME_ID,
-                requestUrl: 'https://example.com/file.zip',
-                referrerUrl: 'https://example.com/',
-                eventId: 'event-id',
-                requestId: 'request-id',
-                state: RequestContextState.BeforeRequest,
-                contentType: ContentType.Document,
-                timestamp: Date.now(),
-                thirdParty: false,
-                method: HTTPMethod.GET,
-                requestFrameId: MAIN_FRAME_ID,
-            } as RequestContext;
+            const context = createRequestContext({ requestUrl: 'https://example.com/file.zip' });
 
             const details = {
                 parentFrameId: NO_PARENT_FRAME_ID,
@@ -665,20 +670,12 @@ describe('web request api', () => {
     });
 
     describe('onHeadersReceived', () => {
-        const getContext = (matchingResult?: MatchingResult): RequestContext => ({
+        const getContext = (matchingResult?: MatchingResult): RequestContext => createRequestContext({
             requestId: 'request_1',
             eventId: 'event_1',
             state: RequestContextState.HeadersReceived,
-            method: HTTPMethod.GET,
             requestUrl: 'https://example.org/',
             referrerUrl: 'https://example.org/',
-            requestType: RequestType.Document,
-            contentType: ContentType.Document,
-            tabId: 1,
-            frameId: MAIN_FRAME_ID,
-            requestFrameId: MAIN_FRAME_ID,
-            timestamp: Date.now(),
-            thirdParty: false,
             matchingResult,
             requestHeaders: [],
             responseHeaders: [{
@@ -729,21 +726,15 @@ describe('web request api', () => {
     });
 
     describe('onCompleted', () => {
-        const createSubDocumentContext = (): RequestContext => ({
+        const createSubDocumentContext = (): RequestContext => createRequestContext({
             requestType: RequestType.SubDocument,
-            tabId: 1,
             frameId: 2,
             requestUrl: 'https://example.com/frame.html',
-            referrerUrl: 'https://example.com/',
-            eventId: 'event-id',
-            requestId: 'request-id',
             state: RequestContextState.Completed,
             contentType: ContentType.Subdocument,
             timestamp: 123,
-            thirdParty: false,
-            method: HTTPMethod.GET,
             requestFrameId: 2,
-        } as RequestContext);
+        });
 
         const runOnCompleted = (context: RequestContext): void => {
             requestContextStorage.set(context.requestId, context);
@@ -887,31 +878,24 @@ describe('web request api', () => {
             timeStamp: 123,
         };
 
-        beforeEach(() => {
+        beforeAll(() => {
             RequestEvents.init();
             WebRequestApi.start();
+        });
 
-            requestContextStorage.set(requestId, {
-                requestType: RequestType.Document,
-                tabId: 1,
-                frameId: MAIN_FRAME_ID,
-                requestUrl: 'https://example.com/',
-                referrerUrl: 'https://example.com/',
-                eventId: 'event-id',
+        afterAll(() => {
+            WebRequestApi.stop();
+        });
+
+        beforeEach(() => {
+            requestContextStorage.set(requestId, createRequestContext({
                 requestId,
                 state: RequestContextState.HeadersReceived,
-                contentType: ContentType.Document,
                 timestamp: 123,
-                thirdParty: false,
-                method: HTTPMethod.GET,
-                requestFrameId: MAIN_FRAME_ID,
-            });
+            }));
         });
 
         afterEach(() => {
-            WebRequestApi.stop();
-            browser.webRequest.onErrorOccurred.removeListeners();
-            browser.webRequest.onCompleted.removeListeners();
             requestContextStorage.delete(requestId);
             vi.mocked(tabsApi.getFrameContext).mockReset();
             vi.restoreAllMocks();

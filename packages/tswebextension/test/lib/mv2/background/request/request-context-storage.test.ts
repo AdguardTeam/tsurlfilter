@@ -1,4 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import {
+    describe,
+    expect,
+    it,
+    vi,
+} from 'vitest';
 
 import { HTTPMethod } from '@adguard/tsurlfilter';
 import { RequestType } from '@adguard/tsurlfilter/es/request-type';
@@ -51,5 +56,30 @@ describe('Request Context Storage', () => {
     it('should delete context from storage', () => {
         expect(requestContextStorage.delete(requestId)).toBe(true);
         expect(requestContextStorage.get(requestId)).toBe(undefined);
+    });
+
+    it('should remove expired contexts during the scheduled cleanup', () => {
+        const expiredRequestId = 'expired-request';
+
+        vi.useFakeTimers();
+        try {
+            requestContextStorage.set(expiredRequestId, {
+                ...data,
+                requestId: expiredRequestId,
+                timestamp: Date.now(),
+            });
+            requestContextStorage.scheduleCleanup();
+
+            vi.advanceTimersByTime(5 * 60 * 1000);
+            expect(requestContextStorage.has(expiredRequestId)).toBe(true);
+
+            vi.advanceTimersByTime(60 * 1000 + 1);
+            expect(requestContextStorage.has(expiredRequestId)).toBe(false);
+        } finally {
+            requestContextStorage.delete(expiredRequestId);
+            requestContextStorage.clearCleanupTimer();
+            vi.useRealTimers();
+            requestContextStorage.scheduleCleanup();
+        }
     });
 });

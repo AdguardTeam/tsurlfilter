@@ -852,16 +852,7 @@ export class WebRequestApi {
             }
         }
 
-        WebRequestApi.deleteRequestContext(context.requestId);
-    }
-
-    /**
-     * Deletes the request context immediately.
-     *
-     * @param requestId The ID of the request.
-     */
-    private static deleteRequestContext(requestId: string): void {
-        requestContextStorage.delete(requestId);
+        requestContextStorage.delete(context.requestId);
     }
 
     /**
@@ -872,14 +863,15 @@ export class WebRequestApi {
      */
     private static onErrorOccurred({
         details,
-    }: RequestData<WebRequest.OnErrorOccurredDetailsType>): WebRequestEventResponse {
+    }: RequestData<WebRequest.OnErrorOccurredDetailsType>): void {
         // The context is still needed if `onCompleted` follows. Otherwise, the
         // scheduled cleanup of the storage removes it.
         if (details.error.startsWith(FIREFOX_NETWORK_ACTIVITY_ERROR_PREFIX)) {
+            logger.debug(`[tsweb.WebRequestApi.onErrorOccurred]: keeping request context after "${details.error}" for requestId: ${details.requestId}`);
             return;
         }
 
-        WebRequestApi.deleteRequestContext(details.requestId);
+        requestContextStorage.delete(details.requestId);
     }
 
     /**
