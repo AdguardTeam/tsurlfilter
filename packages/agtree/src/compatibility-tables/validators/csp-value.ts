@@ -104,15 +104,17 @@ const validateCspValue = (value: string, ctx: ValidationContext, platform?: Plat
             const spacePos = policyDirective.indexOf(SPACE);
             const directive = spacePos === -1 ? policyDirective : policyDirective.slice(0, spacePos);
             const directiveValue = spacePos === -1 ? '' : policyDirective.slice(spacePos + 1).trim();
+            // The letter case of a directive name does not matter
+            const name = directive.toLowerCase();
 
-            if (FORBIDDEN_CSP_DIRECTIVES.has(directive.toLowerCase())) {
+            if (FORBIDDEN_CSP_DIRECTIVES.has(name)) {
                 ctx.addError(ValueIssueId.ForbiddenCspDirective, { directive });
                 return;
             }
 
             // Check if directive is quoted
-            if (!ALLOWED_CSP_DIRECTIVES.has(directive)) {
-                const unquotedDirective = QuoteUtils.removeQuotes(directive);
+            if (!ALLOWED_CSP_DIRECTIVES.has(name)) {
+                const unquotedDirective = QuoteUtils.removeQuotes(name);
                 if (ALLOWED_CSP_DIRECTIVES.has(unquotedDirective)) {
                     ctx.addError(ValueIssueId.CspDirectiveQuoted, { directive: unquotedDirective });
                     return;

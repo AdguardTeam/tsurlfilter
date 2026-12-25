@@ -18,8 +18,8 @@ provided `ValidationContext`.
 - `ctx` - `ValidationContext` instance to collect issues into
 - `platform` - Optional `Platform` to validate against. `csp_value`,
   `pipe_separated_domains` and `pipe_separated_methods` accept more values for
-  some products. Without a platform, or with `Platform.Any`, only the values
-  that every product accepts are valid.
+  some products. For several products, e.g. for `Platform.AdgAny`, only the
+  values that all of them accept are valid. The default is `Platform.Any`.
 
 **Throws:** Error if the validator name is not recognized.
 
@@ -108,11 +108,14 @@ Validates domain names for the `$domain` modifier.
 
 **Supports:**
 
-- Valid domain names and hostnames
+- Valid domain names and hostnames, in any letter case
 - Wildcard TLD (e.g., `example.*`)
-- Wildcard subdomain (e.g., `*.example.com`)
-- Regex patterns (e.g., `/^example\.(com|org)$/`). The syntax that only the
-  regular expressions of AdGuard apps have, e.g. `(?i)`, is valid only for them
+- Wildcard subdomain (e.g., `*.example.com`), only for AdGuard apps
+- `*`, only for AdGuard apps and browser extensions
+- Regex patterns (e.g., `/^example\.(com\|org)$/`), only for AdGuard and uBlock
+  Origin. For AdGuard apps, `/` and `|` must be escaped in them, and for uBlock
+  Origin, `/`. The syntax that only the regular expressions of AdGuard apps have,
+  e.g. `(?i)`, is valid only for them
 - IPv6 addresses in brackets
 - Negation with `~` prefix (e.g., `~example.com`)
 
@@ -123,11 +126,12 @@ Validates domain names for the `$domain` modifier.
 - `~example.com` (negated domain)
 - `[::1]` (IPv6 address)
 - `example.*` (wildcard TLD)
-- `*.example.com` (wildcard subdomain)
-- `/^example\.(com|org)$/` (regex pattern)
+- `*.example.com` for AdGuard apps (wildcard subdomain)
+- `/^example\.(com\|org)$/` (regex pattern)
 
 **Invalid examples:**
 
+- `/^example\.(com|org)$/` for AdGuard apps (unescaped `|`)
 - `example..com` (empty label)
 - `exam[le.com` (invalid characters)
 

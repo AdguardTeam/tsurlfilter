@@ -7,6 +7,7 @@ import { describe, expect, test } from 'vitest';
 import { parseModifier } from '../../src/ast-utils/parsing';
 import { Platform } from '../../src/compatibility-tables';
 import { modifiersCompatibilityTable } from '../../src/compatibility-tables/modifiers';
+import { PlatformType, ProductCode } from '../../src/compatibility-tables/platform';
 import { SpecificPlatform } from '../../src/compatibility-tables/platform-compat';
 import { validate } from '../../src/compatibility-tables/validators';
 import { ValidationContext } from '../../src/compatibility-tables/validators/validation-context';
@@ -244,6 +245,67 @@ const GROUPS: ModifierGroup[] = [
             { raw: 'domain=::1', error: 'Invalid values for the modifier' },
         ],
     },
+    ...[
+        Platform.AdgOsWindows,
+        Platform.AdgOsAny,
+        Platform.AdgExtChrome,
+        Platform.AdgCbSafari,
+        Platform.AdgAny,
+        Platform.UboExtFirefox,
+        Platform.UboAny,
+        Platform.AbpExtChrome,
+    ].map((platform) => {
+        const isApp = platform.type === PlatformType.Os;
+        const isUbo = platform.product === ProductCode.Ubo;
+        const isExtension = platform === Platform.AdgExtChrome;
+        const isContentBlocker = platform === Platform.AdgCbSafari;
+        const isAbp = platform.product === ProductCode.Abp;
+
+        const values: [string, boolean][] = [
+            ['EXAMPLE.org', true],
+            ['example.*', true],
+            ['*', isApp || isExtension],
+            ['~*', isApp || isExtension],
+            ['*.example.org', isApp],
+            ['*.example.*', isApp],
+            // Adblock Plus does not have regular expressions here
+            ['/a/', !isAbp],
+            ['/[/', false],
+            [String.raw`/a\/b/`, !isAbp],
+            [String.raw`/(a\|b)/`, !isAbp],
+            // AdGuard apps and uBlock Origin end the regular expression at an unescaped `/`
+            ['/a/b/', isExtension || isContentBlocker],
+            ['//a/', isExtension || isContentBlocker],
+            // The apps look only at the character before it
+            [String.raw`/a\\/b/`, !isAbp && !isUbo],
+            // They divide the list at an unescaped `|`
+            ['/(a|b)/', isExtension || isContentBlocker || isUbo],
+            ['/|a/', isExtension || isContentBlocker || isUbo],
+            // They have another syntax, and read `\$` as `$`, which cannot be repeated
+            ['/(?i)a/', isApp],
+            [String.raw`/^\$?a/`, isExtension || isContentBlocker || isUbo],
+        ];
+
+        return {
+            name: `${platform.toHumanReadable()}, items of a domain list`,
+            platform,
+            valid: values.filter(([, isValid]) => isValid).map(([value]) => `domain=${value}`),
+            invalid: values.filter(([, isValid]) => !isValid).map(([value]) => ({
+                raw: `domain=example.com|${value}`,
+                error: `Invalid values for the modifier: 'domain': '${value.replace(/^~/, '')}'`,
+            })),
+        };
+    }),
+    ...[Platform.AdgOsWindows, Platform.AdgExtChrome, Platform.UboExtFirefox].map((platform) => ({
+        name: `${platform.toHumanReadable()}, letter case that the product ignores`,
+        platform,
+        valid: [
+            'denyallow=EXAMPLE.org',
+            "csp=SCRIPT-SRC 'none'",
+            "csp=Script-Src 'self'; UPGRADE-INSECURE-REQUESTS",
+        ],
+        invalid: [{ raw: "csp=SCRIPT 'none'", error: 'Invalid CSP directives for the modifier: \'csp\': "SCRIPT"' }],
+    })),
     {
         name: 'AdGuard, value required in blocking rules only',
         platform: Platform.AdgOsWindows,
@@ -1950,7 +2012,9 @@ describe('agreement of the modifier validator and the compatibility table', () =
 test.each([
     ['csp_value', 'script-src'],
     ['csp_value', String.raw`script-src 'self'\, report-uri /x`],
-    ['pipe_separated_domains', '/(?i)a/'],
+    ['pipe_separated_domains', '/a/'],
+    ['pipe_separated_domains', '*'],
+    ['pipe_separated_domains', '*.example.org'],
     ['pipe_separated_methods', 'GET'],
     ['pipe_separated_methods', 'trace'],
 ])('%s is as strict for any product as without a platform: %s', (name, value) => {

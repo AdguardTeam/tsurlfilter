@@ -48,7 +48,8 @@ const validatePipeSeparatedDenyAllowDomains = (value: string, ctx: ValidationCon
             continue;
         }
 
-        if (item.value.includes(WILDCARD) || !DomainUtils.isValidDomainOrHostname(item.value)) {
+        // The products ignore the letter case
+        if (item.value.includes(WILDCARD) || !DomainUtils.isValidDomainOrHostname(item.value.toLowerCase())) {
             invalidItems.push(item.value);
         }
     }

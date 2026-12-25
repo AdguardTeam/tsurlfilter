@@ -24,6 +24,19 @@ import { isRegisteredValidator, REDIRECT_RESOURCE_VALIDATOR_NAME, validate } fro
 import { ValidationContext } from './validators/types';
 
 /**
+ * Modifiers whose conflicts with a request type, e.g. `script`, include the negated type, e.g. `~script`.
+ */
+const MODIFIERS_WITHOUT_TYPES: ReadonlySet<string> = new Set(['cname', 'csp', 'mp4', 'network', 'permissions']);
+
+/**
+ * Modifiers that are the same as a negated modifier, e.g. `first-party` for `~third-party`.
+ */
+const NEGATED_PARTIES: ReadonlyMap<string, string> = new Map([
+    ['first-party', 'third-party'],
+    ['third-party', 'first-party'],
+]);
+
+/**
  * Transforms the name of the modifier to a normalized form.
  * This is a special case: the noop modifier normally '_', but it can consist of any number of characters,
  * e.g. '____' is also valid. In this case, we need to normalize the name to '_'.
@@ -234,9 +247,10 @@ class ModifiersCompatibilityTable extends CompatibilityTableBase<ModifierDataSch
 
     /**
      * Finds the modifiers of a rule that cannot be used together with the
-     * given modifier. Names and aliases of a modifier are equivalent, and noop
-     * modifiers never conflict. A negated request type, e.g. `~script`, conflicts only for uBlock Origin: the other
-     * products do not count it as a type of the rule.
+     * given modifier. Names and aliases of a modifier are equivalent, and so
+     * are `~third-party` and `first-party`. A negated request type, e.g.
+     * `~script`, conflicts only with {@link MODIFIERS_WITHOUT_TYPES}: for the
+     * other modifiers, it is not a type of the rule.
      *
      * @param name Name of the modifier whose compatibility data is checked.
      * @param ruleModifierNames Names of all modifiers in the rule, in any letter case. The name of a negated modifier
@@ -258,20 +272,18 @@ class ModifiersCompatibilityTable extends CompatibilityTableBase<ModifierDataSch
 
         for (const other of new Set(ruleModifierNames)) {
             const isNegated = other.startsWith(NEGATION_MARKER);
-            const otherName = this.getCanonicalName(
+            const mainName = this.getCanonicalName(
                 (isNegated ? other.slice(NEGATION_MARKER.length) : other).toLowerCase(),
                 platform,
             );
 
-            if (isNegated && platform.product !== ProductCode.Ubo && RESOURCE_TYPE_MODIFIERS.has(otherName)) {
+            if (isNegated && RESOURCE_TYPE_MODIFIERS.has(mainName) && !MODIFIERS_WITHOUT_TYPES.has(data.name)) {
                 continue;
             }
 
-            if (
-                otherName !== data.name
-                && otherName !== UNDERSCORE
-                && listed.has(otherName) !== data.inverseConflicts
-            ) {
+            const otherName = (isNegated && NEGATED_PARTIES.get(mainName)) || mainName;
+
+            if (otherName !== data.name && listed.has(otherName) !== data.inverseConflicts) {
                 conflicts.push(other);
             }
         }

@@ -96,7 +96,7 @@ describe('modifier conflicts', () => {
     }
 
     it.each([
-        [true, ['generichide', 'cname']],
+        [true, ['_', 'generichide', 'cname']],
         [false, []],
     ])('without a list, inverseConflicts = %s allows only the modifier itself', (inverseConflicts, expected) => {
         const data = {
@@ -162,14 +162,42 @@ describe('modifier conflicts', () => {
             APP,
             [`${VALIDATION_ERROR_PREFIX.CONFLICTS_WITH}: 'jsinject', 'stylesheet'`],
         ],
-        // uBlock Origin counts a negated type too
-        [
-            "||example.com^$csp=frame-src 'none',~script",
-            UBO,
-            [`${VALIDATION_ERROR_PREFIX.CONFLICTS_WITH}: 'csp', '~script'`],
-        ],
+        // For some modifiers, a negated type is a type too
+        ...[
+            ["||example.com^$csp=frame-src 'none',~script", UBO, "'csp', '~script'"],
+            ['||example.com^$permissions=camera=(),~script', UBO, "'permissions', '~script'"],
+            ['||example.com^$mp4,~script', UBO, "'mp4', '~script'"],
+            ['@@||example.com^$cname,~script', UBO, "'cname', '~script'"],
+            ['1.2.3.4$network,~script', APP, "'network', '~script'"],
+            ['||example.com^$redirect=noopjs,~popup', UBO, "'redirect', '~popup'"],
+        ].map(([text, platform, names]) => (
+            [text, platform, [`${VALIDATION_ERROR_PREFIX.CONFLICTS_WITH}: ${names}`]] as [string, Platform, string[]]
+        )),
+        ['||example.com^$redirect=noopjs,~ping', UBO, []],
+        ['||example.com^$redirect-rule=noopjs,~websocket', UBO, []],
+        ['||example.com^$replace=/a/b/,~ping', UBO, []],
+        ['||example.com^$uritransform=/a/b/,~websocket', UBO, []],
+        ['||example.com^$urlskip=?url,~ping', UBO, []],
+        ["||example.com^$csp=frame-src 'none',~script", APP, []],
+        ["||example.com^$csp=frame-src 'none',~script", EXTENSION, []],
     ])('checks the negated types in %s for %s', (text, platform, expected) => {
         expect(validate(text, platform)).toEqual(expected.map((message) => `error: ${message}`));
+    });
+
+    it.each([
+        ['||example.com^$permissions=camera=(),first-party', EXTENSION, []],
+        ['||example.com^$permissions=camera=(),~third-party', EXTENSION, []],
+        ['||example.com^$permissions=camera=(),third-party', EXTENSION, ["'permissions', 'third-party'"]],
+        ['||example.com^$permissions=camera=(),~first-party', EXTENSION, ["'permissions', '~first-party'"]],
+        ['1.2.3.4$network,first-party', APP, ["'network', 'first-party'"]],
+        ['1.2.3.4$network,~third-party', APP, ["'network', '~third-party'"]],
+        ['1.2.3.4$network,_', APP, ["'network', '_'"]],
+        ['||example.com^$permissions=camera=(),_', APP, []],
+        ['||example.com^$permissions=camera=(),_', EXTENSION, []],
+    ])('reads a negated party as the other party in %s for %s', (text, platform, expected) => {
+        const messages = expected.map((names) => `error: ${VALIDATION_ERROR_PREFIX.CONFLICTS_WITH}: ${names}`);
+
+        expect(validate(text, platform)).toEqual(messages);
     });
 
     it('reports the conflicts of a modifier with a value in the compatibility table', () => {
@@ -204,6 +232,17 @@ describe('modifier combinations', () => {
         ['||example.com^$to=a.com,to=b.com', `${REPEATED_MODIFIER}: 'to'`, [APP, UBO]],
         ['||example.com^$domain=a.com,from=b.com', `${REPEATED_MODIFIER}: 'from'`, [APP, UBO]],
         ['*$script,denyallow=a.com,denyallow=b.com,domain=c.com', `${REPEATED_MODIFIER}: 'denyallow'`, [APP, UBO]],
+        // uBlock Origin does not accept any repeated modifier, only `_`
+        ['||example.com^$script,script', `${REPEATED_MODIFIER}: 'script'`, [UBO]],
+        ['||example.com^$script,~script', `${REPEATED_MODIFIER}: 'script'`, [UBO]],
+        ['||example.com^$3p,third-party', `${REPEATED_MODIFIER}: 'third-party'`, [UBO]],
+        ['||example.com^$important,important', `${REPEATED_MODIFIER}: 'important'`, [UBO]],
+        ['||example.com^$removeparam=a,queryprune=b', `${REPEATED_MODIFIER}: 'queryprune'`, [UBO]],
+        ['||example.com^$_,script,_', `${REPEATED_MODIFIER}: '_'`, []],
+        ['||example.com^$_,script,___', `${REPEATED_MODIFIER}: '___'`, []],
+        ['||example.com^$1p,3p', `${REPEATED_MODIFIER}: '3p'`, []],
+        // Unknown modifiers have their own error
+        ['||example.com^$foo,bar', `${REPEATED_MODIFIER}: 'bar'`, []],
         ['/example/$denyallow=example.com,domain=a.com', messages.DENYALLOW_PATTERN, [APP]],
         ['||example.com^$denyallow=example.com,domain=a.com', messages.DENYALLOW_PATTERN, [APP]],
         ['||a$denyallow=example.com,domain=a.com', messages.DENYALLOW_PATTERN, [APP]],
@@ -225,6 +264,8 @@ describe('modifier combinations', () => {
         ['$removeparam=/x/ii', messages.INVALID_REMOVEPARAM_REGEXP, [EXTENSION]],
         ['$removeparam=/[/', messages.INVALID_REMOVEPARAM_REGEXP, [APP, EXTENSION, UBO]],
         ['$removeparam=~/[/i', messages.INVALID_REMOVEPARAM_REGEXP, [APP, EXTENSION, UBO]],
+        // The apps read `\$` as `$`, which cannot be repeated
+        [String.raw`$removeparam=/^\$?a/`, messages.INVALID_REMOVEPARAM_REGEXP, [APP]],
         // Only the regular expressions of the apps have this syntax
         ['$removeparam=/(?i)utm/', messages.INVALID_REMOVEPARAM_REGEXP, [EXTENSION, UBO]],
         ['$removeparam=~/a++/i', messages.INVALID_REMOVEPARAM_REGEXP, [EXTENSION, UBO]],
@@ -302,6 +343,8 @@ describe('regular expressions of AdGuard apps', () => {
             String.raw`\x{41}\x{42}{2}`,
             String.raw`[\x{61}-\x{7a}]`,
             String.raw`[\x{61}-b]`,
+            String.raw`[b-\x{ff}]`,
+            String.raw`\Qa.b\E+`,
             '[a]++',
             // Escaped characters and character classes do not have this syntax
             String.raw`\[(?i)a]`,
@@ -334,6 +377,16 @@ describe('regular expressions of AdGuard apps', () => {
         ])('rejects %s', (pattern) => {
             expect(validate(`||example.com^$${name}=${getValue(pattern)}`, APP)).toHaveLength(1);
         });
+    });
+
+    it.each([
+        // They read `\$` as `$`, which cannot be repeated
+        [String.raw`||example.com^$domain=/^\$?a/`, false],
+        [String.raw`||example.com^$domain=/a\$/`, true],
+        // They do not change the name of an app
+        [String.raw`||example.com^$app=/^\$?a/`, true],
+    ])('an escaped `$` in %s: %s', (text, isValid) => {
+        expect(validate(text, APP).length === 0).toBe(isValid);
     });
 
     it.each([EXTENSION, UBO])('%s does not have their syntax in $domain', (platform) => {
@@ -386,6 +439,8 @@ describe('`$` that AdGuard apps read as the start of the modifiers', () => {
         ['||example.com/a$b^$domain=/x$/', undefined],
         // The rule has no modifiers
         ['||example.com/a$b/c', undefined],
+        ['||example.com/a$b\\', undefined],
+        ['/ads$1\\', undefined],
     ])('%s: %s', (text, message) => {
         expect(validate(text, APP)).toEqual(message ? [`error: ${message}`] : []);
         expect(validate(text, EXTENSION)).toEqual(message ? [`warn: ${message}`] : []);
@@ -417,6 +472,11 @@ describe('domains of cosmetic rules', () => {
         ['a[b.org', [APP]],
         ['a`b.org', [APP]],
         ['a{b.org', [APP]],
+        ['a!b.org', [APP]],
+        ['a"b.org', [APP]],
+        ['user@example.org', [APP]],
+        ['example>>.org', [APP]],
+        ['[1.2.3.4]', [APP]],
         // AdGuard apps divide the list at an unescaped comma, also in a regular expression
         ['/a{1,2}/', [EXTENSION, UBO]],
         [String.raw`/a{1\,2}/`, [APP, EXTENSION, UBO]],
@@ -452,6 +512,9 @@ describe('patterns of $network rules', () => {
         '[1::*]',
         '[*]',
         '/1/',
+        String.raw`/^1\.2\.3\.4:(80|443)$/`,
+        // Only the regular expressions of the apps have this syntax
+        '/1++/',
     ])('%s is valid', (pattern) => {
         expect(validate(`${pattern}$network`, APP)).toEqual([]);
     });
@@ -473,6 +536,9 @@ describe('patterns of $network rules', () => {
         '[1:2:3]',
         '[::ffff:1.2.3.4]',
         'example.org',
+        '/[/',
+        '/+1/',
+        String.raw`/1\.2\.3\.4:(80|443/`,
     ])('%s is not valid', (pattern) => {
         expect(validate(`${pattern}$network`, APP)).toEqual([
             `error: ${RULE_VALIDATION_MESSAGE.INVALID_NETWORK_PATTERN}`,
