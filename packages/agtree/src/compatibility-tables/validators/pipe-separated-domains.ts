@@ -84,7 +84,7 @@ const isValidHost = (domain: string, platform: Platform): boolean => {
 
 /**
  * Validates pipe_separated_domains format.
- * Used for $domain modifier.
+ * Used for the $domain, $to and $top modifiers.
  *
  * @param value String value to validate.
  * @param ctx Validation context to collect issues into.

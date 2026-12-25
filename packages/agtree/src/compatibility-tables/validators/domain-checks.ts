@@ -47,11 +47,11 @@ export class DomainChecks {
      *
      * @returns `true` if the platform can use the regular expression, `false` otherwise.
      */
-    public static isValidRegexp(regexp: string, platform?: Platform): boolean {
+    public static isValidRegexp(regexp: string, platform: Platform): boolean {
         const pattern = regexp.slice(1, -1);
 
         // Only AdGuard has apps
-        return platform?.type === PlatformType.Os
+        return platform.type === PlatformType.Os
             ? RegExpSyntax.isValidForApps(pattern)
             : RegExpSyntax.isValid(pattern);
     }

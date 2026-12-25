@@ -104,7 +104,7 @@ Validates app names for the `$app` modifier.
 
 #### `pipe_separated_domains`
 
-Validates domain names for the `$domain` modifier.
+Validates domain names for the `$domain`, `$to` and `$top` modifiers.
 
 **Supports:**
 
@@ -143,7 +143,7 @@ Validates domain names for the `$denyallow` modifier.
 
 **Supports:**
 
-- Valid domain names and hostnames
+- Valid domain names and hostnames, in any letter case
 - IPv6 addresses in brackets
 
 **Does not support:**
