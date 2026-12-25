@@ -89,8 +89,8 @@ export class FilterRuleList implements IRuleList {
 
     /**
      * Finds the text of a line by its index. It is the text after the conversion
-     * of the rule, with the white space around it. It does not check whether the
-     * line is a valid rule.
+     * of the rule. A rule that was not converted keeps the white space around it.
+     * It does not check whether the line is a valid rule.
      *
      * @param ruleIdx Rule index. It has to be the start of a line.
      *

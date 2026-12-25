@@ -553,7 +553,8 @@ export class TsWebExtension implements AppInterface<
 
     /**
      * Retrieves a rule text by its filter list identifier and rule index. It is the text after the conversion of the
-     * rule, with the white space around it. It is not checked whether the line is a valid rule.
+     * rule. A rule that was not converted keeps the white space around it. It is not checked whether the line is a
+     * valid rule.
      *
      * @param filterId Filter list identifier.
      * @param ruleIndex Rule index. It has to be the start of a line.

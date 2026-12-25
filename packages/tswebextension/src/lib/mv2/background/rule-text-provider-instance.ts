@@ -31,12 +31,11 @@ class LazyRuleTextProvider implements RuleTextProvider {
 
     /**
      * Retrieves the original rule text.
-     * Returns null if not yet initialized or if rule text is not found.
      *
      * @param filterId - Filter ID.
      * @param ruleIndex - Rule index.
      *
-     * @returns Original rule text or null.
+     * @returns Text before the conversion, or `null` if the rule was not converted or the provider is not initialized.
      */
     public retrieveOriginalRuleText(filterId: number, ruleIndex: number): string | null {
         return this.delegate?.retrieveOriginalRuleText(filterId, ruleIndex) ?? null;

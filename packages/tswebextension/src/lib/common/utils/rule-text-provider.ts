@@ -20,7 +20,7 @@ export interface RuleTextProvider {
      * @param filterId Filter list identifier.
      * @param ruleIndex Rule index.
      *
-     * @returns Rule text or `null`.
+     * @returns Text before the conversion, or `null` if the rule was not converted.
      */
     retrieveOriginalRuleText(filterId: number, ruleIndex: number): string | null;
 }
