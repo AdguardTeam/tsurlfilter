@@ -18,14 +18,11 @@ import { type ScannerType } from './scanner/scanner-type';
  * It can be scanned using RuleStorageScanner, and also it allows
  * retrieving rules by its index.
  *
- * The idea is to keep rules in a serialized format (even original format in the case of FileRuleList)
- * and create them in a lazy manner only when we really need them. When the filtering engine is
- * being initialized, we need to scan the rule lists once in order to fill up the lookup tables.
- * We use rule indexes as a unique rule identifier instead of the rule itself.
- * The rule is created (see RetrieveRule) only when there's a chance that it's needed.
- *
- * Rule index is an int64 value that actually consists of two int32 values:
- * One is the rule list identifier, and the second is the index of the rule inside of that list.
+ * The idea is to keep the text of the rules and create them in a lazy manner only when we really
+ * need them. When the filtering engine is being initialized, we need to scan the rule lists once
+ * in order to fill up the lookup tables. We use storage indexes as a unique rule identifier instead
+ * of the rule itself, see {@link RuleStorageScanner}.
+ * The rule is created (see {@link RuleStorage.retrieveRule}) only when there's a chance that it's needed.
  */
 export class RuleStorage {
     /**
@@ -71,9 +68,9 @@ export class RuleStorage {
     }
 
     /**
-     * Retrieves a rule text by its filter list identifier and rule index. It is the text after the conversion of the
-     * rule. It is not checked whether the line is a valid rule. The white space around a rule that was not converted is
-     * kept by {@link FilterRuleList}, but not by `StringRuleList`.
+     * Retrieves the text of a line by its filter list identifier and rule index. The list decides what this text is,
+     * e.g. {@link FilterRuleList} gives the text after the conversion of the rule. It is not checked whether the line
+     * is a valid rule.
      *
      * @param filterId Filter list identifier.
      * @param ruleIndex Rule index. It has to be the start of a line.
@@ -95,7 +92,7 @@ export class RuleStorage {
      * Retrieves the original rule text by its filter list identifier and rule index.
      *
      * @param filterId Filter list identifier.
-     * @param ruleIndex Rule index.
+     * @param ruleIndex Rule index. It has to be the start of a line.
      *
      * @returns Text before the conversion, or `null` if there is no such rule or it was not converted.
      */

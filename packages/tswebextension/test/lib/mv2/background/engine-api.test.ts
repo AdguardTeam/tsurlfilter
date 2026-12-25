@@ -216,6 +216,25 @@ describe('Engine Api', () => {
         });
     });
 
+    describe('retrieveRuleText and retrieveOriginalRuleText methods', () => {
+        it('should return the texts of a line', async () => {
+            const configuration = getConfigurationMv2Fixture();
+            const content = '! comment\n  \nexample.com#$#log arg0';
+            await engineApi.startEngine({ ...configuration, filters: [{ filterId: 1, content, trusted: true }] });
+
+            expect(engineApi.retrieveRuleText(1, 0)).toBe('! comment');
+            expect(engineApi.retrieveRuleText(1, 10)).toBeNull();
+            expect(engineApi.retrieveRuleText(1, 13)).toBe("example.com#%#//scriptlet('abp-log', 'arg0')");
+            expect(engineApi.retrieveOriginalRuleText(1, 0)).toBeNull();
+            expect(engineApi.retrieveOriginalRuleText(1, 13)).toBe('example.com#$#log arg0');
+        });
+
+        it('should return null when engine is not started', () => {
+            expect(engineApi.retrieveRuleText(1, 0)).toBeNull();
+            expect(engineApi.retrieveOriginalRuleText(1, 0)).toBeNull();
+        });
+    });
+
     describe('getDocumentOrStealthExceptionRuleTexts method', () => {
         it('delegates to the common extractor when the engine is started', async () => {
             const configuration = getConfigurationMv2Fixture();

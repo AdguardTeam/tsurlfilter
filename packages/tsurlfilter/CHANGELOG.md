@@ -47,7 +47,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `retrieveRuleText()` treat a form feed as a character of the rule, not as a line
   break.
 - **BREAKING:** the index of a rule in the first line of a filter list that starts
-  with a byte order mark is `1`.
+  with a byte order mark is `1`. `retrieveRuleText()` finds this rule by the index
+  `0` too, but its text has no byte order mark.
 - **BREAKING:** `retrieveRuleText()` returns `null` for a line that is empty, or has
   only white space or a byte order mark.
 - A wrong directive, e.g. `!#ifx`, is listed in the conversion errors of the filter
@@ -89,8 +90,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   find rules with `$from`, `:matches-path()`, a modifier alias such as `$3p`, or a
   path in the domain list, e.g. `example.com/path##.ad`.
 - Every rule of a filter list with lone CR line breaks is loaded.
-- `Engine` applies a rule in the first line of a filter list that starts with a byte
-  order mark.
+- `Engine` applies a rule after a byte order mark, at the start or in the middle of a
+  filter list.
+- `Engine` applies rules with white space around them, e.g. a cosmetic rule with a
+  space before it, or any rule with a no-break space.
 - `Engine` applies HTML filtering rules with a separator in the body, e.g.
   `example.com$$div:contains(a$$b)`.
 - A scriptlet exception with the argument `'a'` does not disable the rule with

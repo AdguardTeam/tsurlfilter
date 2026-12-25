@@ -38,11 +38,6 @@ export class StringLineReader implements ILineReader {
     private nextLfIndex = -1;
 
     /**
-     * Line number, 1-based.
-     */
-    private currentLineNumber = 1;
-
-    /**
      * Constructor of the `StringLineReader`.
      *
      * @param text Text to read line by line.
@@ -63,7 +58,6 @@ export class StringLineReader implements ILineReader {
         const line = this.text.substring(this.currentIndex, lineEnd);
 
         this.currentIndex = lineEnd === this.text.length ? -1 : skipLineBreak(this.text, lineEnd);
-        this.currentLineNumber += 1;
 
         return line;
     }
@@ -104,11 +98,6 @@ export class StringLineReader implements ILineReader {
     /** @inheritdoc */
     public getCurrentPos(): number {
         return this.currentIndex;
-    }
-
-    /** @inheritdoc */
-    public getCurrentLineNumber(): number {
-        return this.currentLineNumber;
     }
 
     /** @inheritdoc */

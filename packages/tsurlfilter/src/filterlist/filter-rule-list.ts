@@ -106,7 +106,7 @@ export class FilterRuleList implements IRuleList {
     /**
      * Finds the text that a converted rule had before its conversion.
      *
-     * @param ruleIdx Rule index.
+     * @param ruleIdx Rule index. It has to be the start of a line.
      *
      * @returns Text of the rule, or `null` if there is no such rule or it was not converted.
      */

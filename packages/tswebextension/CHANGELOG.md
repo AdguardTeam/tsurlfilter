@@ -11,11 +11,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **BREAKING:** `retrieveRuleText()` returns `null` for a line that is empty, or has
+  only white space or a byte order mark.
+- **BREAKING:** `retrieveRuleText()` and `getRuleSourceText()` treat a form feed as a
+  character of the rule, not as a line break.
+- **BREAKING:** the index of a rule in the first line of a filter list that starts
+  with a byte order mark is `1`, e.g. the `ruleIndex` of a filtering log event.
+  `retrieveRuleText()` finds this rule by the index `0` too, but its text has no byte
+  order mark.
+
 ### Deprecated
 
 ### Removed
 
 ### Fixed
+
+- Every rule of a filter list with lone CR line breaks is applied (via
+  [@adguard/tsurlfilter]).
+- Rules after a byte order mark, at the start or in the middle of a filter list, are
+  applied (via [@adguard/tsurlfilter]).
+- Rules with white space around them, e.g. a cosmetic rule with a space before it, or
+  any rule with a no-break space, are applied (via [@adguard/tsurlfilter]).
 
 ### Security
 

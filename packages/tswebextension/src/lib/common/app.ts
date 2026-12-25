@@ -4,6 +4,7 @@ import { type RegistrationResult } from './canvas-protection/contracts';
 import { type FilteringLogEvent } from './filtering-log';
 import { type Message } from './message';
 import { type EventChannelInterface } from './utils/channels';
+import { type RuleTextProvider } from './utils/rule-text-provider';
 
 export type MessageHandler = (
     message: Message,
@@ -14,7 +15,7 @@ export interface AppInterface<
     TConfiguration,
     TConfigurationContext,
     TConfigurationResult,
-> {
+> extends RuleTextProvider {
     /**
      * Configuration context.
      */
@@ -79,29 +80,6 @@ export interface AppInterface<
      * @returns Messages handler.
      */
     getMessageHandler: () => MessageHandler;
-
-    /**
-     * Retrieves a rule text by its filter list identifier and rule index. It is the text after the conversion of the
-     * rule. A rule that was not converted keeps the white space around it. It is not checked whether the line is a
-     * valid rule.
-     *
-     * @param filterId Filter list identifier.
-     * @param ruleIndex Rule index. It has to be the start of a line.
-     *
-     * @returns Text of the line, or `null` if there is no such list, if the line is empty or has only white space, or
-     * if the index is outside of the list.
-     */
-    retrieveRuleText(filterId: number, ruleIndex: number): string | null;
-
-    /**
-     * Retrieves the original rule text by its filter list identifier and rule index.
-     *
-     * @param filterId Filter list identifier.
-     * @param ruleIndex Rule index.
-     *
-     * @returns Text before the conversion, or `null` if there is no such rule or it was not converted.
-     */
-    retrieveOriginalRuleText(filterId: number, ruleIndex: number): string | null;
 
     /**
      * Updates canvas opt-in and waits for the browser registration result.

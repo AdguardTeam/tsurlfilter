@@ -19,8 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   expression, e.g. `$domain=/example`.
 - **BREAKING:** a rule with different `$domain` lists, e.g.
   `||example.com^$domain=example.org,domain=example.net`, is reported as an error.
-- **BREAKING:** `getSourceRuleIndexes()` returns `1` for a rule in the first line of
-  a filter that starts with a byte order mark.
+- **BREAKING:** the `sourceRuleIndex` of a rule in the first line of a filter that
+  starts with a byte order mark is `1`, e.g. in the list of `getSourceRuleIndexes()`.
+- **BREAKING:** a form feed is a character of the rule, not a line break, so rules
+  with only a form feed between them are converted as one rule.
 
 ### Deprecated
 

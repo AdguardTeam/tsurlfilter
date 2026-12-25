@@ -5,22 +5,26 @@ import { type CosmeticRule, type NetworkRule, RULE_INDEX_NONE } from '@adguard/t
  */
 export interface RuleTextProvider {
     /**
-     * Retrieves rule text by filter list id and rule index.
+     * Retrieves a rule text by its filter list identifier and rule index. It is the text after the conversion of the
+     * rule. A rule that was not converted keeps the white space around it. It is not checked whether the line is a
+     * valid rule.
      *
-     * @param filterListId Filter list id.
-     * @param ruleIndex Rule index.
+     * @param filterId Filter list identifier.
+     * @param ruleIndex Rule index. It has to be the start of a line.
      *
-     * @returns Rule text or `null` if rule is not found.
+     * @returns Text of the line, or `null` if the engine is not started, if there is no such list, if the line is
+     * empty or has only white space, or if the index is outside of the list.
      */
-    retrieveRuleText(filterListId: number, ruleIndex: number): string | null;
+    retrieveRuleText(filterId: number, ruleIndex: number): string | null;
 
     /**
      * Retrieves the original rule text by its filter list identifier and rule index.
      *
      * @param filterId Filter list identifier.
-     * @param ruleIndex Rule index.
+     * @param ruleIndex Rule index. It has to be the start of a line.
      *
-     * @returns Text before the conversion, or `null` if there is no such rule or it was not converted.
+     * @returns Text before the conversion, or `null` if the engine is not started, if there is no such rule, or if it
+     * was not converted.
      */
     retrieveOriginalRuleText(filterId: number, ruleIndex: number): string | null;
 }

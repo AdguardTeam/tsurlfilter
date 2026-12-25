@@ -2,7 +2,8 @@ import { type RuleTextProvider } from '../../common/utils/rule-text-provider';
 
 /**
  * Lazy RuleTextProvider implementation that can be initialized after EngineApi is created.
- * This breaks the circular dependency between StealthApi and EngineApi.
+ * This breaks the circular dependency between StealthApi and EngineApi. Both methods return `null` until it is
+ * initialized.
  */
 class LazyRuleTextProvider implements RuleTextProvider {
     private delegate: RuleTextProvider | null = null;
@@ -16,28 +17,12 @@ class LazyRuleTextProvider implements RuleTextProvider {
         this.delegate = provider;
     }
 
-    /**
-     * Retrieves the applied rule text.
-     * Returns null if not yet initialized or if rule text is not found.
-     *
-     * @param filterId - Filter ID.
-     * @param ruleIndex - Rule index.
-     *
-     * @returns Rule text or null.
-     */
+    /** @inheritdoc */
     public retrieveRuleText(filterId: number, ruleIndex: number): string | null {
         return this.delegate?.retrieveRuleText(filterId, ruleIndex) ?? null;
     }
 
-    /**
-     * Retrieves the original rule text.
-     *
-     * @param filterId - Filter ID.
-     * @param ruleIndex - Rule index.
-     *
-     * @returns Text before the conversion, or `null` if there is no such rule, if it was not converted, or if
-     * the provider is not initialized.
-     */
+    /** @inheritdoc */
     public retrieveOriginalRuleText(filterId: number, ruleIndex: number): string | null {
         return this.delegate?.retrieveOriginalRuleText(filterId, ruleIndex) ?? null;
     }

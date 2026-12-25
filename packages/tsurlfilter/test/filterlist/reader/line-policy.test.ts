@@ -86,11 +86,14 @@ describe('line reader', () => {
     });
 
     it('finds the text of a source rule in the same lines', () => {
-        const text = '||a^\f||b^\n\n||c^';
+        const text = '||a^\f||b^\n\n \t\n! c';
 
         expect(getRuleSourceText(0, text)).toBe('||a^\f||b^');
         expect(getRuleSourceText(10, text)).toBeNull();
-        expect(getRuleSourceText(11, text)).toBe('||c^');
+        expect(getRuleSourceText(11, text)).toBe(' \t');
+        expect(getRuleSourceText(14, text)).toBe('! c');
+        expect(getRuleSourceText(17, text)).toBeNull();
+        expect(getRuleSourceText(18, text)).toBeNull();
     });
 
     it('finds no rule text in a list that has only a byte order mark', () => {
@@ -105,19 +108,67 @@ describe('line reader', () => {
     });
 });
 
+/**
+ * Finds the rules that apply to a page.
+ *
+ * @param content Filter list text.
+ * @param host Host of the page.
+ *
+ * @returns Index of every network and element hiding rule that applies.
+ */
+const getAppliedIndexes = (content: string, host: string): number[] => {
+    const engine = Engine.createSync({ filters: [{ id: 1, content }] });
+    const page = new Request(`https://${host}/`, null, RequestType.Document);
+    const { elementHiding } = engine.getCosmeticResult(page, CosmeticOption.CosmeticOptionAll);
+    const networkRule = engine.matchRequest(page).getBasicResult();
+
+    return [...(networkRule ? [networkRule] : []), ...elementHiding.generic, ...elementHiding.specific]
+        .map((rule) => rule.getIndex());
+};
+
 describe('engine', () => {
-    it.each([
-        ['CR', '||a.com^\rexample.com##.ad\r||b.com^'],
-        ['a byte order mark', '\uFEFF||a.com^\nexample.com##.ad\n||b.com^'],
-    ])('loads every rule of a list with %s', (_, content) => {
+    it.each<[string, string, [number, number, number]]>([
+        ['lone CR line breaks', '||a.com^\rexample.com##.ad\r||b.com^', [0, 9, 26]],
+        ['a byte order mark at the start', '\uFEFF||a.com^\nexample.com##.ad\n||b.com^', [1, 10, 27]],
+        ['byte order marks in the middle', '||a.com^\n\uFEFFexample.com##.ad\n\uFEFF||b.com^', [0, 9, 27]],
+    ])('applies every rule of a list with %s', (_, content, [first, second, third]) => {
+        expect(getAppliedIndexes(content, 'a.com')).toEqual([first]);
+        expect(getAppliedIndexes(content, 'example.com')).toEqual([second]);
+        expect(getAppliedIndexes(content, 'b.com')).toEqual([third]);
+    });
+
+    it('finds a rule after a byte order mark by the index 0 too', () => {
+        const content = '\uFEFF||a.com^$from=example.org';
         const engine = Engine.createSync({ filters: [{ id: 1, content }] });
 
-        for (const host of ['a.com', 'b.com']) {
-            const request = new Request(`https://${host}/`, null, RequestType.Document);
-            expect(engine.matchRequest(request).getBasicResult()).not.toBeNull();
+        for (const index of [0, 1]) {
+            expect(engine.retrieveRuleText(1, index)).toBe('||a.com^$domain=example.org');
+            expect(engine.retrieveOriginalRuleText(1, index)).toBe('||a.com^$from=example.org');
+            expect(new StringRuleList(1, content).retrieveRuleText(index)).toBe('||a.com^$from=example.org');
         }
+    });
 
-        const page = new Request('https://example.com/', null, RequestType.Document);
-        expect(engine.getCosmeticResult(page, CosmeticOption.CosmeticOptionAll).elementHiding.specific).toHaveLength(1);
+    describe.each([
+        ['a space', ' '],
+        ['a byte order mark', '\uFEFF'],
+        ['a no-break space', '\u00A0'],
+        ['a form feed', '\f'],
+    ])('applies a rule with %s around it', (_, whiteSpace) => {
+        it.each([
+            '||example.com^',
+            '||example.com^$document',
+            '/example\\.com/',
+            '*$document,to=example.com',
+            '@@||example.com^',
+            'example.com##.ad',
+            '##.ad',
+            '[$domain=example.com]##.ad',
+        ])('%s', (rule) => {
+            // The line before the rule can be skipped, or it can be a rule too
+            for (const line of ['! comment', '||example.org^']) {
+                expect(getAppliedIndexes(`${line}\n${whiteSpace}${rule}${whiteSpace}`, 'example.com'))
+                    .toEqual([line.length + 1]);
+            }
+        });
     });
 });

@@ -17,13 +17,6 @@ export interface ILineReader {
     getCurrentPos(): number;
 
     /**
-     * Returns the current line number.
-     *
-     * @returns Current line number. 1-based.
-     */
-    getCurrentLineNumber(): number;
-
-    /**
      * Returns the length of the data.
      *
      * @returns Data length.

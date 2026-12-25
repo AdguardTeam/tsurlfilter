@@ -551,29 +551,12 @@ export class TsWebExtension implements AppInterface<
         return isBlockWebRTC;
     }
 
-    /**
-     * Retrieves a rule text by its filter list identifier and rule index. It is the text after the conversion of the
-     * rule. A rule that was not converted keeps the white space around it. It is not checked whether the line is a
-     * valid rule.
-     *
-     * @param filterId Filter list identifier.
-     * @param ruleIndex Rule index. It has to be the start of a line.
-     *
-     * @returns Text of the line, or `null` if there is no such list, if the line is empty or has only white space, or
-     * if the index is outside of the list.
-     */
+    /** @inheritdoc */
     public retrieveRuleText(filterId: number, ruleIndex: number): string | null {
         return this.engineApi.retrieveRuleText(filterId, ruleIndex);
     }
 
-    /**
-     * Retrieves an original rule text by its filter list identifier and rule index.
-     *
-     * @param filterId Filter list identifier.
-     * @param ruleIndex Rule index.
-     *
-     * @returns Text before the conversion, or `null` if there is no such rule or it was not converted.
-     */
+    /** @inheritdoc */
     public retrieveOriginalRuleText(filterId: number, ruleIndex: number): string | null {
         return this.engineApi.retrieveOriginalRuleText(filterId, ruleIndex);
     }

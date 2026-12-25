@@ -90,8 +90,9 @@ export class StringRuleList implements IRuleList {
     }
 
     /**
-     * Finds the text of a line by its index, without the white space around it.
-     * It does not check whether the line is a valid rule.
+     * Finds the text of a line by its index. The rule is not converted, only the
+     * white space around it is removed. It does not check whether the line is a
+     * valid rule.
      *
      * @param ruleIdx Rule index. It has to be the start of a line.
      *

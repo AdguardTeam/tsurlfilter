@@ -5,19 +5,18 @@ import { findNextLineBreakIndex } from '../../utils/string-utils';
 import { type FilterListSourceMap } from './schema';
 
 /**
- * Helper function to get the rule source text from the source string by its line start index.
+ * Finds the text of a line in the source of a filter list. It does not check whether the line is a valid rule.
  *
- * @param lineStartIndex Rule start index.
+ * @param lineStartIndex Start of the line.
  * @param source Raw filter list source.
  *
- * @returns Rule string or null if the rule couldn't be found.
+ * @returns Text of the line with the white space in it, also if it has only white space, or `null` if the line is empty
+ * or if the index is at or after the end of the source.
  */
 export const getRuleSourceText = (lineStartIndex: number, source: string): string | null => {
     // The rule is the last line of the source if no line break follows it.
     const [lineEndIndex] = findNextLineBreakIndex(source, lineStartIndex);
 
-    // If the rule start index is equal to or greater than the rule end index, we return null,
-    // and the rule is considered not found.
     if (lineStartIndex >= lineEndIndex) {
         return null;
     }

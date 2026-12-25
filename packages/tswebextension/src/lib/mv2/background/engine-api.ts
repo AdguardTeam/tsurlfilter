@@ -18,6 +18,7 @@ import {
 import { CanvasExceptionRules } from '../../common/canvas-protection/exception-rules';
 import { ALLOWLIST_FILTER_ID, USER_FILTER_ID } from '../../common/constants';
 import { type MatchQuery } from '../../common/interfaces';
+import { type RuleTextProvider } from '../../common/utils/rule-text-provider';
 import { getHost, isHttpRequest } from '../../common/utils/url';
 
 import { type Allowlist } from './allowlist';
@@ -28,7 +29,7 @@ import { type StealthApi } from './stealth-api';
 /**
  * TSUrlFilter Engine wrapper.
  */
-export class EngineApi {
+export class EngineApi implements RuleTextProvider {
     private engine: Engine | undefined;
 
     /**
@@ -279,26 +280,12 @@ export class EngineApi {
         return this.engine ? CanvasExceptionRules.getRuleTexts(this.engine) : [];
     }
 
-    /**
-     * Retrieves rule text by filter list id and rule index.
-     *
-     * @param filterListId Filter list id.
-     * @param ruleIndex Rule index.
-     *
-     * @returns Rule text or `null` if rule is not found.
-     */
-    public retrieveRuleText(filterListId: number, ruleIndex: number): string | null {
-        return this.engine?.retrieveRuleText(filterListId, ruleIndex) ?? null;
+    /** @inheritdoc */
+    public retrieveRuleText(filterId: number, ruleIndex: number): string | null {
+        return this.engine?.retrieveRuleText(filterId, ruleIndex) ?? null;
     }
 
-    /**
-     * Retrieves the original rule text by its filter list identifier and rule index.
-     *
-     * @param filterId Filter list identifier.
-     * @param ruleIndex Rule index.
-     *
-     * @returns Text before the conversion, or `null` if there is no such rule or it was not converted.
-     */
+    /** @inheritdoc */
     public retrieveOriginalRuleText(filterId: number, ruleIndex: number): string | null {
         return this.engine?.retrieveOriginalRuleText(filterId, ruleIndex) ?? null;
     }

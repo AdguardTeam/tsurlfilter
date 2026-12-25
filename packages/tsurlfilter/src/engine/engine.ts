@@ -468,7 +468,7 @@ export class Engine {
      * Retrieves the original rule text by its filter list identifier and rule index.
      *
      * @param filterId Filter list identifier.
-     * @param ruleIndex Rule index.
+     * @param ruleIndex Rule index. It has to be the start of a line.
      *
      * @returns Text before the conversion, or `null` if there is no such rule or it was not converted.
      */
