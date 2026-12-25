@@ -6,7 +6,7 @@ import { Argument, Command, Option } from 'commander';
 import { CorpusAcquisition } from './acquisition';
 import { CliOptions } from './cli-options';
 import { LockFile } from './lock';
-import { UboSuite } from './providers';
+import { UboSuite } from './providers/ubo-provider';
 import { OperationStatus } from './status';
 import { UboSandboxRunner } from './ubo-sandbox';
 

@@ -34,7 +34,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   combined bitmask is accepted and a feature exists for it when it exists for
   any member.
 - The `parseHostRules` option and `HostRule` nodes for `/etc/hosts`-style
-  input, including the `isHostRuleCandidate` helper and the `DomainItem` type.
+  input, including the `isHostRuleCandidate` and `splitHostRule` helpers and the
+  `DomainItem` type.
 - New public exports: `parseDomainList`, `parseModifier`, `parseAppList`,
   `parseMethodList`, `parseStealthOptionList`; `FilterListGenerator` from the
   package root; `CosmeticRuleSeparatorKind`; a standalone
@@ -56,6 +57,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   (`ConversionSourceMap`), non-fatal per-rule errors and reverse-lookup
   helpers (`getOriginalContent`, `getOriginalRuleText`, …), plus
   `conversionSourceMapValidator` and `createEmptyConversionSourceMap`.
+- `CosmeticRuleSeparatorUtils.findModifierListEnd()` finds the `]` that closes the
+  modifier list of a cosmetic rule.
 - `collectRegexValueRegions()` and the `RegexValueRegion` type are exported
   from `@adguard/agtree/utils`; they locate the `=/…/` value regions of a
   network rule, including the replacement part of `$replace`, without
@@ -244,6 +247,12 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   pattern, e.g. `||example.com^$script\,image`.
 - Scriptlet entries keep nested metadata in camelCase, so parameters,
   variadic arguments and uBO tokens expose the documented fields.
+- **BREAKING:** the modifier list of a network or cosmetic rule is stricter.
+  Text after a modifier name, e.g. `$script,third-party.x`, and white space
+  next to the `$`, `,`, `~` or `=` of the list, e.g. `$script, image` or
+  `||example.com^ $script`, are an `AdblockSyntaxError`.
+- `CosmeticRuleSeparatorUtils.find()` finds the same separator as the parser,
+  also after a space.
 - **BREAKING:** a line feed or a carriage return inside a single rule is an
   `AdblockSyntaxError`. Parse text with several lines with
   `FilterListPipeline`.
@@ -275,6 +284,19 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Fixed
 
+- Commas in a regular expression no longer split a modifier list, e.g. in
+  `$requestheader=x-name:/a{1,2}/`, `$domain=example.com|/a,b/,script` or
+  `$removeparam=~/a,b/`.
+- A rule with a cosmetic separator inside a regular expression is parsed
+  correctly, e.g. `||example.com^$removeparam=/a##b/` or `/a##b/i##.ad`.
+- `$replace`, `$urltransform` and `$uritransform` values end at the correct `/`,
+  so the modifiers after them are no longer lost.
+- With `parseHostRules`, every valid hostname is a `HostRule`, e.g. `localhost`,
+  and names such as `_200x250.png` are not.
+- With `parseHostRules`, a hostname without an IP address can have capital
+  letters, but only ASCII characters, so `пример.рф` is not a host rule.
+- In a `HostRule`, a comment can contain any text and can start directly after the
+  hostname, e.g. `0.0.0.0 example.com#comment`.
 - An agent or metadata comment after a byte order mark is parsed correctly, e.g.
   `\uFEFF[Adblock Plus 2.0]` or `\uFEFF! Title: Example`.
 - `PositionProvider` returns the correct position for the line feed of a CRLF.

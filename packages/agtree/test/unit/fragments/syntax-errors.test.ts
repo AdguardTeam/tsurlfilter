@@ -23,6 +23,8 @@ const expectSyntaxError = (parse: () => unknown, message: string, start: number,
 
 const EMPTY_MODIFIER_NAME = 'Modifier name cannot be empty';
 const EMPTY_MODIFIER_VALUE = 'Modifier value cannot be empty';
+const UNEXPECTED_TEXT = 'Unexpected text after the modifier name';
+const MISPLACED_WHITESPACE = 'White space is not allowed next to a separator of the modifier list';
 const UNCLOSED_HINT = 'Missing closing parenthesis for hint "HINT"';
 const EMPTY_AGENT_NAME = 'Agent name cannot be empty';
 const EMPTY_AGENT_LIST = 'Empty agent list';
@@ -42,6 +44,24 @@ describe('rule syntax errors', () => {
             ['||example.com^$removeparam=', EMPTY_MODIFIER_VALUE, 27, 27],
             ['||example.com^$replace=', EMPTY_MODIFIER_VALUE, 23, 23],
             ['||example.com^$script=', EMPTY_MODIFIER_VALUE, 22, 22],
+            ['||example.com^$domain=a.com|b.com,,script', EMPTY_MODIFIER_NAME, 34, 35],
+            ['||example.com^$script,third-party;domain=example.org', UNEXPECTED_TEXT, 33, 52],
+            ['||example.com^$script,third-party.x', UNEXPECTED_TEXT, 33, 35],
+            ['||example.com^$script,important!', UNEXPECTED_TEXT, 31, 32],
+            ['||example.com^$script,third-party)', UNEXPECTED_TEXT, 33, 34],
+            ['$a,a.', UNEXPECTED_TEXT, 4, 5],
+            ['||a.com^$script,a b', UNEXPECTED_TEXT, 18, 19],
+            [String.raw`[$d\omain=/7tv\d+\.com$/]##body .x`, UNEXPECTED_TEXT, 3, 24],
+            ['||a.com^$script, third-party', MISPLACED_WHITESPACE, 16, 17],
+            ['||a.com^$script ,third-party', MISPLACED_WHITESPACE, 15, 16],
+            ['||a.com^$script,\t third-party', MISPLACED_WHITESPACE, 16, 18],
+            ['||a.com^$domain=example.org ,script', MISPLACED_WHITESPACE, 27, 28],
+            ['||a.com^$ script', MISPLACED_WHITESPACE, 9, 10],
+            ['||a.com^$~ script', MISPLACED_WHITESPACE, 10, 11],
+            ['||a.com^$redirect= noopjs', MISPLACED_WHITESPACE, 18, 19],
+            ['||a.com^$redirect =noopjs', MISPLACED_WHITESPACE, 17, 18],
+            ['[$path=/a ,domain=a.com]##.ad', MISPLACED_WHITESPACE, 9, 10],
+            ['[$ path=/a]##.ad', MISPLACED_WHITESPACE, 2, 3],
             ['@@', 'Network rule must have a pattern or modifiers', 0, 2],
         ])('rejects %s: %s', (input, message, start, end) => {
             expectSyntaxError(() => parseAst(input), message, start, end);

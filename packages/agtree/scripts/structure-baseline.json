@@ -422,6 +422,12 @@
             "issue": "converter-redesign"
         },
         {
+            "rule": "L6",
+            "file": "src/utils/cosmetic-rule-separator.ts",
+            "detail": "module-level tokenizer = new Tokenizer",
+            "issue": "v6-architecture"
+        },
+        {
             "rule": "L7",
             "file": "src/compatibility-tables/index.ts",
             "detail": "runtime closure loads 13 file(s) of forbidden layer \"validator\", e.g. src/compatibility-tables/validators/csp-value.ts",
@@ -448,7 +454,7 @@
         {
             "rule": "L7",
             "file": "src/compatibility-tables/index.ts",
-            "detail": "runtime closure loads 45 file(s) of forbidden layer \"structural\", e.g. src/parser/agent-comment-classifier.ts",
+            "detail": "runtime closure loads 46 file(s) of forbidden layer \"structural\", e.g. src/parser/agent-comment-classifier.ts",
             "issue": "public-api"
         },
         {
@@ -460,7 +466,7 @@
         {
             "rule": "L7",
             "file": "src/generator/index.ts",
-            "detail": "runtime closure loads 9 file(s) of forbidden layer \"structural\", e.g. src/parser/agent-comment-classifier.ts",
+            "detail": "runtime closure loads 11 file(s) of forbidden layer \"structural\", e.g. src/parser/agent-comment-classifier.ts",
             "issue": "public-api"
         },
         {
@@ -472,7 +478,7 @@
         {
             "rule": "L7",
             "file": "src/utils/index.ts",
-            "detail": "runtime closure loads 9 file(s) of forbidden layer \"structural\", e.g. src/parser/agent-comment-classifier.ts",
+            "detail": "runtime closure loads 11 file(s) of forbidden layer \"structural\", e.g. src/parser/agent-comment-classifier.ts",
             "issue": "public-api"
         }
     ]

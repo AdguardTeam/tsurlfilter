@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'vitest';
 
+import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
+import { CapacityOverflowError } from '../../src/errors/capacity-overflow-error';
+import { MAX_TOKEN_CAPACITY } from '../../src/limits';
 import { CosmeticRuleSeparator } from '../../src/nodes';
 import { EMPTY, SPACE } from '../../src/utils/constants';
 import {
@@ -238,6 +241,47 @@ describe('CosmeticRuleSeparator', () => {
 
         expect(CosmeticRuleSeparatorUtils.find('example.com#{}#.ad')).toBeNull();
 
-        expect(CosmeticRuleSeparatorUtils.find('127.0.0.1 localhost ## comment')).toBeNull();
+        // Only `parseHostRules` makes this line a host rule with a comment
+        expect(CosmeticRuleSeparatorUtils.find('127.0.0.1 localhost ## comment')).toMatchObject(
+            <CosmeticRuleSeparatorFinderResult>{
+                separator: '##',
+                start: 20,
+                end: 22,
+            },
+        );
+    });
+
+    test('find reads a rule that has too many tokens for the parser', () => {
+        const rule = `example.com##${'a-'.repeat(MAX_TOKEN_CAPACITY)}`;
+
+        expect(() => new RuleParserPipeline().parse(rule)).toThrow(CapacityOverflowError);
+        expect(CosmeticRuleSeparatorUtils.find(rule)).toEqual({ separator: '##', start: 11, end: 13 });
+        expect(CosmeticRuleSeparatorUtils.find('a-'.repeat(MAX_TOKEN_CAPACITY))).toBeNull();
+    });
+
+    describe('findModifierListEnd', () => {
+        test.each([
+            ['[$path=/page]example.com##.ad', 12],
+            ['  [$path=/page]##.ad', 14],
+            ['[$path=/a]b]example.com##.ad', 11],
+            ['[$path=/page]/[ab]/##.ad', 12],
+            ['[$~path=/a]b##/]##.ad', 10],
+            ['[$path=/a]b.com,(=##.ad', 9],
+            // Only the regexp of a replacement goes on after its second `/`
+            ['[$replace=/]##a]##.ad', 11],
+            ['[$app=/[,replace=/]##a]##.ad', 18],
+            ['[$app=/p]/i]/##.ad', 8],
+            ['[$app=/p]/]x/,/a/,/b##.ad', 8],
+            ['[$path=/page', -1],
+            // The rule ends before a separator
+            ['[$path=/page]/[ab', -1],
+            ['[$path=/page][::1', -1],
+            ['[path=/page]##.ad', -1],
+            ['a$path=/page]##.ad', -1],
+            ['example.com##.ad[href="]"]', -1],
+            ['', -1],
+        ])('finds the end of the modifier list of %j', (rule, expected) => {
+            expect(CosmeticRuleSeparatorUtils.findModifierListEnd(rule)).toBe(expected);
+        });
     });
 });

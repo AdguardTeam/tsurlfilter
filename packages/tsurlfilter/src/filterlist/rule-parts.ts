@@ -1,84 +1,23 @@
-import isIp from 'is-ip';
-
-import { collectRegexValueRegions, isModifierListStart, type RegexValueRegion } from '@adguard/agtree/utils';
+import { splitHostRule } from '@adguard/agtree';
+import {
+    collectRegexValueRegions,
+    CosmeticRuleSeparatorUtils,
+    findNetworkRuleSeparatorIndex,
+    isModifierListStart,
+    type RegexValueRegion,
+} from '@adguard/agtree/utils';
 
 import {
-    CLOSE_SQUARE,
     COMMA,
     ESCAPE,
     OPEN_SQUARE,
     SPACE,
     TAB,
 } from '../common/constants';
-import {
-    findNextNonWhitespace,
-    findNextWhitespace,
-    findPrevNonWhitespace,
-    hasWhitespace,
-} from '../utils/string-utils';
+import { SimpleRegex } from '../rules/simple-regex';
+import { findNextNonWhitespace, findPrevNonWhitespace } from '../utils/string-utils';
 
-const NETWORK_RULE_SEPARATOR = '$';
 const MODIFIER_ASSIGN = '=';
-
-/**
- * Finds the index of the last unescaped `$` option separator in a network rule
- * that is not inside a regex literal (e.g.
- * `example.org^$removeparam=/regex$/`, `$replace=/a$b/good/`,
- * `$replace=/(a)/$1/`).
- *
- * Regex value regions are collected once, then a single backward pass picks
- * the separator. A `$` is skipped if:
- * - It cannot start a modifier list (`$/`, `$|`, `$)`, or the end of the
- *   rule).
- * - It is preceded by `\` (escaped `$` inside a regex).
- * - It falls inside a `=/…/` regex value region (including
- *   `$replace` replacement strings like `$1`).
- *
- * @param rule Network rule text.
- * @param ruleEnd Exclusive end of the rule range. Defaults to `rule.length`.
- *
- * @returns The separator index, or `-1` if there is none.
- */
-const findNetworkRuleSeparatorIndex = (rule: string, ruleEnd: number = rule.length): number => {
-    let regions: readonly RegexValueRegion[] | null = null;
-    let regionIndex = -1;
-
-    for (let i = ruleEnd - 1; i >= 0; i -= 1) {
-        if (rule[i] !== NETWORK_RULE_SEPARATOR) {
-            continue;
-        }
-
-        // A `$` that cannot start a modifier list is a regex anchor or a
-        // literal character in the pattern (`$/`, `$|`, `$)`, `$b]`, etc.),
-        // never the separator. A `$` preceded by `\` is an escaped `$` inside
-        // a regex value (e.g. `$removeparam=/x\$y/`) and is never the
-        // separator.
-        if (!isModifierListStart(rule, i, ruleEnd) || rule[i - 1] === ESCAPE) {
-            continue;
-        }
-
-        if (regions === null) {
-            regions = collectRegexValueRegions(rule, 0, ruleEnd);
-            regionIndex = regions.length - 1;
-        }
-
-        // Regions are ascending, so walk the index down as `i` decreases.
-        while (regionIndex >= 0 && regions[regionIndex][0] > i) {
-            regionIndex -= 1;
-        }
-
-        if (regionIndex >= 0) {
-            const [start, end] = regions[regionIndex];
-            if (i >= start && i < end) {
-                continue;
-            }
-        }
-
-        return i;
-    }
-
-    return -1;
-};
 
 /**
  * Rule category.
@@ -319,6 +258,7 @@ const MIN_RULE_LENGTH = 4;
 
 const ADBLOCK_COMMENT_MARKER = '!';
 const HOST_COMMENT_MARKER = '#';
+const HASH_LINE_MARKER = '####';
 
 const NETWORK_RULE_ALLOWLIST_MARKER = '@@';
 const NETWORK_RULE_ALLOWLIST_MARKER_LENGTH = NETWORK_RULE_ALLOWLIST_MARKER.length;
@@ -330,9 +270,6 @@ const COSMETIC_SEPARATOR_OFFSET_MASK = (1 << 26) - 1; // 0x03FFFFFF (26 lowest b
 const COSMETIC_SEPARATOR_LEN_SHIFT = 26; // 3 bits
 const COSMETIC_SEPARATOR_TYPE_SHIFT = 29; // 2 bits
 const COSMETIC_SEPARATOR_ALLOW_SHIFT = 31; // 1 bit
-
-const DOMAIN_START_SHIFT = 16;
-const DOMAIN_END_MASK = 0xffff;
 
 /**
  * Encodes the offset, length, type, and allow flag into a single number.
@@ -351,6 +288,23 @@ const encodeSeparator = (offset: number, length: number, type: CosmeticRuleType,
         | ((type & 0x3) << COSMETIC_SEPARATOR_TYPE_SHIFT)
         | ((allow ? 1 : 0) << COSMETIC_SEPARATOR_ALLOW_SHIFT)
     );
+};
+
+/**
+ * Returns the type of the rules with a cosmetic separator.
+ *
+ * @param separator Cosmetic separator.
+ *
+ * @returns Type of the rule.
+ */
+const getCosmeticRuleType = (separator: string): CosmeticRuleType => {
+    if (separator.includes('%')) {
+        return CosmeticRuleType.JsInjectionRule;
+    }
+    if (!separator.startsWith('#')) {
+        return CosmeticRuleType.HtmlFilteringRule;
+    }
+    return separator.includes('$') ? CosmeticRuleType.CssInjectionRule : CosmeticRuleType.ElementHidingRule;
 };
 
 /**
@@ -401,7 +355,7 @@ const findHashmarkBasedCosmeticSeparator = (rule: string): number | null => {
 
     // eslint-disable-next-line no-cond-assign
     while ((i = rule.indexOf('#', i + 1)) !== -1) {
-        if (rule[i + 1] === '#' && rule[i - 1] !== SPACE) {
+        if (rule[i + 1] === '#') {
             // ##
             return encodeSeparator(i, 2, CosmeticRuleType.ElementHidingRule, false);
         }
@@ -428,7 +382,7 @@ const findHashmarkBasedCosmeticSeparator = (rule: string): number | null => {
         }
 
         if (rule[i + 1] === '@') {
-            if (rule[i + 2] === '#' && rule[i - 1] !== SPACE) {
+            if (rule[i + 2] === '#') {
                 // #@#
                 return encodeSeparator(i, 3, CosmeticRuleType.ElementHidingRule, true);
             }
@@ -461,84 +415,96 @@ const findHashmarkBasedCosmeticSeparator = (rule: string): number | null => {
 };
 
 /**
- * Encodes the start and end positions of domains.
+ * Checks a cosmetic separator with the search of the parser.
  *
- * @param start The start position of the domains.
- * @param end The end position of the domains.
+ * Separator characters can also be a part of a modifier value, a regexp domain or
+ * the body, e.g. in `[$path=/a|b##c/]example.com##.ad`, `/a##b/##.ad` or
+ * `example.com$$div[a="b##c"]`. This is possible only if a `/` or a `$` stands
+ * before them or they are escaped, so the slower search does not run for other
+ * rules.
  *
- * @returns The encoded domains value.
+ * @param rule Rule text.
+ * @param encoded Encoded separator that the fast search found.
+ *
+ * @returns Encoded separator, or `null` if the rule has none.
  */
-const encodeDomains = (start: number, end: number): number => {
-    return (start << DOMAIN_START_SHIFT) | end;
+const checkCosmeticSeparator = (rule: string, encoded: number): number | null => {
+    const offset = decodeSeparatorOffset(encoded);
+    if (rule[offset - 1] !== ESCAPE
+        && rule.lastIndexOf(SimpleRegex.MASK_REGEX_RULE, offset) === -1
+        && rule.lastIndexOf('$', offset - 1) === -1) {
+        return encoded;
+    }
+
+    const found = CosmeticRuleSeparatorUtils.find(rule);
+    if (found === null) {
+        return null;
+    }
+
+    return found.start === offset
+        ? encoded
+        : encodeSeparator(
+            found.start,
+            found.separator.length,
+            getCosmeticRuleType(found.separator),
+            CosmeticRuleSeparatorUtils.isException(found.separator),
+        );
 };
 
 /**
- * Decodes the start position of domains from an encoded domains value.
- *
- * @param value The encoded domains value.
- *
- * @returns The start position of the domains.
- */
-const decodeDomainsStart = (value: number): number => {
-    return value >> DOMAIN_START_SHIFT;
-};
-
-/**
- * Decodes the end position of domains from an encoded domains value.
- *
- * @param value The encoded domains value.
- *
- * @returns The end position of the domains.
- */
-const decodeDomainsEnd = (value: number): number => {
-    return value & DOMAIN_END_MASK;
-};
-
-/**
- * Extracts the start and end positions of domains from a modifier list.
+ * Finds the value of the `$domain` modifier in a modifier list.
  *
  * @param rule The rule containing the modifier list.
- * @param modifierListStart The start position of the modifier list.
+ * @param modifierListStart The start position of the modifier list, after the `$`.
  * @param modifiersEnd The end position of the modifiers.
  *
- * @returns The encoded domains value or `null` if no domains are found.
+ * @returns Start and end of the value, or `null` if the list has no `$domain`.
  */
-const extractDomainsFromModifierList = (
+const findDomainModifierValue = (
     rule: string,
     modifierListStart: number,
     modifiersEnd: number,
-): number | null => {
-    const start = rule.indexOf(DOMAIN_MODIFIER, modifierListStart);
-
-    if (start === -1) {
+): [start: number, end: number] | null => {
+    // Most rules have no `$domain`
+    const firstIndex = rule.indexOf(DOMAIN_MODIFIER, modifierListStart);
+    if (firstIndex === -1 || firstIndex >= modifiersEnd) {
         return null;
     }
 
-    let i = findNextNonWhitespace(rule, start + DOMAIN_MODIFIER_LENGTH, modifiersEnd);
-
-    if (rule[i] !== MODIFIER_ASSIGN) {
-        return null;
+    let regions: readonly RegexValueRegion[] = [];
+    if (rule.includes(SimpleRegex.MASK_REGEX_RULE, modifierListStart)) {
+        // The `$` tells the function that a modifier list starts
+        regions = collectRegexValueRegions(rule, modifierListStart - 1, modifiersEnd);
     }
 
-    i += 1;
+    let regionIndex = 0;
+    let start = modifierListStart;
+    while (start < modifiersEnd) {
+        const nameStart = findNextNonWhitespace(rule, start, modifiersEnd);
 
-    const valueStart = i;
-
-    i = findNextNonWhitespace(rule, i, modifiersEnd);
-
-    // find next unescaped comma or the end of the string
-    while (i < modifiersEnd) {
-        if (rule[i] === ESCAPE) {
-            i += 2;
-            continue;
+        // The modifier ends at the next unescaped comma that is not in a regexp
+        let end = nameStart;
+        while (end < modifiersEnd && rule[end] !== COMMA) {
+            if (end === regions[regionIndex]?.[0]) {
+                [, end] = regions[regionIndex];
+                regionIndex += 1;
+            } else {
+                end += rule[end] === ESCAPE ? 2 : 1;
+            }
         }
-        if (rule[i] === COMMA) {
-            break;
+        end = Math.min(end, modifiersEnd);
+
+        if (rule.startsWith(DOMAIN_MODIFIER, nameStart)) {
+            const assignIndex = findNextNonWhitespace(rule, nameStart + DOMAIN_MODIFIER_LENGTH, end);
+            if (rule[assignIndex] === MODIFIER_ASSIGN) {
+                return [assignIndex + 1, end];
+            }
         }
-        i += 1;
+
+        start = end + 1;
     }
 
-    return encodeDomains(valueStart, i);
+    return null;
 };
 
 /**
@@ -565,47 +531,27 @@ function buildCosmeticRuleParts(
 
     // handle cosmetic modifiers
     if (rule[realStart] === OPEN_SQUARE) {
-        // skip whitespace
-        let i = realStart + 1;
-        while (i < realEnd && (rule[i] === SPACE || rule[i] === TAB)) {
-            i += 1;
-        }
-
-        if (rule[i] !== '$') {
+        const listEnd = CosmeticRuleSeparatorUtils.findModifierListEnd(rule);
+        if (listEnd === -1) {
             // invalid rule
             return null;
         }
 
-        // find last unescaped ] from separator
-        let j = offset - 1;
-
-        while (j >= realStart) {
-            if (rule[j] === CLOSE_SQUARE && rule[j - 1] !== ESCAPE) {
-                break;
-            }
-            j -= 1;
-        }
-
-        if (j < realStart) {
-            return null;
-        }
-
-        const domain = extractDomainsFromModifierList(rule, i + 1, j);
+        const domain = findDomainModifierValue(rule, realStart + 2, listEnd);
 
         if (domain !== null) {
-            domainsStart = decodeDomainsStart(domain);
-            domainsEnd = decodeDomainsEnd(domain);
+            [domainsStart, domainsEnd] = domain;
         } else {
             // take the rest of the pattern as domains, skipping whitespace after ]
-            const restStart = findNextNonWhitespace(rule, j + 1, offset);
+            const restStart = findNextNonWhitespace(rule, listEnd + 1, offset);
             if (restStart < offset) {
                 domainsStart = restStart;
-                domainsEnd = offset;
+                domainsEnd = findPrevNonWhitespace(rule, offset);
             }
         }
     } else if (realStart < offset) {
         domainsStart = realStart;
-        domainsEnd = offset;
+        domainsEnd = findPrevNonWhitespace(rule, offset);
     }
 
     return {
@@ -625,7 +571,8 @@ function buildCosmeticRuleParts(
 }
 
 /**
- * Parses a host rule and returns its parts.
+ * Returns the parts of a host rule. The parser makes the decision, so that both
+ * read the same lines as host rules.
  *
  * @param rule The rule to parse.
  * @param realStart The start of the rule.
@@ -634,52 +581,18 @@ function buildCosmeticRuleParts(
  * @returns The rule parts or null if the rule is not a host rule.
  */
 function getHostRuleParts(rule: string, realStart: number, realEnd: number): HostRuleParts | null {
-    // rule end without comments, e.g. rule can be `example.com #comment` or `127.0.0.1 example.com #comment`
-    // but we can drop the comments in such rules
-    let endWithoutComment: number;
-
-    const hashMarkIndex = rule.indexOf(HOST_COMMENT_MARKER, realStart);
-    if (hashMarkIndex !== -1) {
-        endWithoutComment = findPrevNonWhitespace(rule, hashMarkIndex - 1);
-    } else {
-        endWithoutComment = realEnd;
-    }
-
-    const ipStart = realStart;
-    let ipEnd: number | undefined;
-
-    // if IP present, it should be the first part
-    const nextSpaceIndex = findNextWhitespace(rule, realStart);
-    if (nextSpaceIndex === -1) {
-        ipEnd = endWithoutComment;
-    } else {
-        ipEnd = nextSpaceIndex;
-    }
-
-    const firstPart = rule.slice(ipStart, ipEnd);
-    if (!isIp(firstPart)) {
-        // domains only syntax
-        return {
-            category: RuleCategory.Host,
-            domainsStart: realStart,
-            domainsEnd: endWithoutComment,
-            text: rule,
-        };
-    }
-
-    const domainsStart = findNextNonWhitespace(rule, nextSpaceIndex + 1, endWithoutComment);
-
-    if (ipStart !== undefined && domainsStart >= endWithoutComment) {
-        // invalid rule, because ip needs to be followed by domain(s)
+    const parts = splitHostRule(rule, realStart, realEnd);
+    if (parts === null) {
         return null;
     }
 
+    const { ip, hostnames } = parts;
+
     return {
         category: RuleCategory.Host,
-        domainsStart,
-        domainsEnd: endWithoutComment,
-        ipStart,
-        ipEnd,
+        domainsStart: hostnames[0].start,
+        domainsEnd: hostnames[hostnames.length - 1].end,
+        ...(ip && { ipStart: ip.start, ipEnd: ip.end }),
         text: rule,
     };
 }
@@ -708,8 +621,12 @@ export function getRuleParts(rule: string, ignoreCosmetics = false, ignoreHosts 
     const realStart = findNextNonWhitespace(rule, 0, ruleLength);
     const realEnd = findPrevNonWhitespace(rule, ruleLength);
 
-    // Ignore comments
-    if (rule[realStart] === ADBLOCK_COMMENT_MARKER) {
+    // Ignore comments. As in the parser, `# …` and `####…` are comments even if they
+    // have a cosmetic separator, e.g. `# comment ## b`.
+    if (rule[realStart] === ADBLOCK_COMMENT_MARKER
+        || rule.startsWith(HASH_LINE_MARKER, realStart)
+        || (rule[realStart] === HOST_COMMENT_MARKER && [SPACE, TAB].includes(rule[realStart + 1]))
+    ) {
         return null;
     }
 
@@ -718,8 +635,19 @@ export function getRuleParts(rule: string, ignoreCosmetics = false, ignoreHosts 
         return null;
     }
 
+    // A comment of a host rule can contain any text, e.g. a cosmetic separator
+    if (!ignoreHosts) {
+        const hostRuleParts = getHostRuleParts(rule, realStart, realEnd);
+        if (hostRuleParts !== null) {
+            return hostRuleParts;
+        }
+    }
+
     // Try to find a hash-based cosmetic separator
     let cosmeticSeparator = findHashmarkBasedCosmeticSeparator(rule);
+    if (cosmeticSeparator !== null) {
+        cosmeticSeparator = checkCosmeticSeparator(rule, cosmeticSeparator);
+    }
 
     if (cosmeticSeparator !== null) {
         if (ignoreCosmetics) {
@@ -746,16 +674,6 @@ export function getRuleParts(rule: string, ignoreCosmetics = false, ignoreHosts 
         dollarCount += 1;
         lastDollarIndex = i;
 
-        // An escaped `$` is part of a regex value or the pattern, never a
-        // cosmetic separator: in `$removeparam=/^id\$$/` the `\$` plus the
-        // regex anchor form a `$$` that is not the HTML filtering separator
-        // (F-003). An unescaped `$$`/`$@$` is still read as the separator so
-        // this splitter keeps agreeing with the structural parser until
-        // F-019 (D-18) unifies the two.
-        if (i > realStart && rule[i - 1] === ESCAPE) {
-            continue;
-        }
-
         if (rule[i + 1] === '$') {
             // $$
             cosmeticSeparator = encodeSeparator(i, 2, CosmeticRuleType.HtmlFilteringRule, false);
@@ -768,6 +686,10 @@ export function getRuleParts(rule: string, ignoreCosmetics = false, ignoreHosts 
     }
 
     if (cosmeticSeparator !== null) {
+        cosmeticSeparator = checkCosmeticSeparator(rule, cosmeticSeparator);
+    }
+
+    if (cosmeticSeparator !== null) {
         if (ignoreCosmetics) {
             return null;
         }
@@ -776,11 +698,6 @@ export function getRuleParts(rule: string, ignoreCosmetics = false, ignoreHosts 
     }
 
     if (dollarCount === 0) {
-        if (!ignoreHosts && hasWhitespace(rule, realStart, realEnd)) {
-            // TODO (David): Handle domain-only host rules
-            return getHostRuleParts(rule, realStart, realEnd);
-        }
-
         const allowlist = rule.startsWith(NETWORK_RULE_ALLOWLIST_MARKER, realStart);
 
         // simple case, there are no modifiers
@@ -797,12 +714,15 @@ export function getRuleParts(rule: string, ignoreCosmetics = false, ignoreHosts 
     // - several `$` and a `/` after the last one (a regex value like
     //   `$replace=/a$b/good/`),
     // - the last `$` cannot start a modifier list (a regex anchor such as
-    //   `$/`, `$|`, `$)` and the end of the rule), or
-    // - the last `$` is an escaped `$` (`\$`), which is not a separator.
+    //   `$/`, `$|`, `$)` and the end of the rule),
+    // - the last `$` is an escaped `$` (`\$`), which is not a separator, or
+    // - the rule ends with a `/`, so the whole rule can be a regexp pattern
+    //   (`/a[$b,c]/`).
     if (
         (dollarCount > 1 && rule.indexOf('/', lastDollarIndex) !== -1)
         || !isModifierListStart(rule, lastDollarIndex, realEnd)
         || rule[lastDollarIndex - 1] === ESCAPE
+        || rule[realEnd - 1] === '/'
     ) {
         const separatorIndex = findNetworkRuleSeparatorIndex(rule, realEnd);
 
@@ -840,11 +760,10 @@ export function getRuleParts(rule: string, ignoreCosmetics = false, ignoreHosts 
         text: rule,
     };
 
-    const domains = extractDomainsFromModifierList(rule, modifierListStart, modifierListEnd);
+    const domains = findDomainModifierValue(rule, modifierListStart, modifierListEnd);
 
     if (domains) {
-        result.domainsStart = decodeDomainsStart(domains);
-        result.domainsEnd = decodeDomainsEnd(domains);
+        [result.domainsStart, result.domainsEnd] = domains;
     }
 
     return result;

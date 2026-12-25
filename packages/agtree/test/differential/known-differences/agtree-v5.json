@@ -1339,84 +1339,6 @@
             "changelog": "CHANGELOG.md#A `$` that does not start a valid modifier list stays in the network rule"
         },
         {
-            "id": "V5-D023",
-            "match": [
-                {
-                    "field": "accepted",
-                    "family": "network/network",
-                    "signature": "candidate-rejects: validator: replace: Value is invalid for the modifier: '…'",
-                    "inputPattern": "\\\\,document\\\\,domain=/\\^\\\\d\\{1\\\\\\\\,3\\}",
-                    "aspect": "canonical"
-                },
-                {
-                    "field": "net.modifiers",
-                    "family": "network/network",
-                    "signature": "value replace -,a}\\.\\a{a\\\\,a}\\.\\a{a\\\\,a+, candidate-only 3, candidate-only 3, candidate-only 3, candidate-only 3",
-                    "inputPattern": "\\\\,document\\\\,domain=/\\^\\\\d\\{1\\\\\\\\,3\\}",
-                    "aspect": "canonical"
-                },
-                {
-                    "field": "released.conversion.adg",
-                    "family": "network/network",
-                    "signature": "status unchanged->unchanged forms 1->1 -}\\$/+ -}\\.\\a{a\\\\+",
-                    "inputPattern": "\\\\,document\\\\,domain=/\\^\\\\d\\{1\\\\\\\\,3\\}",
-                    "aspect": "conversion"
-                },
-                {
-                    "field": "released.conversion.ubo",
-                    "family": "network/network",
-                    "signature": "status unchanged->unchanged forms 1->1 -}\\$/+ -}\\.\\a{a\\\\+",
-                    "inputPattern": "\\\\,document\\\\,domain=/\\^\\\\d\\{1\\\\\\\\,3\\}",
-                    "aspect": "conversion"
-                },
-                {
-                    "field": "released.facts",
-                    "family": "network/network",
-                    "signature": "-+\" -+\"a\":\" -+\"}} -+a\"}, -+{\"a\":a,\"a\":{\"a\":\"a\",\"a\": -\\\\$/+,\"a\":\"a -\\\\.\\\\+,\"a\":\"a",
-                    "inputPattern": "\\\\,document\\\\,domain=/\\^\\\\d\\{1\\\\\\\\,3\\}",
-                    "aspect": "facts"
-                },
-                {
-                    "field": "released.text",
-                    "family": "network/network",
-                    "signature": "-}\\$/+ -}\\.\\a{a\\\\+",
-                    "inputPattern": "\\\\,document\\\\,domain=/\\^\\\\d\\{1\\\\\\\\,3\\}",
-                    "aspect": "text"
-                }
-            ],
-            "class": "agtree-defect",
-            "explanation": "Text after a modifier name is dropped without an error when a comma after two backslashes splits a malformed value. The previous version keeps the complete value.",
-            "references": [
-                "library-defect",
-                "https://adguard.com/kb/general/ad-filtering/create-own-filters/#basic-rules-syntax"
-            ],
-            "justification": "AG-63802 reports the unexpected text as a syntax error.",
-            "regressionTest": "test/cases/upstream/released.cases.ts#net-modifier-text-001",
-            "count": {
-                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 6
-            },
-            "owner": "agtree",
-            "review": {
-                "before": "6.0.0"
-            },
-            "example": {
-                "input": "/^https?:\\/\\/\\d{1\\,3}\\.\\d{1\\,3}\\.\\d{1\\,3}\\.\\d{1\\,3}\\/.*(\\?|&)__cpo=aHR0c/$replace=/__Cpn.prototype.showAds = true;/__Cpn.prototype.showAds = false;/\\,document\\,domain=/^\\d{1\\\\,3}\\.\\d{1\\\\,3}\\.\\d{1\\\\,3}\\.\\d{1\\\\,3}\\$/",
-                "old": {
-                    "status": "unchanged",
-                    "forms": [
-                        "/^https?:\\/\\/\\d{1\\,3}\\.\\d{1\\,3}\\.\\d{1\\,3}\\.\\d{1\\,3}\\/.*(\\?|&)__cpo=aHR0c/$replace=/__Cpn.prototype.showAds = true;/__Cpn.prototype.showAds = false;/\\,document\\,domain=/^\\d{1\\\\,3}\\.\\d{1\\\\,3}\\.\\d{1\\\\,3}\\.\\d{1\\\\,3}\\$/"
-                    ]
-                },
-                "new": {
-                    "status": "unchanged",
-                    "forms": [
-                        "/^https?:\\/\\/\\d{1\\,3}\\.\\d{1\\,3}\\.\\d{1\\,3}\\.\\d{1\\,3}\\/.*(\\?|&)__cpo=aHR0c/$replace=/__Cpn.prototype.showAds = true;/__Cpn.prototype.showAds = false;/\\,document\\,domain=/^\\d{1\\\\,3,3,3,3"
-                    ]
-                }
-            },
-            "changelog": "CHANGELOG.md#The parser, generator and converter stack was rewritten around a zero-AST"
-        },
-        {
             "id": "V5-D024",
             "match": [
                 {
@@ -1790,6 +1712,94 @@
                 }
             },
             "changelog": "CHANGELOG.md#The modifier validator accepts more valid values, e.g. extension names in"
+        },
+        {
+            "id": "V5-D045",
+            "match": [
+                {
+                    "field": "accepted",
+                    "family": "network/network",
+                    "signature": "candidate-rejects: AdblockSyntaxError: Unexpected text after the modifier name",
+                    "inputPattern": "\\\\,document\\\\,domain=/\\^\\\\d",
+                    "aspect": "canonical"
+                },
+                {
+                    "field": "released.verdict",
+                    "family": "network/network",
+                    "signature": "accepted->rejected",
+                    "inputPattern": "\\\\,document\\\\,domain=/\\^\\\\d",
+                    "aspect": "verdict"
+                }
+            ],
+            "class": "reference-defect",
+            "explanation": "The $replace value ends at its last slash, and the text after it is an error. The previous version reads the text as a part of the value.",
+            "references": [
+                "https://adguard.com/kb/general/ad-filtering/create-own-filters/#replace-modifier"
+            ],
+            "justification": "The rule has escaped separators, so no product applies its modifiers.",
+            "regressionTest": "test/cases/upstream/released.cases.ts#net-modifier-text-001",
+            "count": {
+                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 3
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "7.0.0"
+            },
+            "example": {
+                "input": "/^https?:\\/\\/\\d{1\\,3}\\.\\d{1\\,3}\\.\\d{1\\,3}\\.\\d{1\\,3}\\/.*(\\?|&)__cpo=aHR0c/$replace=/__Cpn.prototype.showAds = true;/__Cpn.prototype.showAds = false;/\\,document\\,domain=/^\\d{1\\\\,3}\\.\\d{1\\\\,3}\\.\\d{1\\\\,3}\\.\\d{1\\\\,3}\\$/",
+                "old": "accepted",
+                "new": "rejected"
+            },
+            "changelog": "CHANGELOG.md#`$replace`, `$urltransform` and `$uritransform` values end at the correct `/`,"
+        },
+        {
+            "id": "V5-D053",
+            "match": [
+                {
+                    "field": "net.isRegex",
+                    "family": "network/network",
+                    "signature": "false->true",
+                    "inputPattern": "^(?:@@)?/.*/|^/[^$]*[$]",
+                    "aspect": "canonical"
+                },
+                {
+                    "field": "net.isRegex",
+                    "family": "network/network",
+                    "signature": "true->false",
+                    "inputPattern": "^(?:@@)?/.*/|^/[^$]*[$]",
+                    "aspect": "canonical"
+                }
+            ],
+            "class": "reference-defect",
+            "explanation": "A pattern is a regular expression when it starts and ends with an unescaped slash, also with slashes inside. The previous version uses other rules.",
+            "references": [
+                "https://adguard.com/kb/general/ad-filtering/create-own-filters/#regular-expressions-support"
+            ],
+            "justification": "The blocking engines use this definition.",
+            "regressionTest": "test/unit/released-differences.test.ts#a regex pattern with an unescaped inner slash has kind Regex",
+            "count": {
+                "fixtures@8899ddd89e88999bb5b95023edb706feac0ea336b017d6e9cfb36e8a79775d1d": 2,
+                "fixtures@a706fcceb34cec72a10d0dc4939f5f32fa68d200bbe5e2389dc744a1a1b8b595": 34,
+                "mutants@75f94b0712350eb35bf3b391077feb959f471105f50ff63be5b608fb7424aa3b": 2,
+                "mutants@89e0dc041c36302bb1aee8bf04d1c421e3c17afc44f4811e5cfe0bc2eda3c336": 32,
+                "padding@2fbf56bf06a17916f98d2f700a5b0f161d140f919b0526a33c23071261cd0d8a": 2,
+                "padding@e52f8c1624cdf4f14ae8b50ecdac59e512b9cd5f823e7cb3b909f48e9c8c6a59": 34
+            },
+            "owner": "agtree",
+            "review": {
+                "before": "7.0.0"
+            },
+            "example": {
+                "input": "/links/popad$popup",
+                "old": {
+                    "verdict": "accepted",
+                    "type": "NetworkRule"
+                },
+                "new": {
+                    "accepted": true
+                }
+            },
+            "changelog": "CHANGELOG.md#A value whose closing slash is escaped, e.g. `/a\\/`, is no longer treated as"
         }
     ]
 }

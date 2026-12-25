@@ -5,6 +5,8 @@ import {
     test,
 } from 'vitest';
 
+import { RegExpUtils, RuleParserPipeline, ValueKind } from '@adguard/agtree';
+
 import { SimpleRegex } from '../../src/rules/simple-regex';
 
 describe('SimpleRegex.patternToRegexp', () => {
@@ -352,5 +354,28 @@ describe('SimpleRegex.isRegexPattern', () => {
         // The bare delimiters are not regexp literals
         expect(SimpleRegex.isRegexPattern('/')).toBe(false);
         expect(SimpleRegex.isRegexPattern('//')).toBe(false);
+    });
+
+    it.each([
+        '/ads/',
+        '/ads/banner/',
+        '///',
+        '/a\\\\/',
+        '/a\\/b/',
+        '/',
+        '//',
+        '/a\\/',
+        '/\\/',
+        '/a\\\\\\/',
+        '/ads/banner',
+        '/ads/i',
+        '||example.com/',
+    ])('agrees with AGTree about %s', (pattern) => {
+        const rule = new RuleParserPipeline().parse(pattern);
+
+        expect(RegExpUtils.isRegexPattern(pattern)).toBe(SimpleRegex.isRegexPattern(pattern));
+        expect(rule).toMatchObject({
+            pattern: { kind: SimpleRegex.isRegexPattern(pattern) ? ValueKind.Regex : ValueKind.Pattern },
+        });
     });
 });

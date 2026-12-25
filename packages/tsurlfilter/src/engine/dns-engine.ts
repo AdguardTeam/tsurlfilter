@@ -93,7 +93,7 @@ export class DnsEngine {
             return result;
         }
 
-        const hash = fastHash(hostname);
+        const hash = fastHash(hostname.toLowerCase());
         const rulesIndexes = this.lookupTable.get(hash);
         if (rulesIndexes) {
             for (let j = 0; j < rulesIndexes.length; j += 1) {

@@ -21,11 +21,17 @@ export interface ComplexityShape {
     quadraticMetric?: QuadraticMetric;
 
     /**
-     * Creates one rule whose length grows linearly with n.
+     * Whether the input is a filter list with n lines. It is parsed only as a
+     * list, with host rules.
+     */
+    isList?: boolean;
+
+    /**
+     * Creates one rule, or a list, whose length grows linearly with n.
      *
      * @param n Repetition count.
      *
-     * @returns Rule source text.
+     * @returns Source text.
      */
     generate: (n: number) => string;
 }
@@ -33,7 +39,7 @@ export interface ComplexityShape {
 const repeat = (text: string, n: number): string => text.repeat(n);
 
 /**
- * Eighteen shapes that must stay linear and three known quadratic shapes.
+ * Shapes that must stay linear, and three known quadratic shapes.
  */
 export const COMPLEXITY_SHAPES: readonly ComplexityShape[] = [
     {
@@ -45,6 +51,58 @@ export const COMPLEXITY_SHAPES: readonly ComplexityShape[] = [
         id: 'path-header-scan',
         quadraticMetric: QuadraticMetric.Steps,
         generate: (n) => `[$path=${repeat('/[', n)}]a.com##.ad`,
+    },
+    {
+        id: 'path-header-list-scan',
+        generate: (n) => `[$path=${repeat('/[|', n)}]a.com##.ad`,
+    },
+    {
+        id: 'path-header-list-classes-with-slash',
+        generate: (n) => `[$path=${repeat('/[/|', n)}]a.com##.ad`,
+    },
+    {
+        id: 'path-header-list-mixed-classes',
+        generate: (n) => `[$path=${repeat('/\\[/|/[/|', n)}]a.com##.ad`,
+    },
+    {
+        id: 'path-header-list-closed-classes',
+        generate: (n) => `[$path=${repeat('/[/]x|', n)}]a.com##.ad`,
+    },
+    {
+        id: 'header-modifiers-with-classes',
+        generate: (n) => `[$${repeat('path=/[/,header=a:/[/,replace=/[/,', n)}]a.com##.ad`,
+    },
+    {
+        id: 'path-header-list-separators',
+        generate: (n) => `[$path=${repeat('/a]b##c|', n)}]a.com##.ad`,
+    },
+    {
+        id: 'path-header-list-regexp-domains',
+        generate: (n) => `[$path=${repeat('/a]/,|', n)}]a.com##.ad`,
+    },
+    {
+        id: 'path-header-list-domains',
+        generate: (n) => `[$path=/a${repeat(']b,c', n)}]/]a.com##.ad`,
+    },
+    {
+        id: 'path-header-list-domains-with-classes',
+        generate: (n) => `[$path=${repeat('/a]/[/,b]/|', n)}]a.com##.ad`,
+    },
+    {
+        id: 'path-header-list-classes-after-end',
+        generate: (n) => `[$path=/p]/${repeat('[a]/', n)}]a.com##.ad`,
+    },
+    {
+        id: 'path-header-list-domains-with-closed-classes',
+        generate: (n) => `[$path=/p]${repeat('/[x]/,', n)}(a##.ad`,
+    },
+    {
+        id: 'replace-header-separators',
+        generate: (n) => `[$${repeat('replace=/a/b##c]/,', n)}path=/a]a.com##.ad`,
+    },
+    {
+        id: 'app-header-list-shared-regexp-end',
+        generate: (n) => `[$${repeat('app=/[,', n)}app=/]/]/ ,##.ad`,
     },
     {
         id: 'scriptlet-escaped-quotes',
@@ -70,6 +128,54 @@ export const COMPLEXITY_SHAPES: readonly ComplexityShape[] = [
     {
         id: 'network-regex-values',
         generate: (n) => `||a.com^$${repeat('removeparam=/a$/,', n)}script`,
+    },
+    {
+        id: 'network-regex-values-with-separators',
+        generate: (n) => `||a.com^$${repeat('a=/a##b/,', n)}script`,
+    },
+    {
+        id: 'network-regex-list-with-separators',
+        generate: (n) => `||a.com^$domain=${repeat('/a##b/|', n)}b.com`,
+    },
+    {
+        id: 'network-regex-list-unclosed-classes',
+        generate: (n) => `||a.com^$domain=${repeat('/[a/|', n)}b.com`,
+    },
+    {
+        id: 'network-regex-values-unclosed-classes',
+        generate: (n) => `||a.com^$${repeat('removeparam=/[a,', n)}script`,
+    },
+    {
+        id: 'network-regex-values-late-class-end',
+        generate: (n) => `||a.com^$${repeat('a=/[x##y/,', n)}b=]/x`,
+    },
+    {
+        id: 'network-regex-values-late-flags',
+        generate: (n) => `||a.com^$${repeat('a=/[x,', n)}]/${repeat('g', n)}x`,
+    },
+    {
+        id: 'network-replace-unclosed-classes',
+        generate: (n) => `||a.com^$${repeat('replace=/[/a/,', n)}script`,
+    },
+    {
+        id: 'network-regex-list-class-with-slash',
+        generate: (n) => `||a.com^$domain=${repeat('/[/|a,b=', n)}c`,
+    },
+    {
+        id: 'network-regex-steps-spaces',
+        generate: (n) => `||a.com^$urlskip=/a/${repeat(' ', n)}+https`,
+    },
+    {
+        id: 'network-regex-steps',
+        generate: (n) => `||a.com^$urlskip=${repeat('/a##b,c/ /[a/ ', n)}+https`,
+    },
+    {
+        id: 'cosmetic-regex-domains-with-separators',
+        generate: (n) => `${repeat('/a##b/,', n)}b.com##.x`,
+    },
+    {
+        id: 'cosmetic-regex-domains-with-flags',
+        generate: (n) => `${repeat('/a##b/i ,', n)}b.com##.x`,
     },
     {
         id: 'network-regex-looking-pattern',
@@ -122,5 +228,60 @@ export const COMPLEXITY_SHAPES: readonly ComplexityShape[] = [
     {
         id: 'matches-path-balanced',
         generate: (n) => `a.com##div:matches-path(/${repeat('[a]', n)}/)`,
+    },
+    {
+        id: 'list-of-host-rules',
+        isList: true,
+        generate: (n) => repeat('0.0.0.0 a.com b.com\n', n),
+    },
+    {
+        id: 'list-of-hostnames',
+        isList: true,
+        generate: (n) => repeat('a.com\n', n),
+    },
+    {
+        id: 'list-of-host-rules-with-comments',
+        isList: true,
+        generate: (n) => repeat('0.0.0.0 a.com # b\n', n),
+    },
+    {
+        id: 'list-of-network-rules',
+        isList: true,
+        generate: (n) => repeat('||a.com^$removeparam=/a/,domain=b.com|/c/\n', n),
+    },
+    {
+        id: 'list-of-patterns',
+        isList: true,
+        generate: (n) => repeat('/ads/a_\n', n),
+    },
+    {
+        id: 'list-of-cosmetic-rules',
+        isList: true,
+        generate: (n) => repeat('a.com##.ad\n[$path=/a]b.com##.ad\n', n),
+    },
+    {
+        id: 'list-of-injections',
+        isList: true,
+        generate: (n) => repeat("a.com#%#//scriptlet('a', 'b')\na.com#$#a { b: c }\na.com##+js(a, b)\n", n),
+    },
+    {
+        id: 'list-of-html-rules',
+        isList: true,
+        generate: (n) => repeat('a.com$$div[a="b"]\na.com##^div\n', n),
+    },
+    {
+        id: 'list-of-comments',
+        isList: true,
+        generate: (n) => repeat('! a\n! Title: b\n!#if (adguard)\n!#endif\n!+ NOT_OPTIMIZED\n[Adblock Plus 2.0]\n', n),
+    },
+    {
+        id: 'list-of-invalid-rules',
+        isList: true,
+        generate: (n) => repeat('||a.com^$a=\n#%#//scriptlet(\n', n),
+    },
+    {
+        id: 'list-of-empty-lines',
+        isList: true,
+        generate: (n) => repeat(' \n\r\n', n),
     },
 ] as const;

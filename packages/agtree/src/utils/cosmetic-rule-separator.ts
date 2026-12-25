@@ -2,9 +2,61 @@
  * @file Cosmetic rule separator finder and categorizer.
  */
 
+import { MAX_TOKEN_CAPACITY } from '../limits';
 import { CosmeticRuleSeparator } from '../nodes';
+import {
+    createParserContext,
+    initParserContext,
+    resetCtxData,
+    skipWs,
+    tokenStart,
+} from '../parser/context';
+import { cosmeticSepStartIndex, cosmeticSepTokenCount } from '../parser/cosmetic-separator';
+import { findAdgModifierListEnd, hasAdgModifierList } from '../parser/misc/modifier-list-end';
+import { findRuleSeparator } from '../parser/rule-separator';
+import { Tokenizer } from '../tokenizer/tokenizer';
 
-import { AT_SIGN, SPACE } from './constants';
+import { AT_SIGN } from './constants';
+
+/**
+ * Initial number of tokens that the shared buffers hold.
+ */
+const TOKEN_CAPACITY = 1024;
+
+/**
+ * Tokenizer and context of {@link CosmeticRuleSeparatorUtils}, so a call
+ * does not create new buffers. No other code uses them, and the search never
+ * calls back, so it is safe to call it while another rule is being parsed.
+ */
+const tokenizer = new Tokenizer(TOKEN_CAPACITY);
+const ctx = createParserContext(TOKEN_CAPACITY, 0, 0, 0);
+
+/**
+ * Splits a rule into tokens and calls a function that reads them from the shared
+ * context.
+ *
+ * @param rule Rule text.
+ * @param callback Function that gets the number of tokens.
+ *
+ * @returns Result of the function.
+ */
+function read<T>(rule: string, callback: (tokenCount: number) => T): T {
+    try {
+        // The parser rejects a rule with more tokens, but the search does not.
+        // A rule never has more tokens than characters.
+        if (rule.length > MAX_TOKEN_CAPACITY) {
+            tokenizer.growCapacity(rule.length);
+        }
+
+        const tokenCount = tokenizer.tokenizeRange(rule);
+        initParserContext(ctx, rule, tokenizer);
+        return callback(tokenCount);
+    } finally {
+        // Do not keep the rule or the buffers of a long rule
+        tokenizer.reset();
+        resetCtxData(ctx, 0, 0, 0, tokenizer);
+    }
+}
 
 export interface CosmeticRuleSeparatorFinderResult {
     /**
@@ -56,104 +108,50 @@ export class CosmeticRuleSeparatorUtils {
     }
 
     /**
-     * Looks for the cosmetic rule separator in the rule. This is a simplified version that
-     * masks the recursive function.
+     * Finds the cosmetic separator of a rule.
      *
-     * @param rule Raw rule.
+     * The parser uses the same search. Separator characters in an AdGuard
+     * modifier list, in a regexp domain or in the regexp value of a network
+     * rule modifier do not count, e.g. in `||example.com^$removeparam=/a##b/`.
      *
-     * @returns Separator result or null if no separator was found.
+     * @param rule Rule text.
+     *
+     * @returns The separator and its position, or `null` if the rule has none.
      */
     public static find(rule: string): CosmeticRuleSeparatorFinderResult | null {
-        /**
-         * Helper function to create results of the `find` method.
-         *
-         * @param start Start position.
-         * @param separator Separator type.
-         *
-         * @returns Cosmetic rule separator node.
-         */
-        // eslint-disable-next-line max-len
-        function createResult(start: number, separator: CosmeticRuleSeparator): CosmeticRuleSeparatorFinderResult {
-            return {
-                separator,
-                start,
-                end: start + separator.length,
-            };
-        }
-
-        for (let i = 0; i < rule.length; i += 1) {
-            if (rule[i] === '#') {
-                if (rule[i + 1] === '#' && rule[i - 1] !== SPACE) {
-                    // ##
-                    return createResult(i, CosmeticRuleSeparator.ElementHiding);
-                }
-
-                if (rule[i + 1] === '?' && rule[i + 2] === '#') {
-                    // #?#
-                    return createResult(i, CosmeticRuleSeparator.ExtendedElementHiding);
-                }
-
-                if (rule[i + 1] === '%' && rule[i + 2] === '#') {
-                    // #%#
-                    return createResult(i, CosmeticRuleSeparator.AdgJsInjection);
-                }
-
-                if (rule[i + 1] === '$') {
-                    if (rule[i + 2] === '#') {
-                        // #$#
-                        return createResult(i, CosmeticRuleSeparator.AdgCssInjection);
-                    }
-
-                    if (rule[i + 2] === '?' && rule[i + 3] === '#') {
-                        // #$?#
-                        return createResult(i, CosmeticRuleSeparator.AdgExtendedCssInjection);
-                    }
-                }
-
-                // Exceptions
-                if (rule[i + 1] === '@') {
-                    if (rule[i + 2] === '#' && rule[i - 1] !== SPACE) {
-                        // #@#
-                        return createResult(i, CosmeticRuleSeparator.ElementHidingException);
-                    }
-
-                    if (rule[i + 2] === '?' && rule[i + 3] === '#') {
-                        // #@?#
-                        return createResult(i, CosmeticRuleSeparator.ExtendedElementHidingException);
-                    }
-
-                    if (rule[i + 2] === '%' && rule[i + 3] === '#') {
-                        // #@%#
-                        return createResult(i, CosmeticRuleSeparator.AdgJsInjectionException);
-                    }
-
-                    if (rule[i + 2] === '$') {
-                        if (rule[i + 3] === '#') {
-                            // #@$#
-                            return createResult(i, CosmeticRuleSeparator.AdgCssInjectionException);
-                        }
-
-                        if (rule[i + 3] === '?' && rule[i + 4] === '#') {
-                            // #@$?#
-                            return createResult(i, CosmeticRuleSeparator.AdgExtendedCssInjectionException);
-                        }
-                    }
-                }
+        return read(rule, (tokenCount) => {
+            const packed = findRuleSeparator(ctx, skipWs(ctx, 0, tokenCount), tokenCount);
+            if (packed === -1) {
+                return null;
             }
 
-            if (rule[i] === '$') {
-                if (rule[i + 1] === '$') {
-                    // $$
-                    return createResult(i, CosmeticRuleSeparator.AdgHtmlFiltering);
-                }
+            const startTi = cosmeticSepStartIndex(packed);
+            const start = tokenStart(ctx, startTi);
+            const end = ctx.ends[startTi + cosmeticSepTokenCount(packed) - 1];
+            return { separator: rule.slice(start, end) as CosmeticRuleSeparator, start, end };
+        });
+    }
 
-                if (rule[i + 1] === '@' && rule[i + 2] === '$') {
-                    // $@$
-                    return createResult(i, CosmeticRuleSeparator.AdgHtmlFilteringException);
-                }
+    /**
+     * Finds the end of the AdGuard modifier list of a cosmetic rule.
+     *
+     * The parser uses the same search. A `]` can also be a part of a modifier value
+     * or of a domain, e.g. in `[$path=/page]/[ab]/##.ad`.
+     *
+     * @param rule Rule text.
+     *
+     * @returns Position of the `]` that closes the list, or `-1` if the rule does
+     * not start with a modifier list or the list is not closed.
+     */
+    public static findModifierListEnd(rule: string): number {
+        return read(rule, (tokenCount) => {
+            const startTi = skipWs(ctx, 0, tokenCount);
+            if (!hasAdgModifierList(ctx, startTi, tokenCount)) {
+                return -1;
             }
-        }
 
-        return null;
+            const endTi = findAdgModifierListEnd(ctx, startTi + 2, tokenCount);
+            return endTi === -1 ? -1 : tokenStart(ctx, endTi);
+        });
     }
 }

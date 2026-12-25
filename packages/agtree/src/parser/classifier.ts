@@ -19,7 +19,8 @@ import { TokenType } from '../tokenizer/token-types';
 import { AgentCommentClassifier } from './agent-comment-classifier';
 import type { ParserContext } from './context';
 import { skipWs } from './context';
-import { cosmeticSepStartIndex, cosmeticSepTokenCount, findCosmeticSeparator } from './cosmetic-separator';
+import { cosmeticSepStartIndex, cosmeticSepTokenCount } from './cosmetic-separator';
+import { findRuleSeparator } from './rule-separator';
 
 // Regular (non-const) enum so `RuleKind.Network` is usable as a runtime value
 // by consumers that compile with `isolatedModules`. A `const enum` only emits
@@ -72,7 +73,7 @@ export class RuleClassifier {
 
         // 2. Cosmetic separator scan (must happen before the #-comment check so
         //    that ## / #@# / … are correctly classified as cosmetic, not comment)
-        const sep = findCosmeticSeparator(types, endTi, startTi);
+        const sep = findRuleSeparator(ctx, ti, endTi);
 
         if (sep !== -1) {
             // Host-style (#-started) rules require a valid selector after the

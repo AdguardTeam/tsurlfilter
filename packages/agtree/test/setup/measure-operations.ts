@@ -24,6 +24,77 @@ export function measureOperations(run: () => void, tolerateErrors = true): numbe
 }
 
 /**
+ * Native search method that is replaced during a measurement.
+ */
+type SearchMethod = (this: ArrayLike<unknown>, ...args: unknown[]) => unknown;
+
+/**
+ * Object whose search methods are replaced.
+ */
+type SearchTarget = Record<string, SearchMethod>;
+
+const TYPED_ARRAY_PROTOTYPE = Object.getPrototypeOf(Uint8Array.prototype) as unknown as SearchTarget;
+const STRING_PROTOTYPE = String.prototype as unknown as SearchTarget;
+
+/**
+ * Calls a function and counts the items that native searches read. The step
+ * counter does not see them, because the loops are inside of the engine.
+ *
+ * @param run Operation to measure.
+ *
+ * @returns Number of characters and typed array items read by `indexOf`,
+ * `lastIndexOf` and `includes`.
+ */
+export function measureNativeSearches(run: () => void): number {
+    let count = 0;
+    const restore: (() => void)[] = [];
+
+    const replace = (
+        target: SearchTarget,
+        name: string,
+        getCount: (length: number, from: unknown, result: unknown) => number,
+        // `includes` does not tell the position, so the count needs another search
+        getResult = target[name],
+    ): void => {
+        const original = target[name];
+        Object.defineProperty(target, name, {
+            configurable: true,
+            writable: true,
+            value(this: ArrayLike<unknown>, ...args: unknown[]): unknown {
+                count += getCount(this.length, args[1], getResult.apply(this, args));
+                return original.apply(this, args);
+            },
+        });
+        restore.push(() => {
+            Object.defineProperty(target, name, { configurable: true, writable: true, value: original });
+        });
+    };
+
+    const countForward = (length: number, from: unknown, result: unknown): number => {
+        const start = Math.min(Math.max(Number(from ?? 0), 0), length);
+        return (result === -1 ? length : Number(result)) - start;
+    };
+    const countBackward = (length: number, from: unknown, result: unknown): number => {
+        const start = Math.max(Math.min(Number(from ?? length), length), 0);
+        return Math.max(start - Math.max(Number(result), 0), 0);
+    };
+
+    for (const target of [STRING_PROTOTYPE, TYPED_ARRAY_PROTOTYPE]) {
+        replace(target, 'includes', countForward, target.indexOf);
+        replace(target, 'indexOf', countForward);
+        replace(target, 'lastIndexOf', countBackward);
+    }
+
+    try {
+        run();
+    } finally {
+        restore.forEach((callback) => callback());
+    }
+
+    return count;
+}
+
+/**
  * Calculates the two growth exponents for three operation counts.
  *
  * @param counts Counts at n, 2n, and 4n.

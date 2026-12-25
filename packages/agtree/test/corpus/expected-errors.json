@@ -4552,8 +4552,41 @@
     "reason": "Seeded syntax mutation rejection"
   },
   {
+    "id": "mutation:1368:insert-,",
+    "sha256": "becf0f5317a2ca2923b25ffe6297c2c4e06e786ef56375cc512022d006950f1c",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
     "id": "mutation:1368:insert-\"",
     "sha256": "4bd0978e73642c9a94d1b6d3cf35c823b0448f62aa582528ee9f719ff53830f9",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:1368:insert-$",
+    "sha256": "c1cb26dd6603c4cb02707d6684f634aae4e86bf9a035241594e92b0ec122a9f4",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:1368:insert-extra",
+    "sha256": "3a7ad4924d7eaca1cf35ca8c5061c59ed6054b313ec0edbac61fac53fdcd3b9b",
     "options": [
       "bodies",
       "bodies-locations",
@@ -33862,6 +33895,39 @@
     "reason": "Seeded syntax mutation rejection"
   },
   {
+    "id": "mutation:3276:insert-,",
+    "sha256": "35bf4ec2a01cc0502c6e44bec4ac1cae6ec7acf6a6bb020358b1d1f5a04fba15",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:3276:insert-(",
+    "sha256": "482e7a565d960aa6d92874ba0ee801d45f288462b487b63f12cf81da649694f9",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:3276:insert-)",
+    "sha256": "8484dfb74760dc6294eb36057f255bb7f0c778795b72f0dc267c9b5a59ea0f82",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
     "id": "mutation:3276:insert-\\",
     "sha256": "7c7ee37079576acc312f4cea38592b47a9a6fd900f65d68a7c4baa7fdd392948",
     "options": [
@@ -33961,6 +34027,17 @@
     "reason": "Seeded syntax mutation rejection"
   },
   {
+    "id": "mutation:3311:insert-#",
+    "sha256": "3469ff30a03f47052a03053ae25f1cb79b9dcd35550332d69f165c30c1a547fe",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
     "id": "mutation:3342:insert-,",
     "sha256": "f2fab7249ef93f25491c0f0d312d2d460485fb8d6286b2b11384713565edd6bc",
     "options": [
@@ -33985,6 +34062,28 @@
   {
     "id": "mutation:3354:duplicate-segment",
     "sha256": "154e7ed745d4acadc224d57ae0f6c0c49d525de3788e657441ac8fb23e4bad41",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:3355:insert-\\",
+    "sha256": "21d0e444643288b6b0739bc35be63d183b2455fce7741318354f4c553a38a757",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:3355:insert-$",
+    "sha256": "553eaae7e3d7fecfddaba54b4a58e6e101641389a829ba9a44741ec426b46793",
     "options": [
       "bodies",
       "bodies-locations",
@@ -34190,6 +34289,17 @@
     "reason": "Seeded syntax mutation rejection"
   },
   {
+    "id": "mutation:3457:insert-(",
+    "sha256": "3c8a145e46f70b4a8320c1bf2a3a2c19883ea00920e46a3915a3d30949879b2e",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
     "id": "mutation:3457:insert-)",
     "sha256": "13b137560f574a29c2cb64b2a0cd935d126d31d78449679140c14dea45067a54",
     "options": [
@@ -34245,8 +34355,30 @@
     "reason": "Seeded syntax mutation rejection"
   },
   {
+    "id": "mutation:3488:insert-#",
+    "sha256": "ae3e6bd22d76d7ca32f0b487c001e814c58c9269a5b614b860441a8fb7350e46",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
     "id": "mutation:3488:insert-extra",
     "sha256": "fe7c266d1f960d4c2538141dcc995aedc6b7c3e503a5242fa93390e629c90608",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:3498:insert-,",
+    "sha256": "82c202fab90f84849ea9ee0b59836c3c8e5de290217a3c04db65e58330c1eeff",
     "options": [
       "bodies",
       "bodies-locations",
@@ -34291,6 +34423,17 @@
   {
     "id": "mutation:3521:insert-$",
     "sha256": "7724d2b5a786b112b1dec9ee01afc02fde9bf869a5829102f61a6be199ab3cdf",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:3524:insert-,",
+    "sha256": "c230fa515a2b6386a85c2895d9564894fb5f65c625258433389c369aa37820ba",
     "options": [
       "bodies",
       "bodies-locations",
@@ -34498,6 +34641,17 @@
     "reason": "Seeded syntax mutation rejection"
   },
   {
+    "id": "mutation:3594:insert-)",
+    "sha256": "d092b282691e0bdfc05547f1595b689e25b6077d2f55c82b816d12e669971603",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
     "id": "mutation:3600:insert-\"",
     "sha256": "fbbf31cd8822449a591673fcb683ceb5c928cde6baf85b749c6fd671220d0b64",
     "options": [
@@ -34575,6 +34729,17 @@
     "reason": "Seeded syntax mutation rejection"
   },
   {
+    "id": "mutation:3620:insert-\"",
+    "sha256": "7c4245bc98fe23288ccf36200f431e9772891a290691a758feeb9fa30f62c313",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
     "id": "mutation:3620:insert-(",
     "sha256": "d0b66bcc7b6eb5e24081427097e4e373caa35d4c23f5c23a14f6a21b53519939",
     "options": [
@@ -34586,8 +34751,52 @@
     "reason": "Seeded syntax mutation rejection"
   },
   {
+    "id": "mutation:3620:insert-)",
+    "sha256": "ec575dac4b297e1222b7c148076eb6e2ae8fbe1bec8b26c95689febaa0cab0b6",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:3620:insert-\\",
+    "sha256": "ad5bccc815aff877525a1d0c3acac8caf94d3dc91b0a5721ad14413a7c6d8504",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:3620:insert-#",
+    "sha256": "22b5fb1779fa4ef56ff1dd89075456d95e5b5d0f470b391d1082cd733f4b0832",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
     "id": "mutation:3621:insert-,",
     "sha256": "4bd0d59de676c4ff7878fbf6f5bcaf3e5efa528c939f308abfee45b1473e58c2",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:3622:insert-\\",
+    "sha256": "de6650deecc65a1df12f0f494a24bfc84607f7fdc6aa19abbb24b3c4df220862",
     "options": [
       "bodies",
       "bodies-locations",
@@ -34621,6 +34830,17 @@
   {
     "id": "mutation:3633:truncate-tail",
     "sha256": "4dee94312e87c95e9fafc944a6e921c6b56400afee78fbee9c314b5d3c911f58",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:3638:insert-,",
+    "sha256": "993c7c3278f8b74b17dfeb6a0fbef480852f103c35a07bd95bb0ef4d85d37885",
     "options": [
       "bodies",
       "bodies-locations",
@@ -34676,6 +34896,17 @@
   {
     "id": "mutation:3658:insert-,",
     "sha256": "b786e716df6a68994472d391cac56f456a05f223d39411d4551098a29ded18b5",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:3660:insert-,",
+    "sha256": "604a482aaa2b599eee38d0ff36dda7731063f7d065eb40a89fd4b15d5f8fd6a4",
     "options": [
       "bodies",
       "bodies-locations",
@@ -34927,6 +35158,72 @@
     "reason": "Seeded syntax mutation rejection"
   },
   {
+    "id": "mutation:3813:insert-,",
+    "sha256": "a4ba0da4231c5b829f387a64bd54f7c5914165f3662d897d509b46fa7d389f74",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:3822:insert-,",
+    "sha256": "388eeb1c8341453004c1e57ffeaf936f19362a0e146e73ce7e3f3020323295d6",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:3822:insert-)",
+    "sha256": "f1510286b1b92d006d55570303e7fef811f9d60f21a2e345cd225cf4d48f8929",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:3822:insert-#",
+    "sha256": "d2eccc8ba8e38205d2c98d711b97f06010abdfdd4682d50f88957b07975fde13",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:3828:insert-,",
+    "sha256": "7ddc783e9b74d5bbedc3c27925d32f785abf220963d8a1544dc26b735b89ff36",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:3828:insert-\"",
+    "sha256": "939979cfe0ee0a90a8f3d6691baab853ea12afc3615233f81b95fce386373399",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
     "id": "mutation:3837:duplicate-segment",
     "sha256": "5acd5288687d04233c3214aca7ffaecb38857bd0432867064fc7ea26f46045e4",
     "options": [
@@ -35015,6 +35312,17 @@
     "reason": "Seeded syntax mutation rejection"
   },
   {
+    "id": "mutation:3878:insert-,",
+    "sha256": "306f729a36a2c076a201e4e0d0b8468bcb6ecc2ac044d2d57df0696527ffdc1b",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
     "id": "mutation:3900:insert-,",
     "sha256": "2805f11c7f39328c011c36a6395aed520caa295574067d3697370f9164024030",
     "options": [
@@ -35061,6 +35369,17 @@
   {
     "id": "mutation:3902:insert-$",
     "sha256": "11a3d0f6dc4e13054043046b1975376ade2cc2085238a5da018a9c4510ea95a0",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:3905:insert-\"",
+    "sha256": "5f8e4b4f025278ad48a9463349a6e261375546c737c826df45c94e0ae492cdd1",
     "options": [
       "bodies",
       "bodies-locations",
@@ -35136,6 +35455,28 @@
     "reason": "Seeded syntax mutation rejection"
   },
   {
+    "id": "mutation:3933:insert-)",
+    "sha256": "b2dba9a944f5ebcde2dec0ea213c24e7e1bfa3f50bf893c489f4a4406c5b3d66",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:3933:insert-#",
+    "sha256": "b0d675a6d7da59c3f647bb612c8706b959a83db038f0b6ff38b0b128d0a1bccc",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
     "id": "mutation:3936:insert-,",
     "sha256": "300294660e9b9b626bf67c5bfd5755d79a608e3434ba6ad36647c8bc5de1ae6d",
     "options": [
@@ -35200,6 +35541,17 @@
     "reason": "Seeded syntax mutation rejection"
   },
   {
+    "id": "mutation:3945:insert-extra",
+    "sha256": "a61e7af16b1a20031db8b9fcc9f95bee3a1e040498443a1d8adc50b75347a216",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
     "id": "mutation:3953:insert-$",
     "sha256": "bb4c12ab001cf01d107478a1257740636dcf63cc5517f77f4169a3455924b8c7",
     "options": [
@@ -35213,6 +35565,17 @@
   {
     "id": "mutation:3965:insert-,",
     "sha256": "fb03cc4401fd64303fb00e613265bea9d9092095c7cccfb9389a0efe93b93527",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:3972:insert-,",
+    "sha256": "c88fe68f97b861e80e71d4f5570df3a4cfee5bcb6fc438366564accd063c7afb",
     "options": [
       "bodies",
       "bodies-locations",
@@ -35321,6 +35684,39 @@
     "reason": "Seeded syntax mutation rejection"
   },
   {
+    "id": "mutation:4056:insert-,",
+    "sha256": "b5527dd99453ade12cb6ddbd58b1c48ea42f7d77030ad6ac1446068818fda330",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:4056:insert-(",
+    "sha256": "26bc294b170c950dc771461dccde2f8dbbebc1247cb0e455be26c4a285c043cf",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:4056:insert-extra",
+    "sha256": "3882ecb9511b00ed397cc66d0be74d9cdb95d6b0311bbdd866f908c86c47b0d5",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
     "id": "mutation:4057:insert-,",
     "sha256": "a08d703f5d2a77d1ca4a1135a6464d730b12300fe05a505fa52ea536adbe1f5f",
     "options": [
@@ -35345,6 +35741,17 @@
   {
     "id": "mutation:4058:truncate-tail",
     "sha256": "a21ce36e53ca8339d746c9351b926cda1fe889a09ff55b6fb7b9d57e8760ded8",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:4059:insert-extra",
+    "sha256": "d22378b4f3af262e6826c32dbb00e8ef94de68709c6ef61b036754d5550ef0c4",
     "options": [
       "bodies",
       "bodies-locations",
@@ -35422,6 +35829,50 @@
   {
     "id": "mutation:4082:delete-char",
     "sha256": "46cb31b464f35219af07109fee5aff28bb808b4631496b99952b29c535fd3e42",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:4087:insert-,",
+    "sha256": "a1d773f81ca375d16eb291bcbe412414f2ee7f7b3da452dd149b6612881fd26a",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:4087:insert-\"",
+    "sha256": "b97c5e09ff66a34b50e06aa4380cd2afc0e689d63288583f0c2ca01b8ebf380c",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:4087:insert-(",
+    "sha256": "81d366108f07a68ae2bb2b073130b2e5b827aa3e36f8265db5f7a4a3c4827679",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:4093:insert-,",
+    "sha256": "9474d213aa3be15295baea82a41ce0272c201aafa583a1e610337b17e3cc3e27",
     "options": [
       "bodies",
       "bodies-locations",
@@ -35565,6 +36016,17 @@
   {
     "id": "mutation:4169:insert-\"",
     "sha256": "f70a903c12db77789c4b51ad127306c9cafe33af0e3dc641c0f47e0824853e33",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:4170:insert-,",
+    "sha256": "182bd107206b18a330ab3e65d37839a3a31b555e59c78d73d3bf9a6b8a42dd50",
     "options": [
       "bodies",
       "bodies-locations",
@@ -35719,6 +36181,17 @@
   {
     "id": "mutation:4208:truncate-tail",
     "sha256": "a1e68e5112e1d2afee352fece078665e60ddf9f7dd4196a4e841aaa37d89532f",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:4220:insert-#",
+    "sha256": "35aa09f3caee8594c648776309d57085c09d79d0f034609fffd49d9a8c460e05",
     "options": [
       "bodies",
       "bodies-locations",
@@ -35959,6 +36432,28 @@
     "reason": "Seeded syntax mutation rejection"
   },
   {
+    "id": "mutation:4324:insert-#",
+    "sha256": "4ca361da83462d5b1903a8c2aa8f26cd8a224787be1792e4d5111a6c2a6566d7",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:4324:insert-extra",
+    "sha256": "9ae90847d310cc94fd997cac6226bd36072b40806a7b3bf05de3624673d050b5",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
     "id": "mutation:4326:insert-$",
     "sha256": "a977af6533f0ad13fcb8d77ce06d0075ccd6529790299ac900c68ab59a9d102d",
     "options": [
@@ -36071,6 +36566,17 @@
   {
     "id": "mutation:4373:insert-,",
     "sha256": "0f3c52945050f4f9966f955035098f41ff39c279c3ce4f53ae065e081a7ff29d",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:4373:insert-\\",
+    "sha256": "b7bde4df5eacfcac1dcd608b0fa2d495a52f20c59fe1f3bd054011e4547feca4",
     "options": [
       "bodies",
       "bodies-locations",
@@ -36223,6 +36729,17 @@
     "reason": "Seeded syntax mutation rejection"
   },
   {
+    "id": "mutation:4421:insert-,",
+    "sha256": "e43c0567b415d9df4e7ca4ca88ce8a564ecf77e4a65826cff6b59c724694721a",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
     "id": "mutation:4424:truncate-tail",
     "sha256": "4ff5718bbeacdb882827168ac95fd31c0fa20eed3382451b6a8049948f0ecffa",
     "options": [
@@ -36289,6 +36806,17 @@
     "reason": "Seeded syntax mutation rejection"
   },
   {
+    "id": "mutation:4466:insert-#",
+    "sha256": "c0178d73513893271e64ce475b210f92cccf81ac0904fe899c53a3830ac6c80c",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
     "id": "mutation:4478:insert-(",
     "sha256": "7756d8445bb5d5f639fd085d1a5a0e579c18de1d9925241478e7c9268fcb27bd",
     "options": [
@@ -36344,8 +36872,30 @@
     "reason": "Seeded syntax mutation rejection"
   },
   {
+    "id": "mutation:4480:insert-(",
+    "sha256": "e3372bc573ae31b7a00ae80a7013ece360f40d1720947128159b24185c65906d",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
     "id": "mutation:4490:insert-,",
     "sha256": "a8857ab456f6490b06036dc7ec4d2f7d99874fda18a8ff5a72ac117bd2a1086a",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:4499:insert-,",
+    "sha256": "e0b139d29cd6591730c47c84860b0651893d3c66ea57b3115c1e0d7475ae39bc",
     "options": [
       "bodies",
       "bodies-locations",
@@ -36564,6 +37114,28 @@
     "reason": "Seeded syntax mutation rejection"
   },
   {
+    "id": "mutation:4659:insert-,",
+    "sha256": "7b834b55198434596e65b5f39bbf0fd6569e25e6acc2347f1641ef5ec8a72056",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:4660:insert-,",
+    "sha256": "2d292f02b4848e5186da7861966809c2809c957bea20739a0b1aab46e5749d59",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
     "id": "mutation:4671:insert-)",
     "sha256": "0519d6a233acf01b2d0aeca19e7b4ec4d051aac51b585d01e2ae55fc2521fba9",
     "options": [
@@ -36685,6 +37257,50 @@
     "reason": "Seeded syntax mutation rejection"
   },
   {
+    "id": "mutation:4751:insert-(",
+    "sha256": "a91d8d0238983ffca18e2f29f7edc4af9a3ecbfd6e5a604d4e7ce66c00bcdd90",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:4751:insert-)",
+    "sha256": "d567f51a4cf2eb52afcba3356cd1d9618457eb9dd08c0dc7ba028e298516b707",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:4751:insert-#",
+    "sha256": "730f8bf63dd410b290e7344205c9a5be82634da18d334257bccae23578c80b06",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:4751:insert-extra",
+    "sha256": "47b32309afde99266357732a80dd8b8bc0a55a7806a5fbfdd68a00b7880beb08",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
     "id": "mutation:4753:duplicate-segment",
     "sha256": "9a527da4c6ae24c3b5a202670df1f976393dfbaa1a1d08ae5d0b2f137cc29060",
     "options": [
@@ -36762,6 +37378,28 @@
   {
     "id": "mutation:4782:insert-$",
     "sha256": "26d2fd34414a592927547500402b80db85e735ba58c28910fdd21c8ba92d917f",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:4792:insert-(",
+    "sha256": "9026eb8f8ff87de3e6d6439dd8a73c1e836133eebf96c99d056c0d136a92bb5e",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:4792:insert-\\",
+    "sha256": "15da737791d8b084bf709db3960129a6b7a27de62cfab4193261df7e19ccba54",
     "options": [
       "bodies",
       "bodies-locations",
@@ -36881,6 +37519,17 @@
     "reason": "Seeded syntax mutation rejection"
   },
   {
+    "id": "mutation:4831:insert-\\",
+    "sha256": "7368c120ffe21b0f4b24378078622006b97065d5d60793b033d47b91c8d63c73",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
     "id": "mutation:4835:insert-,",
     "sha256": "0659549880551b0ff32afc75bafdbab87a72d5af1c962061ca1df57a6f263766",
     "options": [
@@ -36914,6 +37563,17 @@
     "reason": "Seeded syntax mutation rejection"
   },
   {
+    "id": "mutation:4842:insert-extra",
+    "sha256": "600d45ee1570e0640ff47f6c986bcc25d1ba9b5945652f6439a7ebb121aa8175",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
     "id": "mutation:4859:duplicate-segment",
     "sha256": "134c9699f60202ed3e1e6e62997bbd7d541df74a1a12bfa6d963ea5462946b2a",
     "options": [
@@ -36938,6 +37598,17 @@
   {
     "id": "mutation:4899:insert-,",
     "sha256": "b873317bdd1b9b8a6c143bdc653a9ea27ee3644673506582dcf1b928a597f36a",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:4899:insert-extra",
+    "sha256": "1e2a1eef22df1bd4afc596ebbaa6b618815030b94d39c69b4cd8f9415731b3fe",
     "options": [
       "bodies",
       "bodies-locations",
@@ -37013,6 +37684,17 @@
   {
     "id": "mutation:4922:truncate-tail",
     "sha256": "ef41b64a758513c28545e0cde1d8d3790293843715ac365d538f57dd78a24f1e",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:4938:insert-,",
+    "sha256": "2888ebbf8c0ed1c0d833431ac28d04db95b3e3e05b4194681b2fb342438a014d",
     "options": [
       "bodies",
       "bodies-locations",
@@ -37108,8 +37790,52 @@
     "reason": "Seeded syntax mutation rejection"
   },
   {
+    "id": "mutation:517:insert-,",
+    "sha256": "180949317ad4a236eb0c97ba90f1e92bceecb8fe2cfbd05e9a375ffcd2bdc521",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
     "id": "mutation:518:insert-$",
     "sha256": "21d6d625061689531cf06d3fb83132db0d8d7676e60023146656383f76727547",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:522:insert-(",
+    "sha256": "63870cfad295bbb2c778b0178cacd9bba748255ded994f66f67f49fd3c8d2661",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:522:insert-#",
+    "sha256": "9f39f3ce4026d4586069aae22ba5a0cad1ac5652d424804003f3b3754ab4f287",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:526:insert-#",
+    "sha256": "c27bfc116f1305bd32214dbc01da198213bfd257dfffdc9831435c0438f4087f",
     "options": [
       "bodies",
       "bodies-locations",
@@ -37132,6 +37858,17 @@
   {
     "id": "mutation:531:truncate-tail",
     "sha256": "3330e5ba53cb09ab97dd287ad8ba30380b88a5aca467b6c231b0a46f261c16e1",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:534:insert-\"",
+    "sha256": "f71a0f4b4bd2a30721338e202b40b925554b7f07a6ce406715f3999c77eb8b52",
     "options": [
       "bodies",
       "bodies-locations",
@@ -37174,8 +37911,41 @@
     "reason": "Seeded syntax mutation rejection"
   },
   {
+    "id": "mutation:562:insert-,",
+    "sha256": "489e8156a4539880d0dbccf42bda07f32f226e537cd9bfade0821366d3b164bc",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:582:insert-\\",
+    "sha256": "9e78f615c091914d2b69f289722b853e9acc3b172f4e09b050dd9bfdd99fd0ad",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
     "id": "mutation:582:insert-$",
     "sha256": "f1880fd7783cff34be0552c4a940e2e93269eb1f4a45caef9fb98fdab3936640",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:587:insert-,",
+    "sha256": "e1fde5f338a4aaeaf36e9fc8229f91f21ff4f45ca820b5548d76e792cd910b44",
     "options": [
       "bodies",
       "bodies-locations",
@@ -37282,8 +38052,52 @@
     "reason": "Seeded syntax mutation rejection"
   },
   {
+    "id": "mutation:661:insert-extra",
+    "sha256": "6c8dee83e67e2378b1ac196357b271c83b9bb5f7720bade18e1a043b267943c3",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
     "id": "mutation:672:truncate-tail",
     "sha256": "878d58025c6fde7c009467d32b4b9485f06597523804b0ded4b5e4429dcad887",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:683:insert-(",
+    "sha256": "d20a8ba349fb525b5d72090976618c1c05ed268403e6d5d5075705d0b6496229",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:683:insert-)",
+    "sha256": "c30db30737dc88003c7d09b8ca0f43d9c28aa8090527f4284d3062e8601c46f6",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:683:insert-\\",
+    "sha256": "6243ab4220d0accbb7c6ad74adc39abc90fe6d884f92277fbf0577de79967041",
     "options": [
       "bodies",
       "bodies-locations",
@@ -37302,8 +38116,41 @@
     "reason": "Seeded syntax mutation rejection"
   },
   {
+    "id": "mutation:684:duplicate-segment",
+    "sha256": "9232d33dbdca787df5a8e564c4e6a7d93643dbf04665b08f8c5d1baa011ded57",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:684:insert-\"",
+    "sha256": "b5b813bfcd8a2f1959b436a06378e4fab47d8085e3af9fe1fc69a8c2ebf30249",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
     "id": "mutation:684:insert-(",
     "sha256": "69390e84c330150c1d660e17b6bfd5695a33e2849733baa91383d1277084f2a7",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:703:insert-,",
+    "sha256": "fedf54d3f1f00c1ba00a78cf147b22b43b7b2d9f4775f20196b29cb4ef388c6d",
     "options": [
       "bodies",
       "bodies-locations",
@@ -37324,8 +38171,63 @@
     "reason": "Seeded syntax mutation rejection"
   },
   {
+    "id": "mutation:709:insert-#",
+    "sha256": "551630a57c621d9d096eb22b4a1d0f9b57487698193422a9f6345f186eed1a25",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:709:insert-extra",
+    "sha256": "cf4597cf23d6e95c7340e2969b2f13ffcc5759e04807a81def8e5768691c8b98",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
     "id": "mutation:711:insert-$",
     "sha256": "d6c3e9e4853306fc0e6bb11282f9f151011330b871b5fa6328fc409972285019",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:711:insert-extra",
+    "sha256": "a1be45b7188c01c295c62562cc5e9883a051d8c094efc496d0c94c88518f3a57",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:752:insert-\\",
+    "sha256": "5add64e18d3e1227738dc419c4c713c382a0ef76b7e668a2ef76b2410ba4e1bd",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:752:insert-extra",
+    "sha256": "95c7c90cae11b8a9d3adee2f1458683d7a444ea09640cbb831007c2ae49fcf9f",
     "options": [
       "bodies",
       "bodies-locations",
@@ -37346,6 +38248,17 @@
     "reason": "Seeded syntax mutation rejection"
   },
   {
+    "id": "mutation:765:insert-,",
+    "sha256": "e31539bd8bfeadf0c5fa41be903ea0e7ddc35ec27567531030ede4701992e188",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
     "id": "mutation:769:insert-(",
     "sha256": "eb39d79b6f331490f23488c8395512e519b5e850892214fcb979da0c82b6ce97",
     "options": [
@@ -37357,8 +38270,52 @@
     "reason": "Seeded syntax mutation rejection"
   },
   {
+    "id": "mutation:769:insert-extra",
+    "sha256": "0852681db9df1248f2bf6b4009a88848ae13bc9457dc729122eb2b1896e4b688",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:783:insert-(",
+    "sha256": "c2135095f003081773a02bf5052617a16c3cba5fd9252cc6f473da80adad5d79",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:783:insert-)",
+    "sha256": "d002429ee80d46375f4d9854af124f0c34c34ec59b0d434a45a0cdae9887f16a",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
     "id": "mutation:783:insert-extra",
     "sha256": "89769f24a94b7be61d32695defbc5a612eb2860c92d272e1769b8ea1918ac217",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:792:insert-,",
+    "sha256": "36bb46203c8b505c832cc4e51a88eeca8d956174379d5b12e354261dc1a68a1c",
     "options": [
       "bodies",
       "bodies-locations",
@@ -37388,8 +38345,63 @@
     "reason": "Seeded syntax mutation rejection"
   },
   {
+    "id": "mutation:839:insert-,",
+    "sha256": "56b2463bbec0519aed0e41776e75793868ee14cf535fc04269236fdaf00e8f9f",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:839:insert-\\",
+    "sha256": "d0d4f4d6d1eb48a0ee9e47069bd5bed14b6cf21691298bc6279a65a92eb736ef",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
     "id": "mutation:847:truncate-tail",
     "sha256": "d15f25fd56a7daef2c7bae79f598628539b7635018dedf33bde05653de9f662e",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:865:insert-#",
+    "sha256": "6a8cea377b7fd58c656c84ba4b0ab53741245ec9f49b5541a734f0724ad303f6",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:865:insert-$",
+    "sha256": "262ff49abb243ef26ce9ca2160d7768aa947b5ec9f5b96e81ef8ba75ff5ff437",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:869:insert-,",
+    "sha256": "8bee7389349d3b125dae081d5c55e744aa22b6496fcf574bf06892441938e4d8",
     "options": [
       "bodies",
       "bodies-locations",
@@ -37412,6 +38424,28 @@
   {
     "id": "mutation:873:truncate-tail",
     "sha256": "a1f73e387e67315159f8cecd8f60a04bf25585eb2894ec2ecc09850a7c211946",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:876:insert-\\",
+    "sha256": "e80ff2c27ecfab1c09f6b883bdf8305be927a21bf6ed65a8c030d4e1f11f8d10",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:909:insert-)",
+    "sha256": "bc72a3e29a76767f393741dccd1dd71b20a985cc1b2892b4675ef96ad62843f8",
     "options": [
       "bodies",
       "bodies-locations",
@@ -37454,6 +38488,17 @@
     "reason": "Seeded syntax mutation rejection"
   },
   {
+    "id": "mutation:946:insert-,",
+    "sha256": "2a0e52a0d53f3cdadecbfd83e7dad98c1b5e50a92391b43594195e3bf5853e32",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
     "id": "mutation:959:truncate-tail",
     "sha256": "8d1f44c7425d5b7856474b48ffffcc9b43939c86cb4d30d6923b68face73bf39",
     "options": [
@@ -37467,6 +38512,17 @@
   {
     "id": "mutation:969:insert-$",
     "sha256": "6c02792e46db8182ba6009e23ba1c4cc9eca1d29f5eba9f47ca1afdd8a557930",
+    "options": [
+      "bodies",
+      "bodies-locations",
+      "default",
+      "locations"
+    ],
+    "reason": "Seeded syntax mutation rejection"
+  },
+  {
+    "id": "mutation:979:insert-,",
+    "sha256": "2cd299151a4fb358b718a46825b9d0bb26ba60adb4feb848cb9f96d7b71f5f73",
     "options": [
       "bodies",
       "bodies-locations",

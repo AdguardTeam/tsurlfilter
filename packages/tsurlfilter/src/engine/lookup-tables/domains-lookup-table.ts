@@ -3,6 +3,7 @@ import { type RuleStorage } from '../../filterlist/rule-storage';
 import { DomainModifier } from '../../modifiers/domain-modifier';
 import { type Request } from '../../request';
 import { type NetworkRule } from '../../rules/network-rule';
+import { SimpleRegex } from '../../rules/simple-regex';
 import { fastHash } from '../../utils/string-utils';
 
 import { type ILookupTable } from './lookup-table';
@@ -47,13 +48,17 @@ export class DomainsLookupTable implements ILookupTable {
 
         const filteredDomains: string[] = [];
 
-        const domains = ruleParts.text.slice(ruleParts.domainsStart, ruleParts.domainsEnd).split('|');
-        if (domains.length === 0) {
+        const domainsText = ruleParts.text.slice(ruleParts.domainsStart, ruleParts.domainsEnd);
+
+        // A regexp domain can contain a list separator, e.g. `/^(a|b)\.com$/`
+        if (domainsText.includes(SimpleRegex.MASK_REGEX_RULE)) {
             return false;
         }
 
-        for (const domain of domains) {
-            if (DomainModifier.isWildcardOrRegexDomain(domain)) {
+        for (const item of domainsText.split('|')) {
+            const domain = item.trim().toLowerCase();
+
+            if (DomainModifier.isWildcardDomain(domain)) {
                 return false;
             }
 

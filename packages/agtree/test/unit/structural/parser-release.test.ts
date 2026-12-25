@@ -35,4 +35,21 @@ describe('parser context release', () => {
         // The context must release the grown buffers together with the tokenizer.
         expect(ctx.types.length).toBeLessThan(5000);
     });
+
+    it('releases the marks of a long modifier list only if they are larger than the default', () => {
+        const parser = new RuleParserPipeline();
+        const ctx = ruleParserTestAccess.getContext(parser);
+        const createRule = (count: number) => `[$app=${'a|'.repeat(count)}a]##.ad`;
+
+        parser.parse(createRule(100));
+        const { listEnds } = ctx;
+        parser.reset();
+        expect(ctx.listEnds).toBe(listEnds);
+
+        parser.parse(createRule(5000));
+        expect(ctx.listEnds.length).toBeGreaterThan(5000);
+        parser.reset();
+        expect(ctx.listEnds.length).toBeLessThan(5000);
+        expect(parser.parse(createRule(100))).toEqual(new RuleParserPipeline().parse(createRule(100)));
+    });
 });

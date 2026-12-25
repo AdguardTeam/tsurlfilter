@@ -1,6 +1,11 @@
 import { describe, expect, test } from 'vitest';
 
-import { collectRegexValueRegions, isModifierListStart } from '../../src/utils/regex-value-regions';
+import {
+    collectRegexValueRegions,
+    findNetworkRuleSeparatorIndex,
+    isModifierListStart,
+} from '../../src/utils/regex-value-regions';
+import { parseAst } from '../helpers/parse';
 
 describe('collectRegexValueRegions', () => {
     test('covers the pattern and the replacement part', () => {
@@ -38,6 +43,10 @@ describe('collectRegexValueRegions', () => {
         expect(regions).toHaveLength(1);
         expect(regions[0][0]).toBe(source.indexOf('/z'));
         expect(regions[0][1]).toBe(source.lastIndexOf('/') + 1);
+    });
+
+    test('covers an empty regexp', () => {
+        expect(collectRegexValueRegions('||a.com^$replace=//')).toEqual([[17, 19]]);
     });
 
     test('returns no regions when the value has no closing slash', () => {
@@ -87,10 +96,10 @@ describe('collectRegexValueRegions', () => {
     });
 
     test('accepts whitespace before the assignment', () => {
-        const rule = '||example.com^$replace =/a$b/';
+        const rule = '||example.com^$replace =/(a)/$1/';
 
         expect(collectRegexValueRegions(rule)).toEqual([
-            [rule.indexOf('/a'), rule.lastIndexOf('/') + 1],
+            [rule.indexOf('/('), rule.lastIndexOf('/') + 1],
         ]);
     });
 
@@ -149,6 +158,40 @@ describe('collectRegexValueRegions', () => {
     ])('ignores a $ that cannot start a modifier list: %s', (rule) => {
         expect(collectRegexValueRegions(rule)).toEqual([]);
     });
+
+    test.each<[string, string[]]>([
+        ['||a^$domain=/b/|/c/', ['/b/', '/c/']],
+        ['||a^$domain=/b/i | ~/c/', ['/b/', '/c/']],
+        ['||a^$domain=b|/c/,app=/d/', ['/c/', '/d/']],
+        ['||a^$domain=/b/c', []],
+        ['||a^$domain=/b/c|/d/', ['/d/']],
+        ['||a^$domain=~', []],
+        ['||a^$header=b:/c/', ['/c/']],
+        ['||a^$domain=b:/c/', []],
+        ['||a^$urlskip=?b /c/ /d/', ['/c/', '/d/']],
+        ['||a^$urlskip=?b|/c/', []],
+        ['||a^$domain=?b /c/', []],
+        ['||a^$replace=/b/c|/d/', ['/b/c|/']],
+        ['||a^$replace=/b/c,app=/d/', ['/b/c,app=/']],
+        ['||a^$replace=b|/c/d/', []],
+        [String.raw`||a^$path=b\,app=/c/`, []],
+        [String.raw`||a^$path=b\|/c/`, []],
+        [String.raw`||a^$path=b\$app=/c/`, []],
+        ['||a^$b,app=/c/', ['/c/']],
+        ['||a^$b=c=/d/', []],
+        ['a|/b/', []],
+        ['$app=/b/', ['/b/']],
+        ['a', []],
+        ['', []],
+    ])('finds the regexps in %j', (rule, expected) => {
+        const texts = (source: string, start: number, end: number): string[] => (
+            collectRegexValueRegions(source, start, end).map((region) => source.slice(...region))
+        );
+
+        expect(texts(rule, 0, rule.length)).toEqual(expected);
+        // The text around the rule does not count
+        expect(texts(`$app=/x/${rule}/$app=/y/`, 8, 8 + rule.length)).toEqual(expected);
+    });
 });
 
 describe('isModifierListStart', () => {
@@ -176,5 +219,42 @@ describe('isModifierListStart', () => {
         const ruleEnd = source.indexOf('\n');
 
         expect(isModifierListStart(source, separatorIndex, ruleEnd)).toBe(true);
+    });
+});
+
+describe('findNetworkRuleSeparatorIndex', () => {
+    test.each([
+        ['||example.com^$script', 14],
+        ['@@||example.com^$script', 16],
+        ['||example.com^$badfilter,removeparam=/a$b/', 14],
+        ['||example.com^$badfilter,removeparam=/a$b,c/', 14],
+        ['||example.com^$domain=example.org| /a$b/', 14],
+        ['||example.com^$replace=/(a)/$1/', 14],
+        ['/a$/$script', 4],
+        ['/a$b,c/$script', 7],
+        ['/ads/$domain=/x/', 5],
+        ['a$b$c', 3],
+        ['/foo$bar=baz/', -1],
+        [' /foo$bar=baz/', -1],
+        ['@@/a[$b,c]/', -1],
+        [String.raw`||example.com^\$script`, -1],
+        ['||example.com^', -1],
+        ['$script', 0],
+        [' $script', 1],
+        ['$a=/b/,$c', 7],
+        ['a$replace=/a/b/$c', 15],
+        ['a$b=/c$d/,e', 1],
+        ['a$b=/c$d/x$e', 10],
+        [String.raw`a$b=c\$d`, 1],
+    ])('finds the separator of %s, as the parser does', (rule, expected) => {
+        expect(findNetworkRuleSeparatorIndex(rule)).toBe(expected);
+
+        const node = parseAst(rule, { locations: true });
+        expect(node).toMatchObject({ pattern: { end: expected === -1 ? rule.length : expected } });
+    });
+
+    test('scans only the given range', () => {
+        expect(findNetworkRuleSeparatorIndex('||example.com^$script', 14)).toBe(-1);
+        expect(findNetworkRuleSeparatorIndex('||example.com^$script', 15)).toBe(-1);
     });
 });

@@ -8,16 +8,36 @@
  */
 
 import {
+    CHAR_AT_SIGN,
+    CHAR_BACKSLASH,
+    CHAR_COLON,
+    CHAR_COMMA,
+    CHAR_DOLLAR_SIGN,
+    CHAR_EQUALS_SIGN,
+    CHAR_HYPHEN,
+    CHAR_PIPE,
+    CHAR_SLASH,
+} from '../tokenizer/char-codes';
+
+import {
     BACKSLASH,
     COMMA,
     DOLLAR_SIGN,
     MODIFIER_ASSIGN_OPERATOR,
     NEGATION_MARKER,
+    NETWORK_RULE_EXCEPTION_MARKER,
     REGEX_MARKER,
 } from './constants';
+import { getModifierValueForm, ModifierValueForm } from './modifier-value-form';
+import {
+    findUnescapedSlash,
+    isHorizontalWhitespace,
+    isRegexPattern,
+    RegexLiteralFinder,
+} from './regex-pattern';
 
 /**
- * A `=/.../` regex value region.
+ * A regexp in a modifier value.
  *
  * `start` is the index of the opening `/`, `end` is one past the closing `/`.
  */
@@ -57,29 +77,14 @@ function isModifierNameStartChar(code: number): boolean {
  * @returns `true` for a modifier-name character.
  */
 function isModifierNameChar(code: number): boolean {
-    return isModifierNameStartChar(code) || code === 0x2d; // -
-}
-
-/**
- * Checks whether the character code is a space or a tab.
- *
- * The structural modifier parser skips these between the modifier separator,
- * the optional `~`, the name, and the `=`, so the region scan must skip them
- * too.
- *
- * @param code Character code to check.
- *
- * @returns `true` for a space or a tab.
- */
-function isHorizontalWhitespace(code: number): boolean {
-    return code === 0x20 || code === 0x09;
+    return isModifierNameStartChar(code) || code === CHAR_HYPHEN;
 }
 
 /**
  * Checks whether the `$` at `index` can start a modifier list.
  *
  * The check mirrors `isPotentialNetModifier()` in the structural parser:
- * whitespace is allowed between the separator and the optional `~`, between
+ * whitespace is skipped between the separator and the optional `~`, between
  * `~` and the name, and between the name and `,` or `=`, and the modifier name
  * must end the rule or be followed by `,` or `=`. This keeps a `$` that is a
  * regex anchor or a literal character in the pattern, e.g. `/[a$b]/`,
@@ -97,7 +102,7 @@ function isHorizontalWhitespace(code: number): boolean {
 export function isModifierListStart(rule: string, index: number, end: number = rule.length): boolean {
     let i = index + 1;
 
-    // Whitespace is allowed between the separator and `~` or the name.
+    // Skip whitespace between the separator and `~` or the name.
     while (i < end && isHorizontalWhitespace(rule.charCodeAt(i))) {
         i += 1;
     }
@@ -105,7 +110,7 @@ export function isModifierListStart(rule: string, index: number, end: number = r
     if (i < end && rule[i] === NEGATION_MARKER) {
         i += 1;
 
-        // Whitespace is allowed between `~` and the name.
+        // Skip whitespace between `~` and the name.
         while (i < end && isHorizontalWhitespace(rule.charCodeAt(i))) {
             i += 1;
         }
@@ -121,7 +126,7 @@ export function isModifierListStart(rule: string, index: number, end: number = r
         i += 1;
     }
 
-    // Whitespace is allowed between the name and `=` or the next `,`.
+    // Skip whitespace between the name and `=` or the next `,`.
     while (i < end && isHorizontalWhitespace(rule.charCodeAt(i))) {
         i += 1;
     }
@@ -160,7 +165,7 @@ function isModifierAssignment(
 ): boolean {
     let i = index - 1;
 
-    // Whitespace is allowed between the modifier name and `=`.
+    // Skip whitespace between the modifier name and `=`.
     while (i >= start && isHorizontalWhitespace(rule.charCodeAt(i))) {
         i -= 1;
     }
@@ -176,7 +181,7 @@ function isModifierAssignment(
         return false;
     }
 
-    // Whitespace is allowed between the optional `~` and the name.
+    // Skip whitespace between the optional `~` and the name.
     while (i >= start && isHorizontalWhitespace(rule.charCodeAt(i))) {
         i -= 1;
     }
@@ -185,7 +190,7 @@ function isModifierAssignment(
     if (rule[i] === NEGATION_MARKER) {
         i -= 1;
 
-        // Whitespace is allowed between the separator and `~`.
+        // Skip whitespace between the separator and `~`.
         while (i >= start && isHorizontalWhitespace(rule.charCodeAt(i))) {
             i -= 1;
         }
@@ -202,14 +207,36 @@ function isModifierAssignment(
 }
 
 /**
- * Collects the `=/.../` regex value regions of a rule in a single forward pass.
+ * Returns the form of the value after a `=`.
  *
- * A region opens only at a `=` that follows a modifier name (`$name=/…/` or
- * `,name=/…/`), with optional spaces or tabs between `=` and the opening `/`,
- * so a `=/` sequence inside the rule pattern is ignored. A region covers the
- * pattern part and, when present, the replacement part
- * (`$replace=/(a)/$1/`). Escaped characters are skipped, and the replacement
- * scan stops at `,` because a comma starts the next modifier.
+ * @param rule Rule text, or a source string containing the rule.
+ * @param index Index of a `=` that assigns a value to a modifier.
+ *
+ * @returns Form of the value.
+ */
+function getAssignedValueForm(rule: string, index: number): ModifierValueForm {
+    let end = index;
+    while (end > 0 && isHorizontalWhitespace(rule.charCodeAt(end - 1))) {
+        end -= 1;
+    }
+
+    let start = end;
+    while (start > 0 && isModifierNameChar(rule.charCodeAt(start - 1))) {
+        start -= 1;
+    }
+
+    return getModifierValueForm(rule, start, end);
+}
+
+/**
+ * Collects the regex value regions of a rule in a single forward pass.
+ *
+ * A region opens only in the value of a modifier (`$name=/…/` or `,name=/…/`),
+ * at its start, after a `|` (`$domain=example.com|/…/`), after the name of a
+ * header (`$header=name:/…/`), or after a space of `$urlskip`
+ * (`$urlskip=?u /…/`), so a `=/` sequence inside the rule pattern is ignored. A
+ * region covers the regexp without its flags. For the modifiers that replace
+ * text it also covers the replacement (`$replace=/(a)/$1/`).
  *
  * `start` and `end` bound the scan. When the source string holds a whole
  * filter list, pass the rule's range so the scan stays per-rule instead of
@@ -227,6 +254,13 @@ export function collectRegexValueRegions(
     start = 0,
     end = rule.length,
 ): readonly RegexValueRegion[] {
+    // A region starts at a `/`, so nothing has to be read after the last one.
+    // Most rules have no `/` in the scanned range.
+    let lastSlash = end - 1;
+    while (lastSlash >= start && rule.charCodeAt(lastSlash) !== CHAR_SLASH) {
+        lastSlash -= 1;
+    }
+
     // Most rules have no regex value at all, so allocate the result array
     // lazily and return the shared empty array for them.
     let regions: RegexValueRegion[] | null = null;
@@ -235,32 +269,60 @@ export function collectRegexValueRegions(
     // whether the scan has reached the modifier list yet.
     let seenSeparator = false;
 
-    for (let i = start; i < end; i += 1) {
-        if (rule[i] === BACKSLASH) {
-            i += 1;
+    // Index of the `=` of the current modifier, or `-1` outside of a value.
+    let assignment = -1;
+
+    // Form of the current value.
+    let form = ModifierValueForm.Standard;
+
+    // Created only for a rule that has a regex value.
+    let finder: RegexLiteralFinder | null = null;
+
+    for (let i = start; i < lastSlash; i += 1) {
+        const code = rule.charCodeAt(i);
+
+        // Letters are the most common characters
+        if (code > CHAR_AT_SIGN && code !== CHAR_BACKSLASH && code !== CHAR_PIPE) {
             continue;
         }
 
-        // An unescaped `$` starts the modifier list only when a valid modifier
-        // follows it. Otherwise it is part of the pattern (for example a regex
-        // anchor or a literal `$` inside a character class).
-        if (rule[i] === DOLLAR_SIGN) {
+        let isItemStart = false;
+
+        if (code === CHAR_BACKSLASH) {
+            i += 1;
+        } else if (code === CHAR_DOLLAR_SIGN) {
+            // An unescaped `$` starts the modifier list only when a valid
+            // modifier follows it. Otherwise it is part of the pattern (for
+            // example a regex anchor or a literal `$` in a character class).
             if (isModifierListStart(rule, i, end)) {
                 seenSeparator = true;
+                assignment = -1;
             }
+        } else if (code === CHAR_COMMA) {
+            assignment = -1;
+        } else if (code === CHAR_EQUALS_SIGN) {
+            if (assignment === -1 && isModifierAssignment(rule, i, start, seenSeparator)) {
+                assignment = i;
+                form = getAssignedValueForm(rule, i);
+                isItemStart = true;
+            }
+        } else if (assignment !== -1) {
+            isItemStart = form === ModifierValueForm.Steps
+                ? isHorizontalWhitespace(code)
+                : code === CHAR_PIPE || (code === CHAR_COLON && form === ModifierValueForm.Header);
+        }
+
+        if (!isItemStart) {
             continue;
         }
 
-        if (i + 1 >= end
-            || rule[i] !== MODIFIER_ASSIGN_OPERATOR
-            || !isModifierAssignment(rule, i, start, seenSeparator)) {
-            continue;
-        }
-
-        // The structural modifier parser skips spaces and tabs between `=`
-        // and the value, so the opening `/` may not immediately follow `=`.
         let opening = i + 1;
         while (opening < end && isHorizontalWhitespace(rule.charCodeAt(opening))) {
+            opening += 1;
+        }
+        const isValueStart = i === assignment;
+        i = opening - 1;
+        if (rule[opening] === NEGATION_MARKER) {
             opening += 1;
         }
 
@@ -269,38 +331,23 @@ export function collectRegexValueRegions(
             continue;
         }
 
-        // Closing `/` of the pattern.
-        let closing = opening + 1;
-        while (closing < end) {
-            if (rule[closing] === BACKSLASH) {
-                closing += 2;
-                continue;
-            }
-            if (rule[closing] === REGEX_MARKER) {
-                break;
-            }
-            closing += 1;
+        // Closing `/` of the pattern. No closing `/` means that no later value
+        // has one either.
+        finder ??= new RegexLiteralFinder();
+        const closing = finder.findClosingSlash(rule, opening + 1, end);
+        if (closing === -1) {
+            break;
         }
 
-        // No closing `/` — not a regex value.
-        if (closing >= end) {
-            continue;
-        }
-
-        // Optional replacement part: `/<replacement>/`.
         let regionEnd = closing + 1;
-        for (let r = closing + 1; r < end; r += 1) {
-            if (rule[r] === BACKSLASH) {
-                r += 1;
-                continue;
+        if (isValueStart && form === ModifierValueForm.Replace) {
+            const replacementEnd = findUnescapedSlash(rule, regionEnd, end);
+            if (replacementEnd !== -1) {
+                regionEnd = replacementEnd + 1;
             }
-            if (rule[r] === REGEX_MARKER) {
-                regionEnd = r + 1;
-                break;
-            }
-            if (rule[r] === COMMA) {
-                break;
-            }
+        } else if (finder.findLiteralEnd(rule, closing, end, form === ModifierValueForm.Steps) === -1) {
+            // Text such as `/a/b` only looks like a regexp.
+            continue;
         }
 
         (regions ??= []).push([opening, regionEnd]);
@@ -314,11 +361,30 @@ export function collectRegexValueRegions(
 }
 
 /**
+ * Tells whether the pattern of a network rule is a regexp that ends the rule.
+ *
+ * A `$` in such a rule belongs to the regexp, even when a modifier name follows
+ * it, e.g. in `/foo$bar=baz/`. A rule with one more `/`, such as
+ * `/ads/$domain=/x/`, can end with a regexp value.
+ *
+ * @param rule Rule text, or a source string containing the rule.
+ * @param patternStart Start of the pattern, after the `@@`.
+ * @param end Exclusive end of the rule.
+ *
+ * @returns Whether the rule is a regexp without modifiers.
+ */
+export function isWholeRuleRegex(rule: string, patternStart: number, end: number): boolean {
+    return isRegexPattern(rule, patternStart, end)
+        && findUnescapedSlash(rule, patternStart + 1, end) === end - 1;
+}
+
+/**
  * Finds the index of the network rule modifier separator (`$`) in a rule.
  *
- * A `$` that is escaped or followed by a regexp marker does not separate the
- * pattern from the modifier list, e.g. the end anchor in
- * `example.org^$removeparam=/regex$/`. The last such separator is returned.
+ * The result is the last `$` that can start a modifier list, is not escaped,
+ * and is not inside a regexp value, a replacement, or a regexp pattern that ends
+ * the rule. So the `$` characters in `example.org^$removeparam=/a$b/`,
+ * `$replace=/(a)/$1/` and `/a$b/` are not taken for the separator.
  *
  * @param rule Network rule text.
  * @param end Index one past the last character to scan. Defaults to the end of
@@ -327,13 +393,36 @@ export function collectRegexValueRegions(
  * @returns Index of the separator, or `-1` if the rule has no modifier list.
  */
 export function findNetworkRuleSeparatorIndex(rule: string, end: number = rule.length): number {
-    // As we are looking for the last separator, we start from the end of the string
-    for (let i = end - 1; i >= 0; i -= 1) {
-        if (
-            rule[i] === DOLLAR_SIGN
-            && rule[i + 1] !== REGEX_MARKER
-            && rule[i - 1] !== BACKSLASH
-        ) {
+    let patternStart = 0;
+    while (patternStart < end && isHorizontalWhitespace(rule.charCodeAt(patternStart))) {
+        patternStart += 1;
+    }
+    if (rule.startsWith(NETWORK_RULE_EXCEPTION_MARKER, patternStart)) {
+        patternStart += NETWORK_RULE_EXCEPTION_MARKER.length;
+    }
+    if (isWholeRuleRegex(rule, patternStart, end)) {
+        return -1;
+    }
+
+    let regions: readonly RegexValueRegion[] | null = null;
+    let regionIndex = -1;
+
+    for (let i = end - 1; i >= patternStart; i -= 1) {
+        if (rule[i] !== DOLLAR_SIGN || rule[i - 1] === BACKSLASH || !isModifierListStart(rule, i, end)) {
+            continue;
+        }
+
+        if (regions === null) {
+            regions = collectRegexValueRegions(rule, 0, end);
+            regionIndex = regions.length - 1;
+        }
+
+        // Regions are ascending, so walk the index down as `i` decreases
+        while (regionIndex >= 0 && regions[regionIndex][0] > i) {
+            regionIndex -= 1;
+        }
+
+        if (regionIndex < 0 || i >= regions[regionIndex][1]) {
             return i;
         }
     }

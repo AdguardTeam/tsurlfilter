@@ -159,9 +159,8 @@ describe('Engine Tests', () => {
         expect(engine.getRulesCount()).toBe(1);
     });
 
-    it('matches a rule with whitespace before the modifier separator', () => {
-        // Regression: `getRuleParts` kept the space in the pattern, so the
-        // engine loaded the rule but never matched it.
+    it('does not match a URL without the whitespace before the modifier separator', () => {
+        // The space is a part of the pattern.
         const ruleText = '/ads/banner.js $script';
         const engine = Engine.createSync({
             filters: [
@@ -177,7 +176,7 @@ describe('Engine Tests', () => {
         const request = new Request('https://example.com/ads/banner.js', '', RequestType.Script);
         const result = engine.matchRequest(request);
 
-        expect(result.basicRule).not.toBeNull();
+        expect(result.basicRule).toBeNull();
     });
 
     it('matches a regex rule ending in $/', () => {
@@ -1653,17 +1652,9 @@ describe('TestEngineMatchRequest - removeparam regexp with an escaped $', () => 
         ).toEqual(rule);
     });
 
-    it('keeps an unescaped $$ regexp value cosmetic like the structural parser', () => {
-        // F-019 is undecided (D-18): both layers still read this `$$` as the
-        // HTML filtering separator, so no removeparam rule is produced.
-        const engine = Engine.createSync({
-            filters: [
-                {
-                    id: 1,
-                    content: '||example.com^$removeparam=/^id$$/',
-                },
-            ],
-        });
+    it('applies a rule whose regexp value has an unescaped $$', () => {
+        const rule = '||example.com^$removeparam=/^id$$/';
+        const engine = Engine.createSync({ filters: [{ id: 1, content: rule }] });
 
         const result = engine.matchRequest(new Request(
             'https://example.com/page?id=1',
@@ -1671,7 +1662,18 @@ describe('TestEngineMatchRequest - removeparam regexp with an escaped $', () => 
             RequestType.Document,
         ));
 
-        expect(result.getRemoveParamRules()).toHaveLength(0);
+        expect(result.getRemoveParamRules()).toHaveLength(1);
+    });
+
+    it.each([
+        ['[$path=/a|b##c/]example.com##.ad', 'https://example.com/a'],
+        ['/^example##|example\\.com$/##.ad', 'https://example.com/'],
+    ])('finds the cosmetic rule %s', (rule, url) => {
+        const engine = Engine.createSync({ filters: [{ id: 1, content: rule }] });
+        const request = new Request(url, null, RequestType.Document);
+
+        const { elementHiding } = engine.getCosmeticResult(request, CosmeticOption.CosmeticOptionAll);
+        expect([...elementHiding.generic, ...elementHiding.specific]).toHaveLength(1);
     });
 });
 
@@ -1858,5 +1860,56 @@ describe('Domain-scoped rules on trailing underscore labels', () => {
         expect(result.JS.specific.map((rule) => rule.getContent()).sort())
             .toEqual(matches ? [js, scriptlet].sort() : []);
         expect(result.JS.generic.map((rule) => rule.getContent())).toEqual([genericJs]);
+    });
+});
+
+describe('$domain values', () => {
+    it.each([
+        ['x.org | ab.com', true],
+        ['x.org| ab.com', true],
+        ['~a.ab.com | ab.com', true],
+        ['x.org | AB.com', true],
+        ['x.org | ab.*', true],
+        [String.raw`/^[a-z]{1,2}\.com$/`, true],
+        [String.raw`/^(ab|cd)\.com$/`, true],
+        [String.raw`x.org | /^[a-z]{1,2}\.com$/`, true],
+        ['x.org | y.org', false],
+        [String.raw`/^[a-z]{3,4}\.com$/`, false],
+    ])('finds a rule with $domain=%s', (list, isFound) => {
+        for (const rule of [
+            `$script,domain=${list}`,
+            `$domain=${list},script`,
+            `/ads$script,domain=${list}`,
+            `$script,app=com.domain.app|x,domain=${list}`,
+        ]) {
+            const engine = Engine.createSync({ filters: [{ id: 1, content: rule }] });
+            const request = new Request('https://example.net/ads.js', 'https://ab.com/', RequestType.Script);
+
+            expect(engine.matchRequest(request).basicRule !== null, rule).toBe(isFound);
+        }
+
+        for (const rule of [`[$domain=${list}]##.ad`, `[$path=/domain,domain=${list}]##.ad`]) {
+            const engine = Engine.createSync({ filters: [{ id: 1, content: rule }] });
+            const request = new Request('https://ab.com/domain', null, RequestType.Document);
+            const { elementHiding } = engine.getCosmeticResult(request, CosmeticOption.CosmeticOptionAll);
+
+            expect(elementHiding.generic.length + elementHiding.specific.length, rule).toBe(isFound ? 1 : 0);
+        }
+    });
+
+    it('does not take the text of another value for $domain', () => {
+        const rule = '$xmlhttprequest,replace=/a,domain=x.org/b/,domain=ab.com';
+        const engine = Engine.createSync({ filters: [{ id: 1, content: rule }] });
+        const request = new Request('https://example.net/', 'https://ab.com/', RequestType.XmlHttpRequest);
+
+        expect(engine.matchRequest(request).getReplaceRules()).toHaveLength(1);
+    });
+
+    it('finds a rule with a very long $domain list', () => {
+        const domains = Array.from({ length: 10_000 }, (_, i) => `a${i}.com`);
+        const engine = Engine.createSync({ filters: [{ id: 1, content: `$script,domain=${domains.join('|')}` }] });
+        const request = new Request('https://example.net/ads.js', 'https://a9999.com/', RequestType.Script);
+
+        expect(engine.matchRequest(request).basicRule).not.toBeNull();
     });
 });

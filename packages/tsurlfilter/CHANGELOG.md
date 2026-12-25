@@ -11,11 +11,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **BREAKING:** rules with white space around the `$`, `,`, `~` or `=` of a
+  modifier list, e.g. `||example.org^ $third-party`, are not loaded.
+- **BREAKING:** a line that is not a valid hostname, e.g. `_prebid._`, is not a
+  host rule.
+- **BREAKING:** a line that is only a hostname, e.g. `file-ad`, is a host rule, so
+  `DnsEngine` blocks only this host.
+- **BREAKING:** `HostRule.getHostnames()` returns the hostnames in lower case.
+
 ### Deprecated
 
 ### Removed
 
 ### Fixed
+
+- `DnsEngine` and `HostRule` match hostnames in any letter case, e.g.
+  `0.0.0.0 EXAMPLE.com` blocks `example.com`.
+- A `$badfilter` rule with a `$` in a regular expression, e.g.
+  `||example.com^$badfilter,removeparam=/a$b/`, disables the rule.
+- `DnsEngine` loads host rules whose comment contains a cosmetic separator, e.g.
+  `0.0.0.0 example.com##comment`.
+- `Engine` finds rules without a pattern whose `$domain` has a regular expression
+  with a `,` or `|`, white space around the `|`, or capital letters, e.g.
+  `$script,domain=/^[a-z]{1,2}\.com$/` or `$script,domain=example.org | example.com`.
+- `Engine` loads rules with a cosmetic separator in a regular expression, e.g.
+  `||example.com^$removeparam=/^id$$/` or `[$path=/a|b##c/]example.com##.ad`.
+- `Engine` loads network rules with a `$` in the pattern, e.g.
+  `||example.com/ad$script.js`.
+- `Engine` applies HTML filtering rules with a separator in the body, e.g.
+  `example.com$$div:contains(a$$b)`, and rules with a modifier list and a `]` in the
+  domain, e.g. `[$path=/page]/^[a-z]+\.com$/##.ad`, on the right pages.
 
 ### Security
 

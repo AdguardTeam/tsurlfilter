@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 
-import { InvariantId } from '../../invariants/invariants';
 import { createFuzzState, evaluateFuzz, PADDING_VARIANTS } from '../oracles';
 import { REGRESSION_CASES, type RegressionCase, RegressionStatus } from '../regressions';
 import { GreedyShrinker } from '../shrink';
@@ -54,7 +53,7 @@ describe('fuzz regression replay', () => {
     }
 
     it('fails when a fixed marker hides a reintroduced defect', () => {
-        const regression = REGRESSION_CASES.find((item) => item.invariant === InvariantId.RoundTrip)!;
+        const regression = REGRESSION_CASES.find((item) => item.status === RegressionStatus.Known)!;
         expect(replay({ ...regression, status: RegressionStatus.Fixed }).differences).toHaveLength(1);
     });
 

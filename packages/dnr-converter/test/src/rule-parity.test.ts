@@ -346,6 +346,8 @@ describe('$badfilter detection and negation parity', () => {
         ['||example.com^$removeparam', '||example.com^$removeparam=foo,badfilter', false],
         ["||example.com^$csp=script-src 'self'", "||example.com^$csp=script-src 'self',badfilter", true],
         ["||example.com^$csp=script-src 'none'", "||example.com^$csp=script-src 'self',badfilter", false],
+        ['||example.com^$removeparam=/a$b/', '||example.com^$badfilter,removeparam=/a$b/', true],
+        ['||example.com^$removeparam=/a$c/', '||example.com^$badfilter,removeparam=/a$b/', false],
         // Repeated modifiers are kept as separate entries, in the written order.
         [
             "||example.com^$csp=script-src 'self'",

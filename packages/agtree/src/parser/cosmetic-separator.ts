@@ -30,7 +30,7 @@ const SEP_IDX_MASK = 0x00ff_ffff;
  * MAX_SEP_TOKEN_COUNT`, all reads up to `types[i + 4]` are safe without
  * per-step bounds checks.
  */
-const MAX_SEP_TOKEN_COUNT = 5;
+export const MAX_SEP_TOKEN_COUNT = 5;
 
 /**
  * Unpacks the separator token count from a packed separator value.
@@ -224,4 +224,18 @@ export function findCosmeticSeparator(types: Uint8Array, tokenCount: number, sta
     }
 
     return -1;
+}
+
+/**
+ * Checks whether a cosmetic separator starts at a token.
+ *
+ * @param types Token type array from the tokenizer.
+ * @param ti Token index.
+ * @param endTi Exclusive end of the rule.
+ *
+ * @returns Whether a separator starts there.
+ */
+export function isSeparatorStart(types: Uint8Array, ti: number, endTi: number): boolean {
+    const sep = findCosmeticSeparator(types, Math.min(ti + MAX_SEP_TOKEN_COUNT, endTi), ti);
+    return sep !== -1 && cosmeticSepStartIndex(sep) === ti;
 }

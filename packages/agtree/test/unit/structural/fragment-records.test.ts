@@ -169,7 +169,8 @@ describe('modifier records', () => {
         ['csp=default-src self', MOD_KIND_CSP],
         ['redirect=noopjs', MOD_KIND_RESOURCE],
         ['app=/some.*regex/', MOD_KIND_REGEX],
-        ['app=/foo/bar/', MOD_KIND_UNKNOWN],
+        ['app=/foo/bar/', MOD_KIND_REGEX],
+        ['app=/foo/bar', MOD_KIND_UNKNOWN],
         ['third-party', MOD_KIND_UNKNOWN],
         ['important', MOD_KIND_UNKNOWN],
         ['script', MOD_KIND_UNKNOWN],
@@ -185,7 +186,8 @@ describe('network rule records', () => {
     test.each<[string, boolean, number | undefined]>([
         [String.raw`/ads\.js/$third-party`, true, MOD_KIND_UNKNOWN],
         ['||example.com^$domain=bad.com', false, MOD_KIND_DOMAIN_LIST],
-        ['/ads/banner/', false, undefined],
+        ['/ads/banner/', true, undefined],
+        ['/ads/banner', false, undefined],
     ])('flag the pattern and modifier kinds of %s', (source, isRegexPattern, modifierKind) => {
         const ctx = createTokenizedContext(source);
         NetworkRuleParser.parse(ctx);

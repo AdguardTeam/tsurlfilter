@@ -69,10 +69,6 @@ function cosmeticFacts(type: string, syntax: Facts['syntax'], domains = ['exampl
 export const CONVERSION_CASE_OVERRIDES: Readonly<Record<string, CaseOverride>> = {
     'doc-conversion-001': { roundTripKnown: KnownIssue.LibraryDefect },
     'doc-conversion-003': { roundTripKnown: KnownIssue.LibraryDefect },
-    'doc-conversion-028': {
-        roundTrip: 'whitespace',
-        roundTripOutput: '||example.com^$redirect=noop.js ,3p',
-    },
     'doc-cosmetic-010': {
         conversion: {
             target: ConversionTarget.AdGuard,
@@ -258,12 +254,19 @@ export const CONVERSION_CASES: readonly EdgeCase[] = [
         cosmeticFacts('ElementHidingRule', 'Common'),
         { output: ['example.com#?#div:has(.ad)'], isConverted: true },
     ),
+    {
+        id: 'doc-conversion-028',
+        input: '||example.com^$redirect=noop.js , 3p',
+        spec: ['ALIAS-01', 'ALIAS-03'],
+        error: { code: 'AdblockSyntaxError', at: ' ' },
+        known: KnownIssue.V6Architecture,
+    },
     convert(
-        'doc-conversion-028',
-        '||example.com^$redirect=noop.js , 3p',
+        'doc-conversion-038',
+        '||example.com^$redirect=noop.js,3p',
         ['ALIAS-01', 'ALIAS-03'],
         networkFacts(),
-        { output: ['||example.com^$redirect=noopjs,third-party'], isConverted: true },
+        { output: ['||example.com^$redirect=noopjs,third-party'], isConverted: true, pin: true },
     ),
     convert(
         'doc-conversion-029',

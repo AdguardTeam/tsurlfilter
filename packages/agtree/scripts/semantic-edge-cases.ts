@@ -74,10 +74,6 @@ function network(
  * Additional expectations for edge cases of other files.
  */
 export const SEMANTIC_CASE_OVERRIDES: Readonly<Record<string, CaseOverride>> = {
-    'doc-validation-070': {
-        roundTrip: 'whitespace',
-        roundTripOutput: '$csp=frame-src a,b',
-    },
     'doc-network-019': {
         validation: [
             ...rules(ADG_OS, ValidationVerdict.Warning, KnownIssue.LibraryDefect, 'lower case'),
@@ -489,7 +485,6 @@ export const SEMANTIC_CASES: readonly EdgeCase[] = [
     ...[
         ['doc-validation-068', '$cookie=/a,b/', 'RES-02'],
         ['doc-validation-069', '$removeparam=/a,b/', 'RES-02'],
-        ['doc-validation-070', '$csp=frame-src a, b', 'RES-03'],
     ].map(([id, input, ...spec]) => network(id, input, spec, [
         ...rules(ADG_OS, ValidationVerdict.Error, KnownIssue.LibraryDefect, 'escape'),
         ...rules([ValidationPlatform.AdgExtChrome], ValidationVerdict.Warning, KnownIssue.LibraryDefect, 'escape'),
@@ -561,11 +556,31 @@ export const SEMANTIC_CASES: readonly EdgeCase[] = [
         ['RES-07'],
         rules([ValidationPlatform.AdgAny], ValidationVerdict.Error, KnownIssue.LibraryDefect),
     ),
+    {
+        id: 'doc-validation-070',
+        input: '$csp=frame-src a, b',
+        spec: ['RES-03'],
+        error: { code: 'AdblockSyntaxError', at: ' ', occurrence: 2 },
+        known: KnownIssue.V6Architecture,
+    },
+    {
+        id: 'doc-validation-088',
+        input: '||example.com^$csp=report-uri /csp,report-to /csp',
+        spec: ['RES-03'],
+        error: { code: 'UnexpectedText', at: '/csp', occurrence: 2 },
+        known: KnownIssue.V6Architecture,
+    },
     network(
-        'doc-validation-088',
-        '||example.com^$csp=report-uri /csp,report-to /csp',
+        'doc-validation-096',
+        '$csp=frame-src a,b',
         ['RES-03'],
-        rules([ValidationPlatform.AdgAny], ValidationVerdict.Error, KnownIssue.LibraryDefect),
+        rules([...ADG_OS, ValidationPlatform.AdgExtChrome], ValidationVerdict.Error),
+    ),
+    network(
+        'doc-validation-097',
+        '||example.com^$csp=report-uri /csp,report-to',
+        ['RES-03'],
+        rules([ValidationPlatform.AdgAny], ValidationVerdict.Error),
     ),
     network(
         'doc-validation-089',

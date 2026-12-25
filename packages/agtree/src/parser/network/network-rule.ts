@@ -27,16 +27,12 @@
 import { AdblockSyntaxError } from '../../errors/adblock-syntax-error';
 import { CHAR_BACKSLASH } from '../../tokenizer/char-codes';
 import { TokenType } from '../../tokenizer/token-types';
-import { collectRegexValueRegions, type RegexValueRegion } from '../../utils/regex-value-regions';
+import { isRegexPattern } from '../../utils/regex-pattern';
+import { collectRegexValueRegions, isWholeRuleRegex, type RegexValueRegion } from '../../utils/regex-value-regions';
 import type { ParserContext } from '../context';
-import {
-    lastNonWs,
-    regionEquals,
-    skipWs,
-    tokenStart,
-} from '../context';
+import { regionEquals, skipWs, tokenStart } from '../context';
+import { rejectWhitespace } from '../misc/modifier';
 import { ModifierListParser } from '../misc/modifier-list';
-import { isRegexLiteral } from '../misc/regex-literal';
 import { isPotentialNetModifier } from '../misc/shared';
 import type { StructuralParser } from '../types';
 
@@ -168,7 +164,7 @@ export class NetworkRuleParser implements StructuralParser {
      * @param dataOffset Offset within ctx.data to write output. Defaults to 0.
      */
     public static parse(ctx: ParserContext, startTi = 0, endTi = ctx.tokenCount, dataOffset = 0): void {
-        const { types, ends } = ctx;
+        const { types, ends, source } = ctx;
         const d = ctx.data;
 
         let ti = startTi;
@@ -189,40 +185,25 @@ export class NetworkRuleParser implements StructuralParser {
         // Pattern starts here (source index)
         const patternStartIdx = tokenStart(ctx, ti);
 
-        // A whole-rule regex cannot have a modifier separator, even when its
-        // pattern contains modifier-like dollars such as `/foo$bar=baz/`.
-        // Decide this before scanning for a separator. A regex with actual
-        // modifiers is not a whole-rule regex, so its separator is still found.
-        const lastRuleTi = lastNonWs(ctx, ti, endTi);
-        const isWholeRuleRegex = lastRuleTi >= ti && isRegexLiteral(types, ti, lastRuleTi + 1);
-        const sepTi = isWholeRuleRegex ? -1 : NetworkRuleParser.findNetSeparator(ctx, ti, endTi);
+        const ruleEndIdx = ti < endTi ? ends[endTi - 1] : patternStartIdx;
+        const isWholeRegex = ti < endTi && types[ti] === TokenType.Slash
+            && isWholeRuleRegex(source, patternStartIdx, ruleEndIdx);
+        const sepTi = isWholeRegex ? -1 : NetworkRuleParser.findNetSeparator(ctx, ti, endTi);
 
-        // Trailing whitespace is not part of the pattern. The tokenizer groups
-        // it into a single Whitespace token, so the last non-whitespace token
-        // before the separator (or before the end of the rule) is the real
-        // pattern end. Keeping the whitespace would make `hasSpaces()` in the
-        // engine treat the rule as a host rule and reject it.
-        const patternLimitTi = sepTi !== -1 ? sepTi : endTi;
-        const lastPatternTi = lastNonWs(ctx, ti, patternLimitTi);
-        const patternEndIdx = lastPatternTi >= 0
-            ? ends[lastPatternTi]
-            : patternStartIdx;
         const separatorSourceIdx = sepTi !== -1 ? tokenStart(ctx, sepTi) : NO_VALUE;
+        const patternEndIdx = sepTi !== -1 ? separatorSourceIdx : ruleEndIdx;
+        const isRegex = isWholeRegex || isRegexPattern(source, patternStartIdx, patternEndIdx);
 
-        d[dataOffset + NR_FLAGS_OFFSET] = flags;
-        // Detect regex pattern from the same trimmed range as the pattern
-        // bounds, so a trailing space does not change the pattern kind.
-        const patternEndTi = lastPatternTi >= 0 ? lastPatternTi + 1 : ti;
-        const isRegexPattern = isWholeRuleRegex || isRegexLiteral(types, ti, patternEndTi);
-        if (isRegexPattern) {
-            d[dataOffset + NR_FLAGS_OFFSET] = flags | NR_FLAG_PATTERN_REGEX;
-        }
+        d[dataOffset + NR_FLAGS_OFFSET] = isRegex ? flags | NR_FLAG_PATTERN_REGEX : flags;
         d[dataOffset + NR_PATTERN_START_OFFSET] = patternStartIdx;
         d[dataOffset + NR_PATTERN_END_OFFSET] = patternEndIdx;
         d[dataOffset + NR_SEPARATOR_INDEX_OFFSET] = separatorSourceIdx;
 
         // Parse modifiers (if separator found)
         if (sepTi !== -1) {
+            if (sepTi > ti) {
+                rejectWhitespace(ctx, sepTi - 1, sepTi);
+            }
             ModifierListParser.parse(ctx, sepTi + 1, dataOffset + NR_MODIFIER_RECORDS_OFFSET, dataOffset, endTi);
         } else {
             d[dataOffset + NR_MODIFIER_COUNT_OFFSET] = 0;
@@ -233,7 +214,7 @@ export class NetworkRuleParser implements StructuralParser {
             // rejects those as an empty modifier list; accepting them swallowed
             // the `$` into the pattern (F-027). Dollar signs in regex patterns
             // belong to the pattern, including inside character classes.
-            if (!isRegexPattern) {
+            if (!isRegex) {
                 for (let t = endTi - 1; t >= ti; t -= 1) {
                     if (types[t] !== TokenType.DollarSign) {
                         continue;

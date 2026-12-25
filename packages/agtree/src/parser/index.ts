@@ -28,7 +28,12 @@ export {
     CosmeticRuleSeparatorKind,
     type DomainItem,
 } from './cosmetic/cosmetic-rule-data-reader';
-export { isHostRuleCandidate } from './host-candidate';
+export {
+    type HostRuleParts,
+    isHostRuleCandidate,
+    splitHostRule,
+    type TextRange,
+} from './host-candidate';
 
 // Backwards-compatible parser API (consumed by @adguard/scriptlets v2.x).
 // `@adguard/scriptlets` imports these from this subpath, so the shim has to

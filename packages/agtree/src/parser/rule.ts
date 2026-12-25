@@ -47,6 +47,7 @@ import { AdgCssInjectionParser } from './cosmetic/css-injection';
 import { ElementHidingParser } from './cosmetic/element-hiding';
 import { AdgHtmlFilteringParser, UboHtmlFilteringParser } from './cosmetic/html-filtering';
 import { ScriptletBodyParser } from './cosmetic/scriptlet-body';
+import { findHostRuleComment } from './host-candidate';
 import { NetworkRuleParser } from './network/network-rule';
 import { resolveRuleParserOptions, type RuleParserOptions } from './options';
 import type { RootParser } from './types';
@@ -229,7 +230,22 @@ export class StructuralRuleParser implements RootParser<RuleParserOptions> {
             parseHtmlFilteringRuleBodies,
             ignoreCosmetic,
             ignoreNetwork,
+            parseHostRules,
         } = resolveRuleParserOptions(options);
+
+        // A comment of a host rule can look like any other rule, so it is
+        // removed first. The AST builder reads the hosts from the source.
+        if (parseHostRules) {
+            const commentTi = findHostRuleComment(ctx, startTi, endTi);
+            if (commentTi !== -1) {
+                if (ignoreNetwork) {
+                    ctx.data[dataOffset] = 0;
+                } else {
+                    NetworkRuleParser.parse(ctx, startTi, commentTi, dataOffset);
+                }
+                return RuleKind.Network;
+            }
+        }
 
         const classified = RuleClassifier.classify(ctx, startTi, endTi);
         const kind = RuleClassifier.ruleKind(classified);

@@ -35,15 +35,15 @@ describe('AGTree canonical raw source spans', () => {
 
     it('preserves network modifier values and domain item whitespace', () => {
         const [record] = agtreeAstAdapter.toCanonical([
-            '||example.com^$domain= example.com | ~example.org ,script',
+            '||example.com^$domain=example.com | ~example.org,script',
         ]);
 
         expect(record[CanonicalField.NetModifiers]).toEqual([
-            ['domain', false, ' example.com | ~example.org '],
+            ['domain', false, 'example.com | ~example.org'],
             ['script', false, null],
         ]);
         expect(record[CanonicalField.NetDomainLists]).toEqual([
-            ['domain', [[' example.com ', false], [' example.org ', true]]],
+            ['domain', [['example.com ', false], [' example.org', true]]],
         ]);
     });
 
@@ -60,14 +60,14 @@ describe('AGTree canonical raw source spans', () => {
 
     it('exposes raw cosmetic modifiers and their domain lists', () => {
         const [record] = agtreeAstAdapter.toCanonical([
-            '[$domain= example.org | ~example.net ]example.com##.advert',
+            '[$domain=example.org | ~example.net ]example.com##.advert',
         ]);
 
         expect(record[CanonicalField.NetModifiers]).toEqual([
-            ['domain', false, ' example.org | ~example.net '],
+            ['domain', false, 'example.org | ~example.net '],
         ]);
         expect(record[CanonicalField.NetDomainLists]).toEqual([
-            ['domain', [[' example.org ', false], [' example.net ', true]]],
+            ['domain', [['example.org ', false], [' example.net ', true]]],
         ]);
         expect(record[CanonicalField.CosDomains]).toEqual([['example.com', false]]);
     });
@@ -171,7 +171,7 @@ describe('AGTree canonical raw source spans', () => {
     it('returns not-exposed when raw source spans are unavailable', () => {
         const parser = new RuleParserPipeline();
         const preprocessor = '!#if   adguard   &&   !env_x  ';
-        const network = '||example.com^$domain= example.com | ~example.org ';
+        const network = '||example.com^$domain=example.com | ~example.org ';
         const cosmetic = ' Example.COM , ~example.org ##.advert';
         const scriptlet = 'example.com##+js(foo, "a,b")';
         const css = 'example.com#$#.advert { color: red; }';

@@ -90,6 +90,18 @@ describe('General DNS engine tests', () => {
         expect(result.hostRules).toHaveLength(0);
     });
 
+    it.each([
+        ['EXAMPLE.com', 'example.com'],
+        ['0.0.0.0 EXAMPLE.com', 'example.com'],
+        ['example.com', 'EXAMPLE.com'],
+    ])('matches the host rule %s with %s', (rule, hostname) => {
+        const list = new StringRuleList(1, rule, false, false, false);
+        const engine = new DnsEngine(new RuleStorage([list]));
+
+        expect(engine.match(hostname).hostRules).toHaveLength(1);
+        expect(engine.match('example.org').hostRules).toHaveLength(0);
+    });
+
     it('checks match for host level network rule - protocol', () => {
         const rules = [
             '://example.org',
@@ -158,5 +170,35 @@ describe('General DNS engine tests', () => {
         expect(result.basicRule).not.toBeNull();
         expect(result.basicRule!.getAdvancedModifier()).not.toBeNull();
         expect(result.hostRules).toHaveLength(0);
+    });
+
+    it.each([
+        ['example.com #foo##bar', 'example.com'],
+        ['example.com # ##bar', 'example.com'],
+        ['0.0.0.0 example.com##.ad', 'example.com'],
+        ['0.0.0.0 example.com example.org #$#a', 'example.org'],
+        ['0.0.0.0 example.com # $script', 'example.com'],
+        ['0.0.0.0 example.com#$$a', 'example.com'],
+        ['example.com', 'example.com'],
+    ])('loads the host rule %s', (text, hostname) => {
+        const engine = new DnsEngine(new RuleStorage([new StringRuleList(1, text, false, false, false)]));
+
+        expect(engine.rulesCount).toBe(1);
+        expect(engine.match(hostname).hostRules).toHaveLength(1);
+        expect(engine.match('example.net').hostRules).toHaveLength(0);
+    });
+
+    it.each([
+        'example.com##.ad',
+        'example.com ##.ad',
+        '0.0.0.0 example..com##.ad',
+        '# 0.0.0.0 example.com',
+        '! 0.0.0.0 example.com',
+    ])('does not load %s', (text) => {
+        const engine = new DnsEngine(new RuleStorage([new StringRuleList(1, text, false, false, false)]));
+
+        expect(engine.rulesCount).toBe(0);
+        expect(engine.match('example.com').basicRule).toBeNull();
+        expect(engine.match('example.com').hostRules).toHaveLength(0);
     });
 });
