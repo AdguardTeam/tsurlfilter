@@ -21,6 +21,7 @@ import {
 } from '../../../utils/constants';
 import { MultiValueMap } from '../../../utils/multi-value-map';
 import { REGEX_START, RegExpUtils, SPECIAL_REGEX_SYMBOLS } from '../../../utils/regexp';
+import { RegExpSyntax } from '../../../utils/regexp-syntax';
 import { StringUtils } from '../../../utils/string';
 import { type ConversionResult, createConversionResult } from '../../base-interfaces/conversion-result';
 import { UboTextArgument } from '../ubo-text-argument';
@@ -140,7 +141,7 @@ export class AdgCosmeticRuleModifierConverter {
 
         if (pattern !== null) {
             return AdgCosmeticRuleModifierConverter.createRegexpValue(
-                StringUtils.escapeCharacters(pattern, SPECIAL_MODIFIER_REGEX_CHARS),
+                AdgCosmeticRuleModifierConverter.escapePattern(pattern),
                 isNegated,
             );
         }
@@ -152,13 +153,23 @@ export class AdgCosmeticRuleModifierConverter {
         // An empty text is a part of every path
         const parts = path === EMPTY
             ? [REGEX_START]
-            : path.split(SLASH).map((part) => StringUtils.escapeCharacters(
+            : path.split(SLASH).map((part) => AdgCosmeticRuleModifierConverter.escapePattern(
                 StringUtils.escapeCharacters(part, SPECIAL_REGEX_SYMBOLS),
-                SPECIAL_MODIFIER_REGEX_CHARS,
             ));
 
         // The modifier list does not need another escape in `\\/`
         return AdgCosmeticRuleModifierConverter.createRegexpValue(parts.join(ESCAPED_SLASH), isNegated);
+    }
+
+    /**
+     * Escapes a pattern for the modifier list.
+     *
+     * @param pattern Pattern of a regexp.
+     *
+     * @returns Pattern with the escapes that the modifier list needs.
+     */
+    private static escapePattern(pattern: string): string {
+        return StringUtils.escapeCharacters(RegExpSyntax.encodeBrackets(pattern), SPECIAL_MODIFIER_REGEX_CHARS);
     }
 
     /**

@@ -35,6 +35,11 @@ const SETTINGS = new RegExp(String.raw`^(?:\(\*(?:${[
 const ESCAPE_SEQUENCE = /\\(?:Q.*?(?:\\E|$)|([xo])\{(?:([^}]*)\})?|(.))|\[:\^?\w+:\]/g;
 
 /**
+ * Matches an escaped bracket or backslash.
+ */
+const ESCAPED_BRACKET = /\\([[\]\\])/g;
+
+/**
  * Largest character code without the Unicode setting.
  */
 const MAX_BYTE = 0xff;
@@ -136,6 +141,21 @@ export class RegExpSyntax {
         return [...characters].reduce(
             (result, character) => result.replaceAll(`${ESCAPE_CHARACTER}${character}`, character),
             pattern,
+        );
+    }
+
+    /**
+     * Writes the escaped brackets and backslashes of a pattern as character codes, e.g. `\[` as `\x5B`. AdGuard apps
+     * drop some rules with these escapes in the `$path` modifier, e.g. `[$path=/\/a\\\\/]##.ad`.
+     *
+     * @param pattern Pattern without the slashes.
+     *
+     * @returns Pattern with the same meaning.
+     */
+    public static encodeBrackets(pattern: string): string {
+        return pattern.replace(
+            ESCAPED_BRACKET,
+            (_, character: string) => `${ESCAPE_CHARACTER}x${character.charCodeAt(0).toString(16).toUpperCase()}`,
         );
     }
 

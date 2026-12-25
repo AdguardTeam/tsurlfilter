@@ -223,20 +223,28 @@ const TO_ADG_ROWS: ConversionRow[] = [
     // The modifier removes a `\` before `[`, `]`, `,` and `\`
     {
         actual: String.raw`/example\.org\/a\[b\]\\c[\d]/##.ad`,
-        expected: [String.raw`[$path=/\/a\\[b\\]\\\c[\d]/]/example\.org$/##.ad`],
+        expected: [String.raw`[$path=/\/a\x5Bb\x5D\x5Cc[\d]/]/example\.org$/##.ad`],
+    },
+    {
+        actual: String.raw`/example\.org\/[^\[]/##.ad`,
+        expected: [String.raw`[$path=/\/[^\x5B]/]/example\.org$/##.ad`],
+    },
+    {
+        actual: String.raw`/example\.org\/a\\/##.ad`,
+        expected: [String.raw`[$path=/\/a\x5C/]/example\.org$/##.ad`],
     },
     {
         actual: String.raw`/example\.org\/a{1\,2}/##.ad`,
         expected: [String.raw`[$path=/\/a{1\,2}/]/example\.org$/##.ad`],
     },
     {
-        actual: String.raw`/example\.org\/a{1,2}/##.ad`,
-        expected: [String.raw`[$path=/\/a{1\,2}/]/example\.org$/##.ad`],
+        actual: String.raw`/example\.org\/a{1,2}b{3,4}/##.ad`,
+        expected: [String.raw`[$path=/\/a{1\,2}b{3\,4}/]/example\.org$/##.ad`],
     },
     // The domain list removes only the second `\`
     {
         actual: String.raw`/example\.org\/a\\,b/##.ad`,
-        expected: [String.raw`[$path=/\/a\\\,b/]/example\.org$/##.ad`],
+        expected: [String.raw`[$path=/\/a\,b/]/example\.org$/##.ad`],
     },
     // The modifier does not do it in a normal path
     {
