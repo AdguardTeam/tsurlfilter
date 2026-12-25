@@ -606,7 +606,9 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - An unescaped comma in the `$replace` regexp no longer splits the modifier, so
   `$replace=/a{1,3}b//` is a single modifier.
 - The modifier validator accepts regular expressions in `$domain`, e.g.
-  `$domain=/^ads\d+\.example\.com$/|example.org`.
+  `$domain=/^ads\d+\.example\.com$/|example.org`, for AdGuard and uBlock Origin.
+  For AdGuard apps, `/` and `|` must be escaped in them, e.g.
+  `$domain=/^example\.(com\|org)$/`, and for uBlock Origin, `/`.
 - ADG→uBO conversion decodes escaped quotes in scriptlet parameters, so
   `'a[title=\'x\']'` becomes `a[title='x']`.
 - `collectRegexValueRegions()` accepts spaces and tabs between `=` and the
@@ -671,11 +673,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   it parsed last; a `!+ PLATFORM(...)` hint no longer keeps the filter list
   alive through a module-level tokenizer, and HTML filtering conversion no
   longer keeps the last raw body and its token buffers alive.
-- Modifier validation no longer throws for wildcard platforms:
-  `ModifierValidator.validate()` and `ModifiersCompatibilityTable.validate()`
-  accept `Platform.AdgAny`, `Platform.UboAny` and `Platform.Any`
-  (`$redirect`/`$redirect-rule` values no longer raise "get() requires a
-  specific platform").
+- The modifier validator accepts the other names of a resource in `$redirect` and
+  `$redirect-rule`, e.g. `$redirect=noopjs` for uBlock Origin.
 - Comments starting with `!##` (e.g. decorative `!###...` separators) are
   classified as plain comments again, not preprocessor directives.
 - Network rule modifier separator detection no longer splits on a `$` preceded
@@ -723,6 +722,11 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   expressions.
 - The modifier validator accepts IPv6 addresses in domain lists, e.g.
   `$domain=[::1]`.
+- The modifier validator ignores the letter case of domains and `$csp`
+  directives, e.g. `$domain=EXAMPLE.org`.
+- **BREAKING:** the modifier validator rejects a wildcard that a product does not
+  support in a domain list. Only AdGuard apps accept `$domain=*.example.org`, and
+  only AdGuard apps and browser extensions accept `$domain=*`.
 - For AdGuard apps, the modifier validator accepts the syntax that JavaScript does
   not have in the regular expressions of `$app` and of domain lists, e.g.
   `$domain=/(?i)example\.org/`.

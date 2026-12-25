@@ -32,6 +32,7 @@ import {
     PIPE,
     SLASH,
     UBO_MATCHES_PATH_OPERATOR,
+    UNDERSCORE,
     WILDCARD,
 } from '../utils/constants';
 import { DomainUtils } from '../utils/domain';
@@ -53,16 +54,11 @@ import { modifierValidator } from './modifier';
 const NETWORK_MODIFIER = 'network';
 
 /**
- * Modifiers that can be in a rule only once, in AdGuard apps and in uBlock
- * Origin. The modifiers of a group are aliases of each other. The browser
- * extension of AdGuard uses the last one, but it does not load a rule with two
- * different `$domain` lists.
+ * Main names of the modifiers that can be in a rule of AdGuard apps only once.
+ * The browser extension of AdGuard uses the last one, but it does not load a
+ * rule with two different `$domain` lists.
  */
-const SINGLE_USE_MODIFIERS: readonly ReadonlySet<string>[] = [
-    new Set([ADG_DOMAINS_MODIFIER, 'from']),
-    new Set(['to']),
-    new Set(['denyallow']),
-];
+const SINGLE_USE_MODIFIERS: ReadonlySet<string> = new Set([ADG_DOMAINS_MODIFIER, 'to', 'denyallow']);
 
 /**
  * Main name of the modifier that removes query parameters.
@@ -141,11 +137,6 @@ const INVALID_DOMAIN_CHARACTERS = /[|^]/;
  * part.
  */
 const UBO_HOST = /^(?:\*|(?!\.)[^!-,:-@[-^`{-~]+(?<!\.)(?:\.\*)?)$/;
-
-/**
- * Matches a regular expression domain that uBlock Origin accepts: it ends at the first unescaped `/`.
- */
-const UBO_REGEXP_DOMAIN = /^\/(?:\\.|[^\\/])+\/$/;
 
 /**
  * Suffix of a domain that also applies the rule to its frames, e.g. `example.com>>##.ad`.
@@ -241,7 +232,11 @@ export class RuleValidator {
             ctx.addErrorFromNode(RULE_VALIDATION_MESSAGE.INVALID_NETWORK_PATTERN, rule.pattern);
         }
 
-        if (platform.product === ProductCode.Adg && listStart.position < pattern.length) {
+        if (
+            platform.product === ProductCode.Adg
+            && modifiers.length > 0
+            && listStart.position < pattern.length
+        ) {
             const message = listStart.position === -1
                 ? RULE_VALIDATION_MESSAGE.READ_AS_REGEXP
                 : RULE_VALIDATION_MESSAGE.DOLLAR_SIGN_IN_PATTERN;
@@ -307,14 +302,25 @@ export class RuleValidator {
 
         // https://adguard.com/kb/general/ad-filtering/create-own-filters/#domain-modifier
         if (isApp || isUbo) {
-            for (const group of SINGLE_USE_MODIFIERS) {
-                for (const modifier of modifiers.filter((_, index) => group.has(names[index])).slice(1)) {
+            const usedNames = new Set<string>();
+
+            modifiers.forEach((modifier, index) => {
+                const name = modifiersCompatibilityTable.query(names[index], platform)?.name;
+
+                // uBlock Origin allows only `_` more than once
+                if (!name || (isUbo ? name === UNDERSCORE : !SINGLE_USE_MODIFIERS.has(name))) {
+                    return;
+                }
+
+                if (usedNames.has(name)) {
                     ctx.addErrorFromNode(
                         `${RULE_VALIDATION_MESSAGE.REPEATED_MODIFIER}: '${modifier.name.value}'`,
                         modifier,
                     );
                 }
-            }
+
+                usedNames.add(name);
+            });
         } else if (isExtension) {
             // The browser extension accepts the same `$domain` list twice
             const domains = modifiers.filter((_, index) => names[index] === ADG_DOMAINS_MODIFIER);
@@ -388,7 +394,8 @@ export class RuleValidator {
         }
 
         const isValid = isApp
-            ? !REMOVEPARAM_UNESCAPED_SLASH.test(source) && RegExpSyntax.isValidForApps(source)
+            ? !REMOVEPARAM_UNESCAPED_SLASH.test(source)
+                && RegExpSyntax.isValidForApps(RegExpSyntax.unescapeDollarSigns(source))
             : RegExpSyntax.isValid(source, flags);
 
         if (!isValid) {
@@ -428,15 +435,15 @@ export class RuleValidator {
     }
 
     /**
-     * Checks whether a pattern can be used with the `$network` modifier.
+     * Checks whether a pattern can be used with the `$network` modifier, which only AdGuard apps support.
      *
      * @param pattern Pattern of the rule.
      *
-     * @returns Whether the pattern is an IP address or a regular expression.
+     * @returns Whether the pattern is an IP address or a valid regular expression.
      */
     private static isNetworkAddress(pattern: string): boolean {
         if (RegExpUtils.isRegexPattern(pattern)) {
-            return true;
+            return RegExpSyntax.isValidForApps(pattern.slice(SLASH.length, -SLASH.length));
         }
 
         const [, ipv4, ipv6, port] = NETWORK_ADDRESS.exec(pattern) ?? [];
@@ -556,7 +563,7 @@ export class RuleValidator {
             return !UNESCAPED_COMMA.test(domain) && !host.endsWith(DOLLAR_SIGN);
         }
 
-        return platform.product !== ProductCode.Ubo || UBO_REGEXP_DOMAIN.test(domain);
+        return platform.product !== ProductCode.Ubo || DomainChecks.isSingleRegexp(domain);
     }
 
     /**

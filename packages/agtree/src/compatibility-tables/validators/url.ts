@@ -59,8 +59,7 @@ const validatePipeline = (value: string, ctx: ValidationContext, extension: bool
                 return;
             }
 
-            // The products read `\$` as `$`
-            const source = pattern.replace(/\\\$/g, '$');
+            const source = RegExpSyntax.unescapeDollarSigns(pattern);
             const isValid = extension ? RegExpSyntax.isValid(source, flags) : RegExpSyntax.isValidForApps(source);
 
             if (!isValid) {

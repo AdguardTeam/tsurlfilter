@@ -16,9 +16,25 @@ const CODE_IN_BRACES = /\\x\{\w+\}/g;
 const APP_REGEXP_SYNTAX = /(\\Q).*?(?:\\E|$)|(\\.|\[(?:\\.|[^\]])*)|(\()[?*]|([*+?}])\+/g;
 
 /**
+ * Matches an escaped `$`.
+ */
+const ESCAPED_DOLLAR_SIGN = /\\\$/g;
+
+/**
  * Checks the syntax of regular expressions.
  */
 export class RegExpSyntax {
+    /**
+     * Replaces `\$` with `$`, as the AdGuard products do in the values of network rule modifiers.
+     *
+     * @param pattern Pattern in the value of a modifier.
+     *
+     * @returns Pattern of the regular expression.
+     */
+    public static unescapeDollarSigns(pattern: string): string {
+        return pattern.replace(ESCAPED_DOLLAR_SIGN, '$');
+    }
+
     /**
      * Checks whether JavaScript can compile a pattern.
      *

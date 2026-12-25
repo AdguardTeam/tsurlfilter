@@ -8,6 +8,11 @@ import { RegExpSyntax } from '../../utils/regexp-syntax';
 import { type Platform, PlatformType } from '../platform';
 
 /**
+ * Matches a regular expression between slashes that has no other unescaped slash.
+ */
+const SINGLE_REGEXP = /^\/(?:\\.|[^\\/])+\/$/;
+
+/**
  * Checks of a domain that is not a plain host name.
  */
 export class DomainChecks {
@@ -20,6 +25,18 @@ export class DomainChecks {
      */
     public static isBracketedIpv6(value: string): boolean {
         return value.startsWith('[') && value.endsWith(']') && isIp.v6(value.slice(1, -1));
+    }
+
+    /**
+     * Checks whether a domain between slashes is one regular expression for uBlock Origin, which ends it at the first
+     * unescaped slash.
+     *
+     * @param domain Domain between slashes.
+     *
+     * @returns `true` if the domain has no other unescaped slash, `false` otherwise.
+     */
+    public static isSingleRegexp(domain: string): boolean {
+        return SINGLE_REGEXP.test(domain);
     }
 
     /**
