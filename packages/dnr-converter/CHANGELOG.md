@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   or `$denyallow` ends with a `~`, has two `~`, e.g.
   `$domain=example.com~~example.net`, or starts with a `/` and is not a regular
   expression, e.g. `$domain=/example`.
+- **BREAKING:** a rule with different `$domain` lists, e.g.
+  `||example.com^$domain=example.org,domain=example.net`, is reported as an error.
 
 ### Deprecated
 
@@ -27,6 +29,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Rules with a `$` in the pattern are converted, e.g. `||example.com/ad$script.js`.
 - The first rule of a filter that starts with a byte order mark is converted
   correctly, and the text of its source rule has no byte order mark.
+- uBlock Origin redirect resources, e.g. `google-analytics.com/analytics.js`,
+  convert to the AdGuard resources.
+- **BREAKING:** a rule with a redirect resource that AdGuard does not have is
+  reported as an error.
 
 ### Security
 

@@ -31,15 +31,17 @@ describe('element hiding rule', () => {
         ['example.com##.ad-banner', '##', '.ad-banner'],
         ['example.com##+jsnotascriptlet', '##', '+jsnotascriptlet'],
     ])('splits %j at the separator', (input, separator, selector) => {
-        expect(parseAst(input)).toMatchObject({
+        const rule = parseAst(input);
+
+        expect(rule).toMatchObject({
             type: CosmeticRuleType.ElementHidingRule,
-            modifiers: undefined,
             separator: { value: separator },
             body: {
                 type: NodeType.ElementHidingRuleBody,
                 selectorList: { type: NodeType.Raw, value: selector, kind: ValueKind.CssSelector },
             },
         });
+        expect(rule).not.toHaveProperty('modifiers');
     });
 
     it.each<[string, NodeRange[]]>([

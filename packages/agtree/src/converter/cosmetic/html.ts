@@ -4,7 +4,7 @@
 
 import { sprintf } from 'sprintf-js';
 
-import { cloneDomainListNode } from '../../ast-utils/clone';
+import { cloneDomainListNode, cloneModifierListNode } from '../../ast-utils/clone';
 import { parseHtmlFilteringBody } from '../../ast-utils/parsing';
 import { AdblockSyntaxError } from '../../errors/adblock-syntax-error';
 import { RuleConversionError } from '../../errors/rule-conversion-error';
@@ -53,6 +53,10 @@ import { SPECIAL_PSEUDO_CLASS_NAMES } from '../../utils/special-pseudo-classes';
 import { SYNTAX_ABP, SYNTAX_ADG, SYNTAX_UBO } from '../../utils/syntax-flags';
 import { createNodeConversionResult, type NodeConversionResult } from '../base-interfaces/conversion-result';
 import { RuleConverterBase } from '../base-interfaces/rule-converter-base';
+import { PseudoClasses } from '../css';
+import { UBO_ONLY_PSEUDO_CLASSES } from '../data/css';
+
+import { UboTextArgument } from './ubo-text-argument';
 
 /**
  * Supported special pseudo-classes from uBlock.
@@ -132,6 +136,13 @@ const UBO_TEXT_PSEUDO_CLASS_NAMES = new Set<string>([
     UboPseudoClasses.MinTextLength,
     AdgPseudoClasses.Contains,
 ]);
+
+/**
+ * Pattern for the value of `[min-length]` and `[max-length]`. The products
+ * accept leading white space and a `+`, e.g. `" 5"` and `"+5"`, but no trailing
+ * white space and no other number formats, e.g. `"5 "` and `"1e2"`.
+ */
+const ADG_LENGTH_ATTRIBUTE_VALUE_PATTERN = /^\s*\+?\d+$/;
 
 /**
  * The uBlock parser validates `:min-text-length()` with a digits-only pattern.
@@ -215,6 +226,7 @@ export const ERROR_MESSAGES = {
     INVALID_RULE: 'Invalid HTML filtering rule: %s',
     MIXED_SYNTAX_ADG_UBO: 'Mixed AdGuard and uBlock syntax',
 
+    LENGTH_RANGE_EMPTY: 'Minimum length %d is greater than maximum length %d',
     EMPTY_SELECTOR_LIST: 'Selector list of HTML filtering rule must not be empty',
     EMPTY_COMPLEX_SELECTOR: 'Complex selector of selector list must not be empty',
     INVALID_SELECTOR_COMBINATOR: "Invalid selector combinator '%s' used between selectors",
@@ -459,6 +471,7 @@ export class HtmlRuleConverter extends RuleConverterBase {
                 },
 
                 body: convertedBody,
+                ...(rule.modifiers && { modifiers: cloneModifierListNode(rule.modifiers) }),
             }],
             true,
         );
@@ -610,16 +623,7 @@ export class HtmlRuleConverter extends RuleConverterBase {
             // RegExpUtils.getLengthLookahead().
             case AdgAttributeSelectors.MinLength:
             case AdgAttributeSelectors.MaxLength: {
-                // Validate length value
-                HtmlRuleConverter.assertValidLengthValue(
-                    name,
-                    value,
-                    ERROR_MESSAGES.SPECIAL_ATTRIBUTE_SELECTOR_VALUE_INT,
-                    ERROR_MESSAGES.SPECIAL_ATTRIBUTE_SELECTOR_VALUE_POSITIVE,
-                );
-
-                // It's safe to cast to number here after validation
-                const length = Number(value);
+                const length = HtmlRuleConverter.toLength(HtmlRuleConverter.getLengthDigits(name, value));
 
                 let min: number | null = null;
                 let max: number | null = null;
@@ -841,24 +845,16 @@ export class HtmlRuleConverter extends RuleConverterBase {
             }
 
             // `[min-length="min"]` -> `:min-text-length(min)`
-            // direct conversion, no changes to value
             case AdgAttributeSelectors.MinLength: {
-                // Validate length value
-                HtmlRuleConverter.assertValidLengthValue(
-                    name,
-                    value,
-                    ERROR_MESSAGES.SPECIAL_ATTRIBUTE_SELECTOR_VALUE_INT,
-                    ERROR_MESSAGES.SPECIAL_ATTRIBUTE_SELECTOR_VALUE_POSITIVE,
-                );
-
                 return HtmlRuleConverter.getPseudoClassSelectorNode(
                     UboPseudoClasses.MinTextLength,
-                    value,
+                    HtmlRuleConverter.getLengthDigits(name, value),
                 );
             }
 
-            // `[max-length]` is skipped
+            // `[max-length]` is skipped, but its value has to be valid
             case AdgAttributeSelectors.MaxLength: {
+                HtmlRuleConverter.getLengthDigits(name, value);
                 return false;
             }
 
@@ -1033,19 +1029,14 @@ export class HtmlRuleConverter extends RuleConverterBase {
                 continue;
             }
 
-            const { value } = selector.value;
-
-            HtmlRuleConverter.assertValidLengthValue(
-                name,
-                value,
-                ERROR_MESSAGES.SPECIAL_ATTRIBUTE_SELECTOR_VALUE_INT,
-                ERROR_MESSAGES.SPECIAL_ATTRIBUTE_SELECTOR_VALUE_POSITIVE,
+            const length = HtmlRuleConverter.toLength(
+                HtmlRuleConverter.getLengthDigits(name, selector.value.value),
             );
 
             if (name === AdgAttributeSelectors.MinLength) {
-                minValues.push(Number(value));
+                minValues.push(length);
             } else {
-                maxValues.push(Number(value));
+                maxValues.push(length);
             }
         }
 
@@ -1066,6 +1057,10 @@ export class HtmlRuleConverter extends RuleConverterBase {
             max = Math.min(...maxValues);
         } else if (maxValues.length === 1) {
             [max] = maxValues;
+        }
+
+        if (min !== null && max !== null && min > max) {
+            throw new RuleConversionError(sprintf(ERROR_MESSAGES.LENGTH_RANGE_EMPTY, min, max));
         }
 
         return { min, max };
@@ -1371,9 +1366,14 @@ export class HtmlRuleConverter extends RuleConverterBase {
 
                     case 'PseudoClassSelector': {
                         // The converters below compare the name with lowercase literals
-                        const name = selector.name.value.toLowerCase();
-                        if (isExtendedCssPseudoClass(name, 0, name.length)
-                            && !SUPPORTED_HTML_FILTERING_EXTENDED_CSS_PSEUDO_CLASSES.has(name)) {
+                        let name = selector.name.value.toLowerCase();
+                        if (shouldMergeUboTextSelectors && name === PseudoClasses.AbpContains) {
+                            name = AdgPseudoClasses.Contains;
+                        }
+                        if (UBO_ONLY_PSEUDO_CLASSES.has(name) || (
+                            isExtendedCssPseudoClass(name, 0, name.length)
+                            && !SUPPORTED_HTML_FILTERING_EXTENDED_CSS_PSEUDO_CLASSES.has(name)
+                        )) {
                             throw new RuleConversionError(sprintf(
                                 ERROR_MESSAGES.SPECIAL_PSEUDO_CLASS_SELECTOR_NOT_SUPPORTED,
                                 name,
@@ -1947,60 +1947,6 @@ export class HtmlRuleConverter extends RuleConverterBase {
     }
 
     /**
-     * Unquotes a uBlock HTML filtering text argument the same way uBlock's
-     * `unquoteString()` does. Leading and trailing whitespace is not trimmed.
-     *
-     * @param argument Raw argument of the special pseudo-class.
-     *
-     * @returns Unquoted text, or `null` if uBlock rejects the argument.
-     */
-    private static unquoteUboTextArgument(argument: string): string | null {
-        if (argument === EMPTY) {
-            return null;
-        }
-
-        const quote = argument.charAt(0);
-        if (quote !== DOUBLE_QUOTE && quote !== SINGLE_QUOTE) {
-            return argument;
-        }
-
-        let result = EMPTY;
-        let index = 1;
-        let isClosed = false;
-
-        for (; index < argument.length; index += 1) {
-            const char = argument.charAt(index);
-
-            if (char === quote) {
-                index += 1;
-                isClosed = true;
-                break;
-            }
-
-            if (char === BACKSLASH) {
-                index += 1;
-
-                if (index === argument.length) {
-                    break;
-                }
-
-                const nextChar = argument.charAt(index);
-
-                if (nextChar !== BACKSLASH && nextChar !== quote) {
-                    result += BACKSLASH;
-                }
-
-                result += nextChar;
-                continue;
-            }
-
-            result += char;
-        }
-
-        return isClosed && index === argument.length ? result : null;
-    }
-
-    /**
      * Collects a uBlock `:has-text()`, `:contains()` or `:min-text-length()`
      * constraint before the constraints of its compound selector are merged.
      *
@@ -2015,7 +1961,7 @@ export class HtmlRuleConverter extends RuleConverterBase {
         switch (name) {
             case UboPseudoClasses.HasText:
             case AdgPseudoClasses.Contains: {
-                const text = HtmlRuleConverter.unquoteUboTextArgument(argument);
+                const text = UboTextArgument.unquote(argument);
 
                 if (text === null) {
                     throw new RuleConversionError(sprintf(
@@ -2041,7 +1987,7 @@ export class HtmlRuleConverter extends RuleConverterBase {
                     UBO_MIN_TEXT_LENGTH_ARGUMENT_PATTERN,
                 );
 
-                return { kind: UboTextConstraintKind.MinLength, value: Number(argument) };
+                return { kind: UboTextConstraintKind.MinLength, value: HtmlRuleConverter.toLength(argument) };
             }
 
             default: {
@@ -2283,39 +2229,72 @@ export class HtmlRuleConverter extends RuleConverterBase {
     }
 
     /**
+     * Validates the value of `[min-length]` or `[max-length]`.
+     *
+     * @param name Name of the attribute.
+     * @param value Value of the attribute.
+     *
+     * @returns Digits of the value, without leading zeros.
+     *
+     * @throws If the value is not a non-negative integer.
+     */
+    private static getLengthDigits(name: string, value: string): string {
+        HtmlRuleConverter.assertValidLengthValue(
+            name,
+            value,
+            ERROR_MESSAGES.SPECIAL_ATTRIBUTE_SELECTOR_VALUE_INT,
+            ERROR_MESSAGES.SPECIAL_ATTRIBUTE_SELECTOR_VALUE_POSITIVE,
+            ADG_LENGTH_ATTRIBUTE_VALUE_PATTERN,
+        );
+
+        return value.trimStart().replace(/^\+?0*(?=\d)/, EMPTY);
+    }
+
+    /**
+     * Reads a length. No text is longer than the largest safe integer, so this
+     * is used for each larger number.
+     *
+     * @param digits Digits of the length.
+     *
+     * @returns Length.
+     */
+    private static toLength(digits: string): number {
+        return Math.min(Number(digits), Number.MAX_SAFE_INTEGER);
+    }
+
+    /**
      * Asserts that the given special attribute / pseudo-class length value is valid.
      *
      * @param name Name of the attribute or pseudo-class.
      * @param value Value to parse.
      * @param notIntErrorMessage Error message when the value is not an integer.
      * @param notPositiveErrorMessage Error message when the value is not positive.
-     * @param pattern Optional pattern the raw value must match.
+     * @param pattern Pattern of a valid value.
      *
-     * @throws If the value is not a safe non-negative integer.
+     * @throws If the value is not a non-negative integer.
      */
     private static assertValidLengthValue(
         name: string,
         value: string,
         notIntErrorMessage: string,
         notPositiveErrorMessage: string,
-        pattern?: RegExp,
+        pattern: RegExp,
     ): void {
-        const parsed = Number(value);
-
-        if ((pattern && !pattern.test(value)) || !Number.isSafeInteger(parsed)) {
+        // A negative number has its own message
+        if (Number(value) < 0) {
             throw new RuleConversionError(
                 sprintf(
-                    notIntErrorMessage,
+                    notPositiveErrorMessage,
                     name,
                     value,
                 ),
             );
         }
 
-        if (parsed < 0) {
+        if (!pattern.test(value)) {
             throw new RuleConversionError(
                 sprintf(
-                    notPositiveErrorMessage,
+                    notIntErrorMessage,
                     name,
                     value,
                 ),

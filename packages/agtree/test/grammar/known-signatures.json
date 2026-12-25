@@ -1,11 +1,6 @@
 [
-  "AST-PLAIN | CssInjectionRule | $.modifiers: undefined",
-  "AST-PLAIN | ElementHidingRule | $.modifiers: undefined",
   "AST-PLAIN | ElementHidingRule | $.modifiers.children[N].exception: undefined",
-  "AST-PLAIN | HtmlFilteringRule | $.modifiers: undefined",
-  "AST-PLAIN | JsInjectionRule | $.modifiers: undefined",
   "AST-PLAIN | NetworkRule | $.modifiers: undefined",
-  "AST-PLAIN | ScriptletInjectionRule | $.modifiers: undefined",
   "AST-PLAIN | ScriptletInjectionRule | $.modifiers.children[N].exception: undefined",
   "ERR-CLASS | THROW | Error: Internal error: :remove() reached ElementHidingAstBuilder; expected UboCssInjectionAstBuilder dispatch (CR_FLAG_BODY_UBO_CSS_INJECTION not set).",
   "ERR-CLASS | THROW | Error: Internal error: :style() reached ElementHidingAstBuilder; expected UboCssInjectionAstBuilder dispatch (CR_FLAG_BODY_UBO_CSS_INJECTION not set).",

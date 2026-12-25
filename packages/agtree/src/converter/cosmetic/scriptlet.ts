@@ -92,9 +92,19 @@ const REMOVE_ATTR_CLASS_APPLYING = new Set<string>([
 const UBO_QUOTE_TYPES: readonly QuoteType[] = [QuoteType.Single, QuoteType.Double, QuoteType.Backtick];
 
 /**
- * Matches an odd number of backslashes at the end of a text.
+ * Matches an odd number of backslashes before a single quote or at the end.
  */
-const TRAILING_BACKSLASH_REGEX = /(?<!\\)\\(?:\\\\)*$/;
+const ESCAPED_SINGLE_QUOTE_REGEX = /(?<!\\)\\(?:\\\\)*(?:'|$)/;
+
+/**
+ * Matches an odd number of backslashes before a double quote or at the end.
+ */
+const ESCAPED_DOUBLE_QUOTE_REGEX = /(?<!\\)\\(?:\\\\)*(?:"|$)/;
+
+/**
+ * Matches a parameter that a scriptlet reads as a regexp.
+ */
+const REGEXP_PARAMETER_REGEX = /^\/.+\/[a-z]*$/;
 
 /**
  * Scriptlet injection rule converter class.
@@ -102,6 +112,73 @@ const TRAILING_BACKSLASH_REGEX = /(?<!\\)\\(?:\\\\)*$/;
  * @todo Implement `convertToUbo` and `convertToAbp`.
  */
 export class ScriptletRuleConverter extends RuleConverterBase {
+    /**
+     * Gets the AdGuard name of a scriptlet of another product.
+     *
+     * A trusted scriptlet is not an equivalent, because the conversion must not
+     * give more rights to a rule, and the parameters are different. This is
+     * also how AdGuard rules are converted to uBlock Origin.
+     *
+     * @param name Scriptlet name in the original rule.
+     * @param prefixedName Name with the `ubo-` or `abp-` prefix.
+     *
+     * @returns The prefixed name if AdGuard knows it, the main AdGuard name of
+     * the scriptlet otherwise, or `null` if AdGuard has no equivalent.
+     */
+    private static getAdgName(name: string, prefixedName: string): string | null {
+        // AdGuard declares some of the prefixed names only with the suffix
+        const isPrefixedNameKnown = [prefixedName, `${prefixedName}${UBO_SCRIPTLET_JS_SUFFIX}`].some(
+            (knownName) => scriptletsCompatibilityTable.supports(knownName, Platform.AdgAny),
+        );
+
+        if (isPrefixedNameKnown) {
+            return prefixedName;
+        }
+
+        // The table has a name of uBlock Origin only with the suffix
+        const data = scriptletsCompatibilityTable.translate(name, Platform.AdgAny)
+            ?? scriptletsCompatibilityTable.translate(`${name}${UBO_SCRIPTLET_JS_SUFFIX}`, Platform.AdgAny);
+
+        return data && !data.name.startsWith(TRUSTED_SCRIPTLET_PREFIX) ? data.name : null;
+    }
+
+    /**
+     * Chooses the quotes of the parameters of an AdGuard scriptlet. All parameters
+     * have the same quotes, and single quotes are preferred.
+     *
+     * A quote after a backslash does not close the parameter, and this backslash is
+     * not a part of the value. So a text with an odd number of backslashes before a
+     * quote is the same only in the other quotes. In a regexp, `\'` and `'` have
+     * the same meaning.
+     *
+     * @param scriptlet Scriptlet node.
+     *
+     * @returns Quote type.
+     *
+     * @throws If no quotes keep the values of all parameters.
+     */
+    private static chooseAdgQuoteType(scriptlet: ParameterList): QuoteType {
+        const values = scriptlet.children.map((parameter) => parameter?.value ?? EMPTY);
+        const changesInQuotes = (regex: RegExp) => values.filter((value) => regex.test(value));
+        const single = changesInQuotes(ESCAPED_SINGLE_QUOTE_REGEX);
+        const double = changesInQuotes(ESCAPED_DOUBLE_QUOTE_REGEX);
+
+        if (single.length === 0) {
+            return QuoteType.Single;
+        }
+        if (double.length === 0) {
+            return QuoteType.Double;
+        }
+        if (single.every((value) => REGEXP_PARAMETER_REGEX.test(value))) {
+            return QuoteType.Single;
+        }
+        if (double.every((value) => REGEXP_PARAMETER_REGEX.test(value))) {
+            return QuoteType.Double;
+        }
+
+        throw new RuleConversionError('Scriptlet parameters cannot be in quotes without changing their values');
+    }
+
     /**
      * Converts a scriptlet injection rule to AdGuard format, if possible.
      *
@@ -158,18 +235,24 @@ export class ScriptletRuleConverter extends RuleConverterBase {
                     prefix = EMPTY;
             }
 
-            if (!scriptletName.startsWith(prefix)) {
-                setScriptletName(scriptletClone, `${prefix}${scriptletName}`);
+            const adgScriptletName = ScriptletRuleConverter.getAdgName(
+                scriptletName,
+                scriptletName.startsWith(prefix) ? scriptletName : `${prefix}${scriptletName}`,
+            );
+
+            if (adgScriptletName === null) {
+                throw new RuleConversionError(`Scriptlet '${scriptletName}' has no AdGuard equivalent`);
             }
 
-            if (!isUndefined(charToUnescape)) {
-                transformAllScriptletArguments(scriptletClone, (value) => {
-                    if (!isNull(value)) {
-                        return QuoteUtils.unescapeSingleEscapedOccurrences(value, charToUnescape);
-                    }
+            setScriptletName(scriptletClone, adgScriptletName);
 
-                    return value;
-                });
+            if (!isUndefined(charToUnescape)) {
+                for (const parameter of scriptletClone.children) {
+                    // In quotes, uBO does not read `\,` as an escaped comma
+                    if (parameter && (rule.syntax !== SYNTAX_UBO || parameter.quoteType === QuoteType.None)) {
+                        parameter.value = QuoteUtils.unescapeSingleEscapedOccurrences(parameter.value, charToUnescape);
+                    }
+                }
             }
 
             if (rule.syntax === SYNTAX_UBO) {
@@ -245,13 +328,7 @@ export class ScriptletRuleConverter extends RuleConverterBase {
                 }
             }
 
-            // The backslash would escape the closing quote
-            if (scriptletClone.children.some((param) => param && TRAILING_BACKSLASH_REGEX.test(param.value))) {
-                throw new RuleConversionError('Scriptlet parameters in quotes cannot end with a single backslash');
-            }
-
-            // ADG scriptlet parameters should be quoted, and single quoted are preferred
-            setScriptletQuoteType(scriptletClone, QuoteType.Single);
+            setScriptletQuoteType(scriptletClone, ScriptletRuleConverter.chooseAdgQuoteType(scriptletClone));
 
             convertedScriptlets.push(scriptletClone);
         }
@@ -388,12 +465,6 @@ export class ScriptletRuleConverter extends RuleConverterBase {
 
             let uboScriptletName: string;
 
-            // Trusted scriptlets should not be converted
-            // https://github.com/AdguardTeam/Scriptlets/#trusted-scriptlets
-            if (scriptletName.startsWith(TRUSTED_SCRIPTLET_PREFIX)) {
-                throw new RuleConversionError(`Scriptlet "${scriptletName}" is not supported in uBlock Origin.`);
-            }
-
             if (rule.syntax === SYNTAX_ADG && scriptletName.startsWith(UBO_SCRIPTLET_PREFIX)) {
                 // Special case: AdGuard syntax 'preserves' the original scriptlet name,
                 // so we need to convert it back by removing the uBO prefix
@@ -401,10 +472,16 @@ export class ScriptletRuleConverter extends RuleConverterBase {
             } else {
                 // Otherwise, try to find the corresponding uBO scriptlet name, or use the original one if not found
                 const uboScriptlet = scriptletsCompatibilityTable.translate(scriptletName, Platform.UboAny);
-                if (!uboScriptlet) {
+                if (!uboScriptlet || uboScriptlet.removed) {
                     throw new RuleConversionError(`Scriptlet "${scriptletName}" is not supported in uBlock Origin.`);
                 }
                 uboScriptletName = uboScriptlet.name;
+            }
+
+            // Trusted scriptlets should not be converted, neither from nor to
+            // https://github.com/AdguardTeam/Scriptlets/#trusted-scriptlets
+            if ([scriptletName, uboScriptletName].some((name) => name.startsWith(TRUSTED_SCRIPTLET_PREFIX))) {
+                throw new RuleConversionError(`Scriptlet "${scriptletName}" is not supported in uBlock Origin.`);
             }
 
             // Remove the '.js' suffix if it's there - its presence is not mandatory

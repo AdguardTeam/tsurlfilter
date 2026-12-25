@@ -30,4 +30,58 @@ describe('RuleSyntaxUtils', () => {
         expect(RuleSyntaxUtils.isRuleForUrl(networkRule, url)).toBeTruthy();
         expect(RuleSyntaxUtils.isRuleForUrl(nonMatchingNetworkRule, url)).toBeFalsy();
     });
+
+    it.each([
+        // uBlock Origin and Adblock Plus
+        'example.com##+js(aopr, a)',
+        'example.com#$#log a',
+        'example.com#$#abort-on-property-read a',
+        'example.com##.ad:style(color: red)',
+        'example.com##.ad:remove()',
+        'example.com##^script:has-text(a)',
+        'example.com##^div',
+        'example.com##^responseheader(location)',
+        'example.com##.ad:matches-path(/a)',
+        'example.com##.ad:matches-media(print)',
+        '||example.org^$from=example.com',
+        'example.com/path##.ad',
+        '||example.org^$3p,domain=example.com',
+        // Without an AdGuard equivalent
+        '||example.org^$from=example.com,redirect=unknown.js',
+        String.raw`[$domain=example.com|/a\,b/]##+js(rpnt, a)`,
+        'example.com##+js(nowoif)',
+        'example.com##+js(rpnt, a, b)',
+        'example.com##.ad:others()',
+        '||example.org^$script,redirect=unknown.js,domain=example.com',
+        // AdGuard
+        '[$path=/a]example.com##.ad',
+        '[$domain=example.com]##.ad',
+        'example.com$$div[a="b"]',
+        "example.com#%#//scriptlet('log')",
+        '@@||example.org^$domain=example.com',
+        '[$domain]example.com##.ad',
+        '[$domain=example.com]##+js(unknown)',
+        '[$app=example.net]example.com##+js(unknown)',
+    ])('finds the domain of %s', (rule) => {
+        expect(RuleSyntaxUtils.isRuleForUrl(rule, 'https://example.com/')).toBe(true);
+        expect(RuleSyntaxUtils.isRuleForDomain(rule, 'sub.example.com')).toBe(true);
+        expect(RuleSyntaxUtils.isRuleForUrl(rule, 'https://example.net/')).toBe(false);
+        expect(RuleSyntaxUtils.isRuleForDomain(rule, 'example.net')).toBe(false);
+    });
+
+    it.each([
+        '',
+        '! example.com##.ad',
+        '##.ad:remove()',
+        '##+js(nowoif)',
+        '~example.com##+js(nowoif)',
+        '||example.com^',
+        '||example.org^$from=~example.com',
+        '0.0.0.0 example.com',
+        'example.com##+js',
+        '||example.org^$app=example.com',
+        '[$app=example.com]##+js(unknown)',
+    ])('finds no domain in %s', (rule) => {
+        expect(RuleSyntaxUtils.isRuleForDomain(rule, 'example.com')).toBe(false);
+    });
 });

@@ -6,6 +6,7 @@ import {
 } from 'vitest';
 
 import { RuleParserPipeline } from '../../../src/ast-builder/rule-parser';
+import { Platform, scriptletsCompatibilityTable } from '../../../src/compatibility-tables';
 import { ScriptletRuleConverter } from '../../../src/converter/cosmetic/scriptlet';
 import { RuleConverter } from '../../../src/converter/rule';
 import { AdblockSyntaxError } from '../../../src/errors/adblock-syntax-error';
@@ -25,20 +26,19 @@ const TO_ADG_ROWS: ConversionRow[] = [
         ],
     },
     {
-        actual: 'example.com#$#x /a{1,2}/; y z',
+        actual: 'example.com#$#log /a{1,2}/; json-prune z',
         expected: [
-            "example.com#%#//scriptlet('abp-x', '/a{1,2}/')",
-            "example.com#%#//scriptlet('abp-y', 'z')",
+            "example.com#%#//scriptlet('abp-log', '/a{1,2}/')",
+            "example.com#%#//scriptlet('abp-json-prune', 'z')",
         ],
     },
     // an escaped slash inside a regex argument does not eat the next
     // argument (F-024)
     {
-        // eslint-disable-next-line max-len
-        actual: String.raw`pdftoshokan.com#$#replace-outbound-value atob /^https?:\\/\\/[^\\\\/]+\\/v1\\/link\\.php\\?.*idzone=.*$/ '#'`,
+        actual: String.raw`example.com#$#abort-current-inline-script atob /^https?:\\/\\/[^\\\\/]+\\/a\\.php.*$/ '#'`,
         expected: [
             // eslint-disable-next-line max-len
-            String.raw`pdftoshokan.com#%#//scriptlet('abp-replace-outbound-value', 'atob', '/^https?:\\/\\/[^\\\\/]+\\/v1\\/link\\.php\\?.*idzone=.*$/', '#')`,
+            String.raw`example.com#%#//scriptlet('abp-abort-current-inline-script', 'atob', '/^https?:\\/\\/[^\\\\/]+\\/a\\.php.*$/', '#')`,
         ],
     },
     // single scriptlet
@@ -95,11 +95,6 @@ const TO_ADG_ROWS: ConversionRow[] = [
     },
 
     // uBO to ADG
-    // An unterminated quote stays raw instead of being quoted again.
-    {
-        actual: String.raw`lnk2.cc##+js(aeld, , '\')`,
-        expected: [String.raw`lnk2.cc#%#//scriptlet('ubo-aeld', '', '\')`],
-    },
     // an escape before the closing parenthesis is one escaped
     // character, not an escaped `)` (F-022)
     {
@@ -115,9 +110,9 @@ const TO_ADG_ROWS: ConversionRow[] = [
         ],
     },
     {
-        actual: String.raw`ashemaletube.*##+js(rpnt, script, /vastURL:.*?'\,/, vastURL: ''\,)`,
+        actual: String.raw`ashemaletube.*##+js(acs, script, /vastURL:.*?'\,/, vastURL: ''\,)`,
         expected: [
-            String.raw`ashemaletube.*#%#//scriptlet('ubo-rpnt', 'script', '/vastURL:.*?\',/', 'vastURL: \'\',')`,
+            String.raw`ashemaletube.*#%#//scriptlet('ubo-acs', 'script', '/vastURL:.*?\',/', 'vastURL: \'\',')`,
         ],
     },
     // empty scriptlet
@@ -637,6 +632,11 @@ const TO_UBO_ERRORS: ConversionErrorRow[] = [
         error: 'Scriptlet "trusted-set-local-storage-item" is not supported in uBlock Origin.',
     },
     {
+        // The uBO name is a trusted one, the AdGuard name is not
+        actual: String.raw`example.com#%#//scriptlet('ubo-trusted-set-cookie', 'showCookie', 'true')`,
+        error: 'Scriptlet "ubo-trusted-set-cookie" is not supported in uBlock Origin.',
+    },
+    {
         actual: String.raw`example.com#%#//scriptlet('trusted-set-cookie', 'showCookie', 'true')`,
         error: 'Scriptlet "trusted-set-cookie" is not supported in uBlock Origin.',
     },
@@ -731,6 +731,15 @@ describe('ScriptletRuleConverter', () => {
         String.raw`##+js(set, a\\\)`,
     ])('does not convert %s, because AdGuard quotes cannot enclose the argument', (actual) => {
         expect(() => RuleConverter.convertToAdg(parser.parse(actual))).toThrow(RuleConversionError);
+    });
+
+    test('does not convert a trusted scriptlet to one that is not trusted', () => {
+        const setCookie = scriptletsCompatibilityTable.translate('set-cookie', Platform.UboAny);
+        const translate = vi.spyOn(scriptletsCompatibilityTable, 'translate').mockReturnValue(setCookie);
+
+        expect(() => RuleConverter.convertToUbo(parser.parse("#%#//scriptlet('trusted-set-cookie', 'a', 'b')")))
+            .toThrow('Scriptlet "trusted-set-cookie" is not supported in uBlock Origin.');
+        translate.mockRestore();
     });
 
     test('convertToAbp is not implemented', () => {

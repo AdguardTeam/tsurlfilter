@@ -144,19 +144,12 @@ export function convertPathInDomainToModifier(
                 const domain = domainValue.substring(0, slashIndex);
                 const path = domainValue.substring(slashIndex); // includes leading /
 
-                // Skip empty paths
-                if (path === '/') {
-                    domainsWithoutPaths.push({
-                        domain,
-                        exception: domainItem.exception,
-                    });
-                } else {
-                    domainsWithPaths.push({
-                        domain,
-                        path,
-                        exception: domainItem.exception,
-                    });
-                }
+                // The path `/` is a part of every path, so the rule applies to all pages
+                domainsWithPaths.push({
+                    domain,
+                    path,
+                    exception: domainItem.exception,
+                });
             } else {
                 domainsWithoutPaths.push({
                     domain: domainValue,

@@ -26,6 +26,7 @@ import { CssInjectionRuleConverter } from './css';
 import { ElementHidingRuleConverter } from './element-hiding';
 import { HeaderRemovalRuleConverter } from './header-removal';
 import { HtmlRuleConverter } from './html';
+import { MediaQueryConverter } from './media-query';
 import { convertPathInDomainToModifier } from './path-converter';
 import { AdgCosmeticRuleModifierConverter } from './rule-modifiers/adg';
 import { UboCosmeticRuleModifierConverter } from './rule-modifiers/ubo';
@@ -49,6 +50,14 @@ export class CosmeticRuleConverter extends RuleConverterBase {
      * @throws If the rule is invalid or cannot be converted.
      */
     public static convertToAdg(rule: AnyCosmeticRule): NodeConversionResult<AnyRule> {
+        // eslint-disable-next-line no-bitwise
+        if (rule.type === CosmeticRuleType.ElementHidingRule && rule.syntax & SYNTAX_UBO) {
+            const mediaRule = MediaQueryConverter.convert(rule);
+            if (mediaRule) {
+                return CosmeticRuleConverter.convertToAdg(mediaRule);
+            }
+        }
+
         let subconverterResult: NodeConversionResult<AnyRule>;
 
         // Convert cosmetic rule based on its type
@@ -91,14 +100,6 @@ export class CosmeticRuleConverter extends RuleConverterBase {
         // Convert cosmetic rule modifiers, if any
         if (rule.modifiers) {
             if (rule.syntax & SYNTAX_UBO) {
-                // uBO doesn't support this rule:
-                // example.com##+js(set-constant.js, foo, bar):matches-path(/baz)
-                if (rule.type === CosmeticRuleType.ScriptletInjectionRule) {
-                    throw new RuleConversionError(
-                        'uBO scriptlet injection rules don\'t support cosmetic rule modifiers',
-                    );
-                }
-
                 convertedModifiers = AdgCosmeticRuleModifierConverter.convertFromUbo(rule.modifiers);
             } else if (rule.syntax & SYNTAX_ABP) {
                 // TODO: Implement once ABP starts supporting cosmetic rule modifiers

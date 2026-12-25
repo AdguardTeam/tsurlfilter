@@ -9,4 +9,10 @@ describe('agtree converter exports', () => {
         expect(typeof converter.conversionSourceMapValidator.parse).toBe('function');
         expect(typeof converter.createEmptyConversionSourceMap).toBe('function');
     });
+
+    test('getModifierAliases() returns the other names of a modifier', () => {
+        expect(converter.getModifierAliases('domain')).toEqual(['from']);
+        expect(converter.getModifierAliases('third-party')).toEqual(['1p', '3p', 'first-party']);
+        expect(converter.getModifierAliases('path')).toEqual([]);
+    });
 });

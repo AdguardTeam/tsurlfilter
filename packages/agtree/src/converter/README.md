@@ -102,14 +102,14 @@ The reason why the converter returns an array of strings is that sometimes a sin
 rules in another adblocker format. For example, the following Adblock Plus rule:
 
 ```adblock
-example.com#$#abp-snippet0 arg00 arg01; abp-snippet1 arg10 arg11
+example.com#$#log arg0 arg1; abort-on-property-read arg0
 ```
 
 will be converted to the following AdGuard rules:
 
 ```adblock
-example.com#%#//scriptlet('abp-snippet0', 'arg00', 'arg01')
-example.com#%#//scriptlet('abp-snippet1', 'arg10', 'arg11')
+example.com#%#//scriptlet('abp-log', 'arg0', 'arg1')
+example.com#%#//scriptlet('abp-abort-on-property-read', 'arg0')
 ```
 
 So the general concept is that the rule converter always returns an array of strings, even if the array contains only
@@ -191,12 +191,12 @@ In this section we will show some examples of using the converter API.
 import { RawRuleConverter } from '@adguard/agtree/converter';
 
 const conversionResult = RawRuleConverter.convertToAdg(
-    'example.com#$#abp-snippet0 arg00 arg01; abp-snippet1 arg10 arg11',
+    'example.com#$#log arg0 arg1; abort-on-property-read arg0',
 );
 
 console.log(conversionResult.result.join('\n'));
-// example.com#%#//scriptlet('abp-snippet0', 'arg00', 'arg01')
-// example.com#%#//scriptlet('abp-snippet1', 'arg10', 'arg11')
+// example.com#%#//scriptlet('abp-log', 'arg0', 'arg1')
+// example.com#%#//scriptlet('abp-abort-on-property-read', 'arg0')
 ```
 
 ### Converting a filter list (string, with source map)
@@ -205,21 +205,21 @@ console.log(conversionResult.result.join('\n'));
 import { RawFilterListConverter } from '@adguard/agtree/converter';
 
 const filterListToConvert = `! Title: Example filter list
-example.com#$#abp-snippet0 arg00 arg01; abp-snippet1 arg10 arg11
+example.com#$#log arg0 arg1; abort-on-property-read arg0
 ||example.com/foo.js^$script,rewrite=blank-js`;
 
 const result = RawFilterListConverter.convertToAdg(filterListToConvert);
 
 console.log(result.converted);
 // ! Title: Example filter list
-// example.com#%#//scriptlet('abp-snippet0', 'arg00', 'arg01')
-// example.com#%#//scriptlet('abp-snippet1', 'arg10', 'arg11')
+// example.com#%#//scriptlet('abp-log', 'arg0', 'arg1')
+// example.com#%#//scriptlet('abp-abort-on-property-read', 'arg0')
 // ||example.com/foo.js^$script,redirect=noopjs
 
 console.log(result.isConverted); // true
 console.log(result.sourceMap.originals);
 // [
-//   'example.com#$#abp-snippet0 arg00 arg01; abp-snippet1 arg10 arg11',
+//   'example.com#$#log arg0 arg1; abort-on-property-read arg0',
 //   '||example.com/foo.js^$script,rewrite=blank-js',
 // ]
 
@@ -227,9 +227,9 @@ console.log(result.sourceMap.originals);
 console.log(result.getOriginalContent() === filterListToConvert); // true
 
 // Reverse lookup of the original rule for any converted line start offset:
-const convertedLineOffset = result.converted.indexOf("example.com#%#//scriptlet('abp-snippet0', 'arg00', 'arg01')");
+const convertedLineOffset = result.converted.indexOf("example.com#%#//scriptlet('abp-log', 'arg0', 'arg1')");
 console.log(result.getOriginalRuleText(convertedLineOffset));
-// example.com#$#abp-snippet0 arg00 arg01; abp-snippet1 arg10 arg11
+// example.com#$#log arg0 arg1; abort-on-property-read arg0
 ```
 
 ### Converting AST nodes
@@ -239,7 +239,7 @@ import { RuleParserPipeline } from '@adguard/agtree';
 import { CONVERTER_PARSE_OPTIONS, RuleConverter } from '@adguard/agtree/converter';
 import { RuleGenerator } from '@adguard/agtree/generator';
 
-const rawRuleToConvert = 'example.com#$#abp-snippet0 arg00 arg01; abp-snippet1 arg10 arg11';
+const rawRuleToConvert = 'example.com#$#log arg0 arg1; abort-on-property-read arg0';
 
 // Parse the rule to get an AST rule node. Pass the converter's fixed parse
 // options so the AST is built at the same detail level the raw layer uses.

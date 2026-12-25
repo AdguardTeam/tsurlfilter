@@ -417,7 +417,7 @@
         },
         {
             "rule": "L6",
-            "file": "src/converter/raw-rule.ts",
+            "file": "src/converter/shared-rule-parser.ts",
             "detail": "module-level sharedRuleParser = new RuleParserPipeline",
             "issue": "converter-redesign"
         },

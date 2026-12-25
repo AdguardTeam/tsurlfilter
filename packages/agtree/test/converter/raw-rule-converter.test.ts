@@ -51,10 +51,10 @@ const ROWS: ConversionRow[] = [
     },
     // multiple rules in the result
     {
-        actual: 'example.com#$#abp-snippet1 arg0 arg1; abp-snippet2 arg0 arg1',
+        actual: 'example.com#$#abp-log arg0 arg1; abp-json-prune arg0 arg1',
         expected: [
-            "example.com#%#//scriptlet('abp-snippet1', 'arg0', 'arg1')",
-            "example.com#%#//scriptlet('abp-snippet2', 'arg0', 'arg1')",
+            "example.com#%#//scriptlet('abp-log', 'arg0', 'arg1')",
+            "example.com#%#//scriptlet('abp-json-prune', 'arg0', 'arg1')",
         ],
     },
 

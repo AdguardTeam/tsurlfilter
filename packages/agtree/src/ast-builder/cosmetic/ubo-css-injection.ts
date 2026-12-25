@@ -646,16 +646,29 @@ export class UboCssInjectionAstBuilder {
             }
         }
 
-        const rule: CssInjectionRule = {
-            category: RuleCategory.Cosmetic,
-            type: CosmeticRuleType.CssInjectionRule,
-            syntax: SYNTAX_UBO,
-            exception,
-            modifiers,
-            domains,
-            separator,
-            body,
-        };
+        // The key exists only when there are modifiers, and it stands before the
+        // domains in the JSON of the node, so it cannot be added afterwards. A spread
+        // is several times slower than a literal.
+        const rule: CssInjectionRule = modifiers
+            ? {
+                category: RuleCategory.Cosmetic,
+                type: CosmeticRuleType.CssInjectionRule,
+                syntax: SYNTAX_UBO,
+                exception,
+                modifiers,
+                domains,
+                separator,
+                body,
+            }
+            : {
+                category: RuleCategory.Cosmetic,
+                type: CosmeticRuleType.CssInjectionRule,
+                syntax: SYNTAX_UBO,
+                exception,
+                domains,
+                separator,
+                body,
+            };
         if (isLocIncluded) {
             rule.start = 0;
             rule.end = source.length;

@@ -1,4 +1,5 @@
 import { AdblockSyntaxError } from '../../errors/adblock-syntax-error';
+import { RuleConversionError } from '../../errors/rule-conversion-error';
 import { SelectorListOrRawGenerator } from '../../generator/cosmetic/selector/selector-list-or-raw-generator';
 import { NodeType, type Raw, type SelectorList } from '../../nodes';
 import { QuoteUtils } from '../../utils';
@@ -14,7 +15,12 @@ import { startsWithName } from '../../utils/extended-css-pseudo-classes';
 import { QuoteType } from '../../utils/quotes';
 import { BaseConverter } from '../base-interfaces/base-converter';
 import { type ConversionResult, createConversionResult } from '../base-interfaces/conversion-result';
-import { ABP_EXT_CSS_PREFIX, EXT_CSS_PSEUDO_CLASSES_STRICT, LEGACY_EXT_CSS_ATTRIBUTE_PREFIX } from '../data/css';
+import {
+    ABP_EXT_CSS_PREFIX,
+    EXT_CSS_PSEUDO_CLASSES_STRICT,
+    LEGACY_EXT_CSS_ATTRIBUTE_PREFIX,
+    UBO_ONLY_PSEUDO_CLASSES,
+} from '../data/css';
 
 import { CssCursor } from './css-cursor';
 import { CssTokenKind } from './css-token-kind';
@@ -57,7 +63,7 @@ function findClosingQuote(s: string, start: number): number {
     return -1;
 }
 
-const PseudoClasses = {
+export const PseudoClasses = {
     AbpContains: '-abp-contains',
     AbpHas: '-abp-has',
     Contains: 'contains',
@@ -255,6 +261,10 @@ export class CssSelectorConverter extends BaseConverter {
                     // Function value includes trailing '(' — strip it for name comparison
                     const name = cursor.source.slice(cursor.start, cursor.end - 1);
 
+                    if (UBO_ONLY_PSEUDO_CLASSES.has(name.toLowerCase())) {
+                        throw new RuleConversionError(`Pseudo-class ':${name}()' has no AdGuard equivalent`);
+                    }
+
                     // Track Extended CSS
                     if (EXT_CSS_PSEUDO_CLASSES_STRICT.has(name.toLowerCase())) {
                         hasExtCss = true;
@@ -292,6 +302,11 @@ export class CssSelectorConverter extends BaseConverter {
 
                 if (attr.startsWith(LEGACY_EXT_CSS_ATTRIBUTE_PREFIX)) {
                     attr = attr.slice(LEGACY_EXT_CSS_ATTRIBUTE_PREFIX.length);
+
+                    // `-ext-abp-has` is the attribute form of `:-abp-has()`
+                    if (`-${attr}`.startsWith(`${ABP_EXT_CSS_PREFIX}-`)) {
+                        attr = `-${attr}`;
+                    }
                 }
 
                 cursor.advance();
@@ -336,7 +351,7 @@ export class CssSelectorConverter extends BaseConverter {
                 convertAndPushPseudo(attr);
                 let processedValue = QuoteUtils.removeQuotes(value);
 
-                if (attr === PseudoClasses.Has) {
+                if (attr === PseudoClasses.Has || attr === PseudoClasses.AbpHas) {
                     processedValue = CssSelectorConverter.convertToAdg({
                         type: NodeType.Raw,
                         value: processedValue,

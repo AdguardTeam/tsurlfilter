@@ -132,17 +132,29 @@ export class JsInjectionAstBuilder {
             body.end = bodyEnd;
         }
 
-        // Build rule node
-        const rule: JsInjectionRule = {
-            category: RuleCategory.Cosmetic,
-            type: CosmeticRuleType.JsInjectionRule,
-            syntax: SYNTAX_ADG,
-            exception,
-            modifiers,
-            domains,
-            separator,
-            body,
-        };
+        // The key exists only when there are modifiers, and it stands before the
+        // domains in the JSON of the node, so it cannot be added afterwards. A spread
+        // is several times slower than a literal.
+        const rule: JsInjectionRule = modifiers
+            ? {
+                category: RuleCategory.Cosmetic,
+                type: CosmeticRuleType.JsInjectionRule,
+                syntax: SYNTAX_ADG,
+                exception,
+                modifiers,
+                domains,
+                separator,
+                body,
+            }
+            : {
+                category: RuleCategory.Cosmetic,
+                type: CosmeticRuleType.JsInjectionRule,
+                syntax: SYNTAX_ADG,
+                exception,
+                domains,
+                separator,
+                body,
+            };
 
         if (isLocIncluded) {
             rule.start = 0;

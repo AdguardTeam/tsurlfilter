@@ -45,22 +45,6 @@ const TO_ADG_ROWS: ConversionRow[] = [
             '[$path=/^((?!a).)*$/]example.com##.foo',
         ],
     },
-    // A value whose closing slash is escaped is not a regexp
-    // literal: the backslash is not escaped again
-    {
-        actual: String.raw`example.com##:matches-path(/a\/) .foo`,
-        expected: [
-            String.raw`[$path=/a\/]example.com##.foo`,
-        ],
-    },
-    // The negated form uses the value as a plain pattern, so the
-    // result is a valid regexp
-    {
-        actual: String.raw`example.com##:not(:matches-path(/a\/)) .foo`,
-        expected: [
-            String.raw`[$path=/^((?!\/a\\\/).)*$/]example.com##.foo`,
-        ],
-    },
     {
         actual: 'example.com##.foo:not(:matches-path(/page))',
         expected: [
@@ -173,6 +157,15 @@ const TO_ADG_ROWS: ConversionRow[] = [
     {
         actual: 'example.org/path##.ad',
         expected: ['[$path=/path]example.org##.ad'],
+    },
+    // The path `/`
+    {
+        actual: 'example.org/##.ad',
+        expected: ['[$path=/]example.org##.ad'],
+    },
+    {
+        actual: 'example.org/,example.com##.ad',
+        expected: ['[$path=/]example.org##.ad', 'example.com##.ad'],
     },
     // Path with wildcards
     {
@@ -327,15 +320,6 @@ const TO_ADG_ROWS: ConversionRow[] = [
         actual: String.raw`example.com#?#div:xpath(//div[contains(text(),\')]):style(content:'x')`,
         expected: [
             String.raw`example.com#$?#div:xpath(//div[contains(text(),\')]) { content:'x' }`,
-        ],
-    },
-    {
-        // Same as above: the XPath scan ends inside the apostrophe literal that
-        // the `url()` argument opens, and the previous handler keeps the
-        // `:style()` value outside the argument.
-        actual: String.raw`example.com#?#div:xpath(//div[@a='x]):style(background:url('a'))`,
-        expected: [
-            String.raw`example.com#$?#div:xpath(//div[@a='x]) { background:url('a') }`,
         ],
     },
     {
@@ -535,6 +519,10 @@ const TO_ADG_ERRORS: ConversionErrorRow[] = [
         actual: 'example.com/foo,~example.org##.ad',
         error: 'Path-in-domain syntax cannot be used with exception domains',
     },
+    {
+        actual: 'example.com/,~example.org##.ad',
+        error: 'Path-in-domain syntax cannot be used with exception domains',
+    },
 ];
 
 const TO_UBO_ROWS: ConversionRow[] = [
@@ -571,7 +559,7 @@ const TO_UBO_ROWS: ConversionRow[] = [
     {
         actual: '[$path=/^((?!\\/page).)*$/]example.com##.foo',
         expected: [
-            String.raw`example.com##:not(:matches-path(/\\/page/)) .foo`,
+            String.raw`example.com##:not(:matches-path(/\/page/)) .foo`,
         ],
     },
     {
@@ -586,22 +574,29 @@ const TO_UBO_ROWS: ConversionRow[] = [
             'ya.ru#@#:matches-path(/page) p',
         ],
     },
+    // The escapes that AdGuard modifier lists need are removed
+    {
+        actual: String.raw`[$path=/\\/\[a|b|\,\]\\/page\\.html/]example.com###test`,
+        expected: [
+            String.raw`example.com##:matches-path(/\/[a|b|,]\/page\.html/) #test`,
+        ],
+    },
     {
         actual: '[$path=/\\/(sub1|sub2)\\/page\\.html/]ya.ru##p',
         expected: [
-            String.raw`ya.ru##:matches-path(/\\/(sub1|sub2)\\/page\\.html/) p`,
+            String.raw`ya.ru##:matches-path(/\/(sub1|sub2)\/page\.html/) p`,
         ],
     },
     {
         actual: '[$path=/^((?!\\/(sub1|sub2)\\/page\\.html).)*$/]ya.ru##p',
         expected: [
-            String.raw`ya.ru##:not(:matches-path(/\\/(sub1|sub2)\\/page\\.html/)) p`,
+            String.raw`ya.ru##:not(:matches-path(/\/(sub1|sub2)\/page\.html/)) p`,
         ],
     },
     {
         actual: '[$path=/^((?!\\/page).)*$/]ya.ru##p',
         expected: [
-            String.raw`ya.ru##:not(:matches-path(/\\/page/)) p`,
+            String.raw`ya.ru##:not(:matches-path(/\/page/)) p`,
         ],
     },
     {
@@ -613,19 +608,19 @@ const TO_UBO_ROWS: ConversionRow[] = [
     {
         actual: '[$path=/^((?!\\/search\\?q=.*?tbm=shop).)*$/]www.google.*###test',
         expected: [
-            String.raw`www.google.*##:not(:matches-path(/\\/search\\?q=.*?tbm=shop/)) #test`,
+            String.raw`www.google.*##:not(:matches-path(/\/search\?q=.*?tbm=shop/)) #test`,
         ],
     },
     {
         actual: '[$path=/\\/[a|b|,]\\/page\\.html/]example.com###test',
         expected: [
-            String.raw`example.com##:matches-path(/\\/\[a|b|\,\]\\/page\\.html/) #test`,
+            String.raw`example.com##:matches-path(/\/[a|b|,]\/page\.html/) #test`,
         ],
     },
     {
         actual: '[$path=/^((?!\\/page).)*$/]example.com#@$#h1 { background-color: blue !important }',
         expected: [
-            String.raw`example.com#@#:not(:matches-path(/\\/page/)) h1:style(background-color: blue !important)`,
+            String.raw`example.com#@#:not(:matches-path(/\/page/)) h1:style(background-color: blue !important)`,
         ],
     },
     {
@@ -637,7 +632,7 @@ const TO_UBO_ROWS: ConversionRow[] = [
     {
         actual: String.raw`[$path=/\/(sub1|sub2)\/page\.html/]example.org#$?#p:contains(/[\w\W]{30,}/) { background: #ff0033 !important; }`,
         expected: [
-            String.raw`example.org##:matches-path(/\\/(sub1|sub2)\\/page\\.html/) p:contains(/[\w\W]{30,}/):style(background: #ff0033 !important;)`,
+            String.raw`example.org##:matches-path(/\/(sub1|sub2)\/page\.html/) p:contains(/[\w\W]{30,}/):style(background: #ff0033 !important;)`,
         ],
     },
     // [$domain=....] modifier

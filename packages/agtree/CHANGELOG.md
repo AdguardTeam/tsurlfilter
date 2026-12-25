@@ -324,6 +324,47 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Fixed
 
+- A rule converted to AdGuard syntax always parses as an AdGuard rule, and its
+  nodes are the same as the nodes that the parser gives for the generated text.
+- Cosmetic rules without an AdGuard modifier list no longer have a `modifiers`
+  property with an `undefined` value.
+- `:matches-media()` converts to an AdGuard CSS injection rule with a media
+  query, e.g. `##.ad:matches-media(print)` to
+  `#$#@media print { .ad { display: none !important; } }`. The negated operator
+  converts to `@media not`, except for a query with a comma, with `only`, with
+  `not` before a media type, or with a media type other than `all`, `print`,
+  `screen` and `speech`.
+- **BREAKING:** conversion to AdGuard syntax reports an error instead of
+  returning a rule that does not work or has another meaning. This includes
+  redirect resources without an AdGuard equivalent, e.g. `$redirect=unknown`,
+  the `:others()` and `:watch-attr()` operators, negated aliases such as
+  `$~inline-script` or `$~ehide`, negated domains or paths before
+  `##^responseheader()`, a `[min-length]` greater than `[max-length]`, and
+  different `$domain` lists, e.g. `$domain=example.com,from=example.org`.
+- **BREAKING:** uBlock Origin and Adblock Plus scriptlets without an AdGuard
+  equivalent, e.g. `##+js(foo)`, are reported as conversion errors. This
+  includes scriptlets that only have a trusted counterpart, e.g. `##+js(rpnt)`.
+  One such snippet in an Adblock Plus snippet chain makes the whole rule an
+  error.
+- HTML filtering rules keep their `[$…]` modifiers when they are converted to
+  AdGuard syntax, and `:-abp-contains()` converts like `:has-text()`.
+- `$from` converts to `$domain`.
+- `[-ext-abp-has="…"]` converts to `:has()`, and
+  `@@||example.com^$csp,inline-script` converts to `@@||example.com^$csp`.
+- A cosmetic rule with the path `/`, e.g. `example.org/##.ad`, converts to
+  `[$path=/]example.org##.ad`.
+- A rule with `:matches-path()` applies to the same pages after its conversion,
+  e.g. `##.ad:matches-path(/a,b)` converts to `[$path=/\/a\,b/]##.ad`. Only the
+  letter case is different: `$path` ignores it.
+- **BREAKING:** `:matches-path()` with an invalid regular expression or with the
+  `u` flag is a conversion error.
+- Converted scriptlet arguments keep their values, e.g. `##+js(aeld, a\'b)`
+  converts to `#%#//scriptlet("ubo-aeld", "a\'b")`.
+- **BREAKING:** a scriptlet with both `\'` and `\"` in its arguments, e.g.
+  `##+js(aeld, a\'b\"c)`, is a conversion error, because no AdGuard quotes keep
+  these values.
+- Regular expressions in `[$path=…]` convert to `:matches-path()` without doubled
+  escapes.
 - `! Diff-Path:`, `! Diff-Name:`, `! Diff-Expires:` and `! Redirect:` are parsed
   as `MetadataCommentRule`. So are header names with a hyphen or with several
   spaces between the words, e.g. `! Last-Modified:`.
@@ -464,9 +505,7 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   character class or group stay part of the item.
 - A value whose closing slash is escaped, e.g. `/a\/`, is no longer treated as
   a RegExp literal: `RegExpUtils.isRegexPattern()` checks the consecutive
-  backslashes before the closing slash. The uBO→ADG conversion of
-  `:matches-path(/a\/)` keeps the backslash and its negated form produces a
-  valid regexp; `/a\\/` stays a RegExp literal.
+  backslashes before the closing slash. `/a\\/` stays a RegExp literal.
 - A complete `/…/` regexp value (with an optional uBO `[imu]` flag suffix) of
   a uBO `:matches-path()` modifier is taken as raw text, so parentheses
   inside a character class no longer change the modifier nesting, e.g.
@@ -517,7 +556,7 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   arguments and HTML attribute values, e.g. in `'a\\\'b'`.
 - uBO→ADG conversion preserves a scriptlet parameter whose closing quote is
   escaped, so `lnk2.cc##+js(aeld, , '\')` becomes
-  `lnk2.cc#%#//scriptlet('ubo-aeld', '', '\')`.
+  `lnk2.cc#%#//scriptlet("ubo-aeld", "", "'\'")`.
 - `RuleParserPipeline.parseRange` rejects a non-zero `dataOffset` for cosmetic
   rules instead of producing a rule with an empty selector and no domains.
 - `adg_safari_any` expands to `adg_cb_ios` and `adg_cb_safari` again; wildcard
@@ -641,6 +680,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - CSS declaration lists longer than `DEFAULT_MAX_DECLARATIONS` (16) no longer
   abort conversion: the declaration sub-parser signals capacity overflow via
   `ctx.status`, and the AST builders fall back to raw declaration nodes.
+- Conversion of `$redirect` rules to uBlock Origin does not repeat a resource
+  type, e.g. `$xhr`.
 
 ### Security
 

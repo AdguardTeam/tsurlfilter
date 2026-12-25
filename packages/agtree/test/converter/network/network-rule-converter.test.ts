@@ -1,6 +1,15 @@
-import { describe, expect, test } from 'vitest';
+import {
+    afterEach,
+    describe,
+    expect,
+    test,
+    vi,
+} from 'vitest';
 
+import { RuleParserPipeline } from '../../../src/ast-builder/rule-parser';
+import { modifiersCompatibilityTable } from '../../../src/compatibility-tables';
 import { RuleConverter } from '../../../src/converter/rule';
+import { RuleGenerator } from '../../../src/generator';
 import { type ConversionErrorRow, type ConversionRow, expectConversionError } from '../conversion-table';
 
 const TO_ADG_ROWS: ConversionRow[] = [
@@ -95,10 +104,6 @@ const TO_ADG_ROWS: ConversionRow[] = [
         actual: 'example.com$queryprune',
         expected: ['example.com$removeparam'],
     },
-    {
-        actual: 'example.com$~queryprune',
-        expected: ['example.com$~removeparam'],
-    },
 
     // doc
     {
@@ -115,29 +120,17 @@ const TO_ADG_ROWS: ConversionRow[] = [
         actual: 'example.com$ghide',
         expected: ['example.com$generichide'],
     },
-    {
-        actual: 'example.com$~ghide',
-        expected: ['example.com$~generichide'],
-    },
 
     // ehide
     {
         actual: 'example.com$ehide',
         expected: ['example.com$elemhide'],
     },
-    {
-        actual: 'example.com$~ehide',
-        expected: ['example.com$~elemhide'],
-    },
 
     // shide
     {
         actual: 'example.com$shide',
         expected: ['example.com$specifichide'],
-    },
-    {
-        actual: 'example.com$~shide',
-        expected: ['example.com$~specifichide'],
     },
 
     // empty
@@ -195,22 +188,6 @@ const TO_ADG_ROWS: ConversionRow[] = [
     },
 
     // Should convert redirect resources
-    // Leave unknown redirect names unchanged
-    {
-        actual: '||example.com/resource$redirect=this-redirect-name-does-not-exist',
-        expected: [
-            '||example.com/resource$redirect=this-redirect-name-does-not-exist',
-        ],
-        shouldConvert: false,
-    },
-
-    // Convert modifier but leave redirect name unchanged because it is unknown
-    {
-        actual: '||example.com/resource$rewrite=abp-resource:this-redirect-name-does-not-exist',
-        expected: [
-            '||example.com/resource$redirect=abp-resource:this-redirect-name-does-not-exist',
-        ],
-    },
 
     // Should return the original redirect name if its already an ADG redirect name
     // (i.e. leave ADG redirect names unchanged)
@@ -256,15 +233,6 @@ const TO_ADG_ROWS: ConversionRow[] = [
         expected: [
             '||example.com/resource$script,redirect=prevent-bab',
         ],
-    },
-
-    // Just leave valid uBO redirect names unchanged if they aren't supported by ADG
-    {
-        actual: '||example.com/resource$script,redirect=outbrain-widget.js',
-        expected: [
-            '||example.com/resource$script,redirect=outbrain-widget.js',
-        ],
-        shouldConvert: false,
     },
 
     // Should convert uBO aliases and canonical names added by the audit
@@ -607,6 +575,14 @@ const TO_ADG_ERRORS: ConversionErrorRow[] = [
         actual: '||example.com/resource$~rewrite=abp-resource:blank-js',
         error: "Modifier 'rewrite' cannot be negated",
     },
+    {
+        actual: '||example.com/resource$redirect=this-redirect-name-does-not-exist',
+        error: "Redirect resource 'this-redirect-name-does-not-exist' has no AdGuard equivalent",
+    },
+    {
+        actual: '||example.com^$domain=a.com,from=b.com',
+        error: "The rule has more than one 'domain' modifier",
+    },
 ];
 
 // Based on https://github.com/AdguardTeam/Scriptlets/blob/673d48442bb43c7e32caeaeee13a33f94985a9a2/tests/api/index.spec.js#L685-L781
@@ -732,6 +708,37 @@ describe('network rule conversion', () => {
 
         test.each(TO_ADG_ERRORS)("should throw '$error' on '$actual'", (row) => {
             expectConversionError(row, RuleConverter.convertToAdg);
+        });
+    });
+
+    describe('aliases that come only from the compatibility data', () => {
+        afterEach(() => {
+            vi.restoreAllMocks();
+        });
+
+        test('are converted to the main AdGuard name', () => {
+            // The data has no such name, so another alias answers for it
+            const { supports, translate } = modifiersCompatibilityTable;
+            const getName = (name: string) => (name === 'new-alias' ? 'ghide' : name);
+            vi.spyOn(modifiersCompatibilityTable, 'supports')
+                .mockImplementation((name, platform) => supports.call(
+                    modifiersCompatibilityTable,
+                    getName(name),
+                    platform,
+                ));
+            vi.spyOn(modifiersCompatibilityTable, 'translate')
+                .mockImplementation((name, platform) => translate.call(
+                    modifiersCompatibilityTable,
+                    getName(name),
+                    platform,
+                ));
+
+            const parser = new RuleParserPipeline();
+            const { result } = RuleConverter.convertToAdg(parser.parse('@@||example.com^$new-alias,script'));
+
+            expect(result.map((rule) => RuleGenerator.generate(rule))).toEqual(['@@||example.com^$generichide,script']);
+            expect(() => RuleConverter.convertToAdg(parser.parse('@@||example.com^$~new-alias')))
+                .toThrow("Negated modifier 'new-alias' has no AdGuard equivalent");
         });
     });
 

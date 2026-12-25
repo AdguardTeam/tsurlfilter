@@ -3,6 +3,7 @@ import { getPublicSuffix } from 'tldts';
 import { type DomainItem, type DomainList, parseDomainList } from '@adguard/agtree';
 
 import { WILDCARD } from '../common/constants';
+import { NETWORK_RULE_OPTIONS } from '../rules/network-rule-options';
 import { SimpleRegex } from '../rules/simple-regex';
 import { logger } from '../utils/logger';
 import { isString, unescapeChar } from '../utils/string-utils';
@@ -16,6 +17,12 @@ export const COMMA_SEPARATOR = ',';
  * Pipe separator.
  */
 export const PIPE_SEPARATOR = '|';
+
+/**
+ * Name of the `$domain` alias of other syntaxes, as it appears in the written
+ * rule text.
+ */
+const DOMAIN_ALIAS_NAME = 'from';
 
 /**
  * Domain list separator character — `,` for the classic cosmetic domain list,
@@ -65,6 +72,17 @@ export class DomainModifier {
      * List of restricted domains or null.
      */
     public readonly restrictedDomains: string[] | null;
+
+    /**
+     * Checks whether a modifier restricts a rule by domain.
+     *
+     * @param name Modifier name.
+     *
+     * @returns True for `$domain` and its alias.
+     */
+    public static isDomainModifierName(name: string): boolean {
+        return name === NETWORK_RULE_OPTIONS.DOMAIN || name === DOMAIN_ALIAS_NAME;
+    }
 
     /**
      * Processes domain list node, which means extracting permitted and restricted

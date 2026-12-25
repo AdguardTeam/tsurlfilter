@@ -113,7 +113,7 @@ const ROWS: ListConversionRow[] = [
             '||example.com^$script',
             '||googletagservices.com/test.js$domain=test.com,redirect=googletagservices_gpt.js',
             '||delivery.tf1.fr/pub$media,rewrite=abp-resource:blank-mp3,domain=tf1.fr',
-            'example.com#$#abp-snippet1 arg0 arg1; abp-snippet2 arg0 arg1',
+            'example.com#$#abp-log arg0 arg1; abp-json-prune arg0 arg1',
             '##^script:has-text(ad)',
         ),
         output: list(
@@ -121,57 +121,57 @@ const ROWS: ListConversionRow[] = [
             '||example.com^$script',
             '||googletagservices.com/test.js$domain=test.com,redirect=googletagservices-gpt',
             '||delivery.tf1.fr/pub$media,redirect=noopmp3-0.1s,domain=tf1.fr',
-            "example.com#%#//scriptlet('abp-snippet1', 'arg0', 'arg1')",
-            "example.com#%#//scriptlet('abp-snippet2', 'arg0', 'arg1')",
+            "example.com#%#//scriptlet('abp-log', 'arg0', 'arg1')",
+            "example.com#%#//scriptlet('abp-json-prune', 'arg0', 'arg1')",
             '$$script:contains(/ad/i)',
         ),
         isConverted: true,
     },
     {
         name: 'scriptlet rules',
-        input: list('example.com##+js(foo)', 'example.com#$#bar;baz'),
+        input: list('example.com##+js(nowoif)', 'example.com#$#log;json-prune'),
         output: list(
-            "example.com#%#//scriptlet('ubo-foo')",
-            "example.com#%#//scriptlet('abp-bar')",
-            "example.com#%#//scriptlet('abp-baz')",
+            "example.com#%#//scriptlet('ubo-nowoif')",
+            "example.com#%#//scriptlet('abp-log')",
+            "example.com#%#//scriptlet('abp-json-prune')",
         ),
         isConverted: true,
     },
     {
         name: 'CRLF and a multi-line expansion without a trailing newline',
-        input: 'example.com##+js(foo)\r\nexample.com#$#bar;baz',
-        output: "example.com#%#//scriptlet('ubo-foo')\r\n"
-            + "example.com#%#//scriptlet('abp-bar')\n"
-            + "example.com#%#//scriptlet('abp-baz')",
+        input: 'example.com##+js(nowoif)\r\nexample.com#$#log;json-prune',
+        output: "example.com#%#//scriptlet('ubo-nowoif')\r\n"
+            + "example.com#%#//scriptlet('abp-log')\n"
+            + "example.com#%#//scriptlet('abp-json-prune')",
         astOutput: list(
-            "example.com#%#//scriptlet('ubo-foo')",
-            "example.com#%#//scriptlet('abp-bar')",
-            "example.com#%#//scriptlet('abp-baz')",
+            "example.com#%#//scriptlet('ubo-nowoif')",
+            "example.com#%#//scriptlet('abp-log')",
+            "example.com#%#//scriptlet('abp-json-prune')",
         ),
         isConverted: true,
     },
     {
         name: 'CRLF and a multi-line expansion with a trailing newline',
-        input: 'example.com##+js(foo)\r\nexample.com#$#bar;baz\r\n',
-        output: "example.com#%#//scriptlet('ubo-foo')\r\n"
-            + "example.com#%#//scriptlet('abp-bar')\r\n"
-            + "example.com#%#//scriptlet('abp-baz')\r\n",
+        input: 'example.com##+js(nowoif)\r\nexample.com#$#log;json-prune\r\n',
+        output: "example.com#%#//scriptlet('ubo-nowoif')\r\n"
+            + "example.com#%#//scriptlet('abp-log')\r\n"
+            + "example.com#%#//scriptlet('abp-json-prune')\r\n",
         astOutput: list(
-            "example.com#%#//scriptlet('ubo-foo')",
-            "example.com#%#//scriptlet('abp-bar')",
-            "example.com#%#//scriptlet('abp-baz')",
+            "example.com#%#//scriptlet('ubo-nowoif')",
+            "example.com#%#//scriptlet('abp-log')",
+            "example.com#%#//scriptlet('abp-json-prune')",
             '',
         ),
         isConverted: true,
     },
     {
         name: 'equal rules with a multi-line expansion',
-        input: list('example.com#$#bar;baz', 'example.com#$#bar;baz'),
+        input: list('example.com#$#log;json-prune', 'example.com#$#log;json-prune'),
         output: list(
-            "example.com#%#//scriptlet('abp-bar')",
-            "example.com#%#//scriptlet('abp-baz')",
-            "example.com#%#//scriptlet('abp-bar')",
-            "example.com#%#//scriptlet('abp-baz')",
+            "example.com#%#//scriptlet('abp-log')",
+            "example.com#%#//scriptlet('abp-json-prune')",
+            "example.com#%#//scriptlet('abp-log')",
+            "example.com#%#//scriptlet('abp-json-prune')",
         ),
         isConverted: true,
     },

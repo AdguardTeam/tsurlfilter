@@ -4,21 +4,15 @@
  * Technically, this is a wrapper around `RuleConverter` that works with nodes instead of strings.
  */
 
-import { RuleParserPipeline } from '../ast-builder/rule-parser';
 import { AdblockSyntaxError } from '../errors/adblock-syntax-error';
-import { RuleGenerator } from '../generator';
 import { type AnyRule } from '../nodes';
 
 import { BaseConverter } from './base-interfaces/base-converter';
 import { type ConversionResult, createConversionResult } from './base-interfaces/conversion-result';
+import { ConvertedRuleParser } from './converted-rule-parser';
 import { CONVERTER_PARSE_OPTIONS, CONVERTER_PARSE_OPTIONS_RAW_HTML_BODIES } from './parse-options';
-import { RuleConverter } from './rule';
-
-/**
- * Module-shared pipeline: reused across every `convertToAdg` call so filter-list
- * preparation does not allocate a tokenizer + Int32Array context per line.
- */
-const sharedRuleParser = new RuleParserPipeline();
+import { convertCategoryToAdg } from './rule';
+import { sharedRuleParser } from './shared-rule-parser';
 
 /**
  * Adblock filtering rule converter class.
@@ -42,6 +36,24 @@ export class RawRuleConverter extends BaseConverter {
      * @throws If the rule is invalid or cannot be converted.
      */
     public static convertToAdg(rawRule: string): ConversionResult<string, string[]> {
+        try {
+            return RawRuleConverter.convert(rawRule);
+        } finally {
+            // Release the rule text and the grown token buffers
+            sharedRuleParser.reset();
+        }
+    }
+
+    /**
+     * Converts a rule with the shared parser, which keeps the text of the rule.
+     *
+     * @param rawRule Raw rule text to convert.
+     *
+     * @returns Conversion result as in {@link convertToAdg}.
+     *
+     * @throws If the rule is invalid or cannot be converted.
+     */
+    private static convert(rawRule: string): ConversionResult<string, string[]> {
         let ruleNode: AnyRule;
 
         try {
@@ -64,14 +76,14 @@ export class RawRuleConverter extends BaseConverter {
             }
         }
 
-        const conversionResult = RuleConverter.convertToAdg(ruleNode);
+        const conversionResult = convertCategoryToAdg(ruleNode);
 
         // If the rule was not converted, return the original rule text
         if (!conversionResult.isConverted) {
             return createConversionResult([rawRule], false);
         }
 
-        // Otherwise, serialize the converted rule nodes
-        return createConversionResult(conversionResult.result.map(RuleGenerator.generate), true);
+        // Otherwise, serialize and check the converted rule nodes
+        return createConversionResult(ConvertedRuleParser.generate(ruleNode, conversionResult.result), true);
     }
 }

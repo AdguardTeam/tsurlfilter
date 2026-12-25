@@ -675,9 +675,8 @@ const cases: Case[] = [
         ],
         conversion: {
             target: ConversionTarget.AdGuard,
-            output: ["[$path=/page]example.com#%#//scriptlet('ubo-aopr', 'a')"],
+            output: ["[$path=/page]example.org#%#//scriptlet('ubo-aopr', 'a')"],
             isConverted: true,
-            known: KnownIssue.LibraryDefect,
         },
         dialects: {
             adguard: {
@@ -4119,11 +4118,10 @@ const cases: Case[] = [
         },
         conversion: {
             target: ConversionTarget.AdGuard,
-            known: KnownIssue.LibraryDefect,
             output: ['example.com#$#@media (min-width: 800px) { .ad { display: none !important; } }'],
             isConverted: true,
         },
-        roundTripKnown: KnownIssue.LibraryDefect,
+        roundTripKnown: KnownIssue.V6Architecture,
         dialects: {
             adguard: {
                 error: {
@@ -4160,10 +4158,10 @@ const cases: Case[] = [
         },
         conversion: {
             target: ConversionTarget.AdGuard,
-            known: KnownIssue.LibraryDefect,
-            error: true,
+            output: ['example.com#$#@media not (min-width: 800px) { .ad { display: none !important; } }'],
+            isConverted: true,
         },
-        roundTripKnown: KnownIssue.LibraryDefect,
+        roundTripKnown: KnownIssue.V6Architecture,
         dialects: {
             adguard: {
                 error: {
@@ -4200,7 +4198,6 @@ const cases: Case[] = [
         },
         conversion: {
             target: ConversionTarget.AdGuard,
-            known: KnownIssue.LibraryDefect,
             error: true,
         },
         dialects: {
@@ -4239,7 +4236,6 @@ const cases: Case[] = [
         },
         conversion: {
             target: ConversionTarget.AdGuard,
-            known: KnownIssue.LibraryDefect,
             error: true,
         },
         dialects: {
@@ -4368,7 +4364,6 @@ const cases: Case[] = [
         },
         conversion: {
             target: ConversionTarget.AdGuard,
-            known: KnownIssue.LibraryDefect,
             error: true,
         },
     },
@@ -4384,8 +4379,7 @@ const cases: Case[] = [
         },
         conversion: {
             target: ConversionTarget.AdGuard,
-            known: KnownIssue.LibraryDefect,
-            output: ["example.com#%#//scriptlet('set-constant', 'a', '')"],
+            output: ["example.com#%#//scriptlet('ubo-set-constant', 'a', '')"],
             isConverted: true,
         },
         dialects: {
@@ -4694,7 +4688,6 @@ const cases: Case[] = [
         },
         conversion: {
             target: ConversionTarget.AdGuard,
-            known: KnownIssue.LibraryDefect,
             output: ['[$path=/x]a.com$$script:contains(x)'],
             isConverted: true,
         },
@@ -4711,7 +4704,6 @@ const cases: Case[] = [
         },
         conversion: {
             target: ConversionTarget.AdGuard,
-            known: KnownIssue.LibraryDefect,
             error: true,
         },
         dialects: {
@@ -4750,7 +4742,6 @@ const cases: Case[] = [
         },
         conversion: {
             target: ConversionTarget.AdGuard,
-            known: KnownIssue.LibraryDefect,
             error: true,
         },
         dialects: {
@@ -4789,7 +4780,6 @@ const cases: Case[] = [
         },
         conversion: {
             target: ConversionTarget.AdGuard,
-            known: KnownIssue.LibraryDefect,
             error: true,
         },
         dialects: {
@@ -4827,7 +4817,6 @@ const cases: Case[] = [
         },
         conversion: {
             target: ConversionTarget.AdGuard,
-            known: KnownIssue.LibraryDefect,
             error: true,
         },
     },
@@ -4842,9 +4831,8 @@ const cases: Case[] = [
         },
         conversion: {
             target: ConversionTarget.AdGuard,
-            known: KnownIssue.LibraryDefect,
-            output: ['@@||example.com^$csp,inline-script'],
-            isConverted: false,
+            output: ['@@||example.com^$csp'],
+            isConverted: true,
         },
     },
     {
@@ -4859,7 +4847,6 @@ const cases: Case[] = [
         },
         conversion: {
             target: ConversionTarget.AdGuard,
-            known: KnownIssue.LibraryDefect,
             output: ['example.com#?#div:has(.ad)'],
             isConverted: true,
         },
@@ -4901,7 +4888,6 @@ const cases: Case[] = [
         },
         conversion: {
             target: ConversionTarget.AdGuard,
-            known: KnownIssue.LibraryDefect,
             output: ['example.com$$script:contains(/x/i)'],
             isConverted: true,
         },
@@ -4927,6 +4913,165 @@ const cases: Case[] = [
                 },
                 known: KnownIssue.V6Architecture,
             },
+        },
+    },
+    {
+        id: 'doc-conversion-030',
+        input: '||example.com^$from=example.org|~a.example.org',
+        spec: ['RES-07'],
+        facts: {
+            kind: 'Network',
+            type: 'NetworkRule',
+            syntax: 'Common',
+        },
+        conversion: {
+            target: ConversionTarget.AdGuard,
+            output: ['||example.com^$domain=example.org|~a.example.org'],
+            isConverted: true,
+        },
+    },
+    {
+        id: 'doc-conversion-039',
+        input: 'example.com##::selection:style(color: red)',
+        spec: ['UACT-01'],
+        facts: {
+            kind: 'Cosmetic',
+            type: 'CssInjectionRule',
+            syntax: 'UblockOrigin',
+            domains: ['example.com'],
+        },
+        conversion: {
+            target: ConversionTarget.AdGuard,
+            output: ['example.com#$#::selection { color: red }'],
+            isConverted: true,
+        },
+        dialects: {
+            adguard: {
+                error: {
+                    code: 'DialectNotAccepted',
+                    at: ':style',
+                },
+                known: KnownIssue.V6Architecture,
+            },
+            abp: {
+                error: {
+                    code: 'DialectNotAccepted',
+                    at: ':style',
+                },
+                known: KnownIssue.V6Architecture,
+            },
+            'adguard+abp': {
+                error: {
+                    code: 'DialectNotAccepted',
+                    at: ':style',
+                },
+                known: KnownIssue.V6Architecture,
+            },
+        },
+    },
+    {
+        id: 'doc-conversion-031',
+        input: '||example.com^$beacon',
+        spec: ['ALIAS-01'],
+        facts: {
+            kind: 'Network',
+            type: 'NetworkRule',
+            syntax: 'Common',
+        },
+        conversion: {
+            target: ConversionTarget.AdGuard,
+            output: ['||example.com^$ping'],
+            isConverted: true,
+        },
+    },
+    {
+        id: 'doc-conversion-032',
+        input: '||example.com^$responseheader=x:y',
+        spec: ['ALIAS-01'],
+        facts: {
+            kind: 'Network',
+            type: 'NetworkRule',
+            syntax: 'Common',
+        },
+        conversion: {
+            target: ConversionTarget.AdGuard,
+            output: ['||example.com^$header=x:y'],
+            isConverted: true,
+        },
+    },
+    {
+        id: 'doc-conversion-033',
+        input: '||example.com^$background',
+        spec: ['ALIAS-01'],
+        facts: {
+            kind: 'Network',
+            type: 'NetworkRule',
+            syntax: 'Common',
+        },
+        conversion: {
+            target: ConversionTarget.AdGuard,
+            output: ['||example.com^$image'],
+            isConverted: true,
+        },
+    },
+    {
+        id: 'doc-conversion-034',
+        input: '||example.com^$xbl',
+        spec: ['ALIAS-01'],
+        facts: {
+            kind: 'Network',
+            type: 'NetworkRule',
+            syntax: 'Common',
+        },
+        conversion: {
+            target: ConversionTarget.AdGuard,
+            output: ['||example.com^$other'],
+            isConverted: true,
+        },
+    },
+    {
+        id: 'doc-conversion-035',
+        input: '||example.com^$dtd',
+        spec: ['ALIAS-01'],
+        facts: {
+            kind: 'Network',
+            type: 'NetworkRule',
+            syntax: 'Common',
+        },
+        conversion: {
+            target: ConversionTarget.AdGuard,
+            output: ['||example.com^$other'],
+            isConverted: true,
+        },
+    },
+    {
+        id: 'doc-conversion-036',
+        input: '||example.com^$strict1p',
+        spec: ['ALIAS-01'],
+        facts: {
+            kind: 'Network',
+            type: 'NetworkRule',
+            syntax: 'Common',
+        },
+        conversion: {
+            target: ConversionTarget.AdGuard,
+            output: ['||example.com^$strict-first-party'],
+            isConverted: true,
+        },
+    },
+    {
+        id: 'doc-conversion-037',
+        input: '||example.com^$strict3p',
+        spec: ['ALIAS-01'],
+        facts: {
+            kind: 'Network',
+            type: 'NetworkRule',
+            syntax: 'Common',
+        },
+        conversion: {
+            target: ConversionTarget.AdGuard,
+            output: ['||example.com^$strict-third-party'],
+            isConverted: true,
         },
     },
 ];

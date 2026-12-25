@@ -210,6 +210,29 @@ describe('NetworkRule constructor', () => {
         }).toThrow('Value list cannot end with a separator');
     });
 
+    it.each([
+        '||example.org^$domain=example.com,domain=example.net',
+        '||example.org^$domain=example.com,script,domain=~example.com',
+        '||example.org^$domain=example.com,domain=example.com|example.net',
+        '||example.org^$domain=example.com|example.net,domain=example.com',
+        '||example.org^$domain=~example.com,domain=~example.net',
+        '@@||example.org^$domain=example.com,domain=example.net',
+        '||example.org^$domain=example.com,domain=example.net,badfilter',
+        '||example.org^$domain=example.com,domain=example.com,domain=example.net',
+    ])('throws an error if there are different $domain lists in %s', (rule) => {
+        expect(() => createNetworkRule(rule, 0)).toThrow('Rule has more than one $domain modifier');
+    });
+
+    it('accepts the same $domain list twice', () => {
+        const networkRule = createNetworkRule(
+            '||example.org^$domain=example.com|~a.example.com,script,domain=example.com|~a.example.com',
+            0,
+        );
+
+        expect(networkRule.getPermittedDomains()).toEqual(['example.com']);
+        expect(networkRule.getRestrictedDomains()).toEqual(['a.example.com']);
+    });
+
     it('throws error if host rule is provided', () => {
         expect(() => {
             const hostRule = '209.237.226.90  www.opensource.org';

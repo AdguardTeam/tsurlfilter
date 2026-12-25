@@ -16,7 +16,7 @@ import {
     type PseudoClassSelector,
     RuleCategory,
 } from '../../nodes';
-import { EMPTY, UBO_RESPONSEHEADER_FN } from '../../utils/constants';
+import { EMPTY, SLASH, UBO_RESPONSEHEADER_FN } from '../../utils/constants';
 import { ADBLOCK_URL_SEPARATOR, ADBLOCK_URL_START } from '../../utils/regexp';
 import { SYNTAX_ADG } from '../../utils/syntax-flags';
 import { createNodeConversionResult, type NodeConversionResult } from '../base-interfaces/conversion-result';
@@ -28,6 +28,7 @@ const ERROR_MESSAGES = {
     EMPTY_PARAMETER: `Empty parameter for '${UBO_RESPONSEHEADER_FN}' function`,
     EXPECTED_END_OF_RULE: "Expected end of rule, but got '%s'",
     MULTIPLE_DOMAINS_NOT_SUPPORTED: 'Multiple domains are not supported yet',
+    DOMAIN_NOT_SUPPORTED: 'Negated domains and domains with a path are not supported',
     MODIFIERS_NOT_SUPPORTED: 'Rules with an AdGuard `[$...]` modifier list are not supported',
 };
 
@@ -133,9 +134,17 @@ export class HeaderRemovalRuleConverter extends RuleConverterBase {
         const pattern: string[] = [];
 
         if (rule.domains.children.length === 1) {
+            const [domain] = rule.domains.children;
+
+            // A network pattern can express neither a negated domain, nor a
+            // path or a regexp in the domain
+            if (domain.exception || domain.value.includes(SLASH)) {
+                throw new RuleConversionError(ERROR_MESSAGES.DOMAIN_NOT_SUPPORTED);
+            }
+
             // If the rule has only one domain, we can use a simple network rule pattern:
             // ||single-domain-from-the-rule^
-            pattern.push(ADBLOCK_URL_START, rule.domains.children[0].value, ADBLOCK_URL_SEPARATOR);
+            pattern.push(ADBLOCK_URL_START, domain.value, ADBLOCK_URL_SEPARATOR);
         } else if (rule.domains.children.length > 1) {
             // TODO: Add support for multiple domains, for example:
             // example.com,example.org,example.net##^responseheader(header-name)

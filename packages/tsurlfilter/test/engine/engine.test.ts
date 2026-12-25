@@ -6,6 +6,7 @@ import { CosmeticOption } from '../../src/engine/cosmetic-option';
 import { Engine } from '../../src/engine/engine';
 import { Request } from '../../src/request';
 import { RequestType } from '../../src/request-type';
+import { RuleFactory } from '../../src/rules/rule-factory';
 
 const createRequest = (url: string): Request => new Request(url, null, RequestType.Document);
 
@@ -1863,6 +1864,90 @@ describe('Domain-scoped rules on trailing underscore labels', () => {
     });
 });
 
+describe('rules that AdGuard converts', () => {
+    it.each([
+        'example.com#$#unknown-snippet a',
+        'example.com#$#log a; unknown-snippet b',
+        'example.com#$#unknown-snippet b; log a',
+    ])('does not load %s and keeps the next CSS rule', (snippetRule) => {
+        const engine = Engine.createSync({
+            filters: [{ id: 1, content: `${snippetRule}\nexample.com#$#.x { color: red; }` }],
+        });
+        const result = engine.getCosmeticResult(createRequest('https://example.com/'), CosmeticOption.CosmeticOptionAll);
+
+        expect(result.CSS.specific.map((rule) => rule.getContent())).toEqual(['.x { color: red; }']);
+        expect(result.JS.specific).toEqual([]);
+        expect(engine.getConversionErrors()).toMatchObject([{ filterId: 1, rule: snippetRule }]);
+    });
+
+    // The body of these rules is not CSS, and one wrong selector disables the
+    // whole style sheet
+    it.each([
+        String.raw`##+js(aeld, , \)`,
+        String.raw`##+js(set, a, \)`,
+        '##+js(trusted-set-cookie, a, b)',
+        '#$#log \\',
+        '##.a:not(:matches-media(not print)):style(color: red)',
+        '##.a:has-text(a):matches-media(print):style(color: red)',
+        '##.a:matches-media(print):remove()',
+        '##.a:style(;)',
+        '##.a:others()',
+        '##.a:not(:matches-media(print, screen))',
+        '##.a:not(:matches-media(only screen))',
+        '##^script:others()',
+        '##^script:min-text-length(x)',
+    ].flatMap((rule) => [
+        rule,
+        `example.com${rule}`,
+        // The exception rule is alone, because it would disable the blocking rule
+        rule.replace(/#(?=[#$])/, '#@'),
+    ]).concat('~example.org##^responseheader(x)'))('does not load %s and keeps the rules next to it', (rule) => {
+        const engine = Engine.createSync({
+            filters: [{ id: 1, content: `##.x\n${rule}\nexample.com##.y` }],
+        });
+        const result = engine.getCosmeticResult(createRequest('https://example.com/'), CosmeticOption.CosmeticOptionAll);
+        const loaded = [result.elementHiding, result.CSS, result.JS, result.Html]
+            .flatMap((list) => Object.values(list).flat())
+            .map((loadedRule) => loadedRule.getContent());
+
+        expect(loaded).toEqual(['.x', '.y']);
+        expect(engine.getConversionErrors()).toMatchObject([{ rule }]);
+        expect(RuleFactory.createRule(rule, 1)).toBeNull();
+    });
+
+    it.each([
+        ['##.a:matches-media(print)', '@media print { .a { display: none !important; } }'],
+        ['##.a:not(:matches-media(print))', '@media not print { .a { display: none !important; } }'],
+        [
+            '##.a:not(:matches-media(screen and (hover))):style(color: red)',
+            '@media not screen and (hover) { .a { color: red } }',
+        ],
+    ])('loads %s as a CSS rule', (rule, content) => {
+        const engine = Engine.createSync({ filters: [{ id: 1, content: rule }] });
+        const result = engine.getCosmeticResult(createRequest('https://example.com/'), CosmeticOption.CosmeticOptionAll);
+
+        expect(result.CSS.generic.map((loadedRule) => loadedRule.getContent())).toEqual([content]);
+        expect(result.elementHiding.generic).toEqual([]);
+        expect(engine.getConversionErrors()).toEqual([]);
+    });
+
+    it.each([
+        ['/a,b', '/a,b/c', '/a/b'],
+        ['/a]b', '/a]b', '/ab'],
+        [String.raw`/\/[a,b]\//`, '/a/', '/c/'],
+    ])('applies a rule with :matches-path(%s) to the same pages', (path, matching, other) => {
+        const engine = Engine.createSync({
+            filters: [{ id: 1, content: `example.com##.ad:matches-path(${path})` }],
+        });
+        const count = (url: string): number => engine
+            .getCosmeticResult(createRequest(url), CosmeticOption.CosmeticOptionAll).elementHiding.specific.length;
+
+        expect(count(`https://example.com${matching}`)).toBe(1);
+        expect(count(`https://example.com${other}`)).toBe(0);
+        expect(count(`https://example.org${matching}`)).toBe(0);
+    });
+});
+
 describe('$domain values', () => {
     it.each([
         ['x.org | ab.com', true],
@@ -1903,6 +1988,33 @@ describe('$domain values', () => {
         const request = new Request('https://example.net/', 'https://ab.com/', RequestType.XmlHttpRequest);
 
         expect(engine.matchRequest(request).getReplaceRules()).toHaveLength(1);
+    });
+
+    it.each([
+        '||example.net^$script,domain=ab.com,domain=x.org',
+        '||example.net^$script,domain=x.org,domain=ab.com',
+        '||example.net^$script,from=ab.com,from=x.org',
+        '||example.net^$script,domain=x.org,from=ab.com',
+    ])('does not load %s, which has different $domain lists', (rule) => {
+        const engine = Engine.createSync({ filters: [{ id: 1, content: rule }] });
+
+        for (const source of ['https://ab.com/', 'https://x.org/']) {
+            const request = new Request('https://example.net/ads.js', source, RequestType.Script);
+            expect(engine.matchRequest(request).basicRule).toBeNull();
+        }
+        expect(engine.getConversionErrors()).toHaveLength(1);
+    });
+
+    it.each([
+        '||example.net^$script,domain=ab.com,domain=ab.com',
+        '||example.net^$script,from=ab.com,from=ab.com',
+        '||example.net^$script,domain=ab.com,from=ab.com',
+    ])('loads %s, which has the same $domain list twice', (rule) => {
+        const engine = Engine.createSync({ filters: [{ id: 1, content: rule }] });
+        const request = new Request('https://example.net/ads.js', 'https://ab.com/', RequestType.Script);
+
+        expect(engine.matchRequest(request).basicRule).not.toBeNull();
+        expect(engine.getConversionErrors()).toHaveLength(0);
     });
 
     it('finds a rule with a very long $domain list', () => {

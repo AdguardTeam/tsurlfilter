@@ -164,6 +164,33 @@ describe('FilterConverter', () => {
         });
 
         it.each([
+            '||example.org^$domain=example.com,domain=example.net',
+            '||example.org^$from=example.com,from=example.net',
+            '||example.org^$domain=example.com,from=example.net',
+        ])('reports different $domain lists: %s', async (text) => {
+            const filter = createFilter([text]);
+            const [{ ruleset, errors }] = await converter.convert([filter]);
+
+            expect(errors).toHaveLength(1);
+            expect(errors[0]).toBeInstanceOf(RuleScanError);
+            expect(errors[0].message).toContain("The rule has more than one 'domain' modifier");
+            expect(await ruleset.getDeclarativeRules()).toHaveLength(0);
+        });
+
+        it.each([
+            '||example.org^$domain=example.com,domain=example.com',
+            '||example.org^$domain=example.com,from=example.com',
+        ])('converts a rule with the same $domain list twice: %s', async (text) => {
+            const filter = createFilter([text]);
+            const [{ ruleset, errors }] = await converter.convert([filter]);
+            const rules = await ruleset.getDeclarativeRules();
+
+            expect(errors).toHaveLength(0);
+            expect(rules).toHaveLength(1);
+            expect(rules[0].condition.initiatorDomains).toEqual(['example.com']);
+        });
+
+        it.each([
             '||example.org^$domain=/a[/',
             '||example.org^$denyallow=/(/',
         ])('reports a regexp domain literal that does not compile: %s', async (text) => {

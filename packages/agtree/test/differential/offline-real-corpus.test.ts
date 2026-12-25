@@ -47,7 +47,7 @@ describe('offline differential real corpus', () => {
         const documents = OfflineCorpus.load({
             packageRoot: PACKAGE_ROOT,
             suites: [OfflineSuite.Fixtures],
-            limit: 2000,
+            limit: 20_000,
         });
         const result = OfflineDifferential.run({
             packageRoot: PACKAGE_ROOT,
@@ -64,7 +64,7 @@ describe('offline differential real corpus', () => {
 
         expect(result.status).toBe(OperationStatus.Failed);
         expect(result.reports[0].totals.lists).toBe(1);
-        expect(result.reports[0].totals.lines).toBe(2000);
+        expect(result.reports[0].totals.lines).toBe(20_000);
         expect(result.reports[0].totals.aspectMismatching).toBeGreaterThan(0);
         const defects = result.reports[0].report.filterListDefects;
         expect(defects.map((defect) => defect.text)).toEqual(expect.arrayContaining([

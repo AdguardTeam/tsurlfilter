@@ -531,6 +531,7 @@
             "RawRuleConverter": {
                 "kind": "class",
                 "static": [
+                    "convert",
                     "convertToAbp",
                     "convertToAdg",
                     "convertToUbo"
@@ -542,6 +543,7 @@
                 "static": [
                     "ensureSlashes",
                     "escapeRegexSpecials",
+                    "findNegation",
                     "getCoreLibsRegexEnd",
                     "getExactLengthPattern",
                     "getLengthLookahead",
@@ -549,6 +551,7 @@
                     "globToRegExp",
                     "globToRegExpBody",
                     "globToUboRegExp",
+                    "hasBalancedGroups",
                     "isCoreLibsRegexArgument",
                     "isNegatedRegexPattern",
                     "isRegexPattern",
@@ -1321,6 +1324,7 @@
             "RawRuleConverter": {
                 "kind": "class",
                 "static": [
+                    "convert",
                     "convertToAbp",
                     "convertToAdg",
                     "convertToUbo"
@@ -1510,6 +1514,7 @@
                 "static": [
                     "ensureSlashes",
                     "escapeRegexSpecials",
+                    "findNegation",
                     "getCoreLibsRegexEnd",
                     "getExactLengthPattern",
                     "getLengthLookahead",
@@ -1517,6 +1522,7 @@
                     "globToRegExp",
                     "globToRegExpBody",
                     "globToUboRegExp",
+                    "hasBalancedGroups",
                     "isCoreLibsRegexArgument",
                     "isNegatedRegexPattern",
                     "isRegexPattern",

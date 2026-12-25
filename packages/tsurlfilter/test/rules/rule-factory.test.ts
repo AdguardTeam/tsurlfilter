@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { RawRuleConverter } from '@adguard/agtree';
+
 import { CompatibilityTypes, setConfiguration } from '../../src/configuration';
 import { FilterList } from '../../src/filterlist/filter-list';
 import { CosmeticRule } from '../../src/rules/cosmetic-rule';
@@ -8,6 +10,15 @@ import { NetworkRule } from '../../src/rules/network-rule';
 import { RULE_INDEX_NONE } from '../../src/rules/rule';
 import { RuleFactory } from '../../src/rules/rule-factory';
 import { createRule } from '../helpers/rule-creator';
+
+/**
+ * Converts a rule to AdGuard syntax, as a filter list does before it is loaded.
+ *
+ * @param rule Rule text.
+ *
+ * @returns Text of the converted rule.
+ */
+const convert = (rule: string): string => RawRuleConverter.convertToAdg(rule).result[0];
 
 describe('RuleFactory Builder Test', () => {
     it('works if builder creates correct rules', () => {
@@ -247,13 +258,13 @@ describe('RuleFactory cosmetic content parity', () => {
 
 describe('RuleFactory scriptlet arguments ending with an escape (F-022)', () => {
     it('creates a rule from a uBO scriptlet whose argument ends with `\\x`', () => {
-        const rule = createRule(String.raw`a.com##+js(acs, Math, '\x)`, 1);
+        const rule = createRule(convert(String.raw`a.com##+js(acs, Math, '\x)`), 1);
         expect(rule).toBeTruthy();
         expect(rule).toBeInstanceOf(CosmeticRule);
     });
 
     it('creates a rule from a uBO scriptlet whose argument is an unterminated quote ending in an escape', () => {
-        const rule = createRule(String.raw`lnk2.cc##+js(aeld, , '\')`, 1);
+        const rule = createRule(convert(String.raw`lnk2.cc##+js(aeld, , '\')`), 1);
         expect(rule).toBeTruthy();
         expect(rule).toBeInstanceOf(CosmeticRule);
     });
@@ -336,7 +347,7 @@ describe('RuleFactory HTML filtering selector layout (F-007)', () => {
     it('keeps both domains for a 20-compound `##^` selector', () => {
         const compounds = Array.from({ length: 20 }, (_, i) => `div.c${i}`).join(' ');
         const created = RuleFactory.createRule(
-            `example.com,example.org##^${compounds}`,
+            convert(`example.com,example.org##^${compounds}`),
             1,
             RULE_INDEX_NONE,
             true,

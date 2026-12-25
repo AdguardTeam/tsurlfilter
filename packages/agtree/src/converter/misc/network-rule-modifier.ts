@@ -8,8 +8,9 @@ import { modifiersCompatibilityTable, Platform, redirectsCompatibilityTable } fr
 import { isValidResourceType } from '../../compatibility-tables/utils/resource-type-helpers';
 import { RuleConversionError } from '../../errors/rule-conversion-error';
 import { type Modifier, type ModifierList } from '../../nodes';
-import { SEMICOLON, SPACE } from '../../utils/constants';
+import { ADG_DOMAINS_MODIFIER, SEMICOLON, SPACE } from '../../utils/constants';
 import { MultiValueMap } from '../../utils/multi-value-map';
+import { isValidNoopModifier } from '../../utils/noop-modifier';
 import { isUndefined } from '../../utils/type-guards';
 import { BaseConverter } from '../base-interfaces/base-converter';
 import { type ConversionResult, createConversionResult } from '../base-interfaces/conversion-result';
@@ -102,6 +103,7 @@ const ADG_CONVERSION_MAP = new Map<string, ModifierConversion[]>([
     ['empty', [{ name: () => 'redirect', value: () => 'nooptext' }]],
     ['first-party', [{ name: () => 'third-party', exception: (actual) => !actual }]],
     ['frame', [{ name: () => 'subdocument' }]],
+    ['from', [{ name: () => ADG_DOMAINS_MODIFIER }]],
     ['ghide', [{ name: () => 'generichide' }]],
     ['inline-font', [{ name: () => CSP_MODIFIER, value: () => `font-src ${COMMON_CSP_PARAMS}` }]],
     ['inline-script', [{ name: () => CSP_MODIFIER, value: () => `script-src ${COMMON_CSP_PARAMS}` }]],
@@ -110,6 +112,52 @@ const ADG_CONVERSION_MAP = new Map<string, ModifierConversion[]>([
     ['shide', [{ name: () => 'specifichide' }]],
     ['xhr', [{ name: () => 'xmlhttprequest' }]],
 ]);
+
+/**
+ * Finds the main AdGuard name of a modifier with another name, e.g. `$domain` for
+ * `$from`. Not every AdGuard product knows the aliases.
+ *
+ * @param name Written modifier name.
+ *
+ * @returns AdGuard name or `null` if the name needs no conversion or has no
+ * AdGuard equivalent.
+ */
+const findAdgName = (name: string): string | null => {
+    // Every number of underscores is a valid name. The table also finds a
+    // modifier by its key in the table, which no product knows.
+    if (isValidNoopModifier(name) || !modifiersCompatibilityTable.supports(name, Platform.Any)) {
+        return null;
+    }
+
+    const adgName = modifiersCompatibilityTable.translate(name, Platform.AdgAny)?.name;
+
+    return adgName !== undefined && adgName !== name ? adgName : null;
+};
+
+/**
+ * The compatibility table does not allow `$~document` yet, but AdGuard reads it as
+ * a negated content type, and the public lists have such rules.
+ */
+const NEGATABLE_DOCUMENT_MODIFIER = 'document';
+
+/**
+ * Checks that a converted modifier can be negated, if the original one is
+ * negated.
+ *
+ * @param modifier Original modifier.
+ * @param adgName Name of the converted modifier.
+ *
+ * @throws If AdGuard does not allow the negated modifier.
+ */
+const checkNegation = (modifier: Modifier, adgName: string): void => {
+    if (
+        modifier.exception
+        && adgName !== NEGATABLE_DOCUMENT_MODIFIER
+        && modifiersCompatibilityTable.translate(adgName, Platform.AdgAny)?.negatable === false
+    ) {
+        throw new RuleConversionError(`Negated modifier '${modifier.name.value}' has no AdGuard equivalent`);
+    }
+};
 
 /**
  * Returns raw modifier names which are converted to the given ADG modifier
@@ -174,6 +222,24 @@ export class NetworkRuleModifierListConverter extends BaseConverter {
     }
 
     /**
+     * Checks that a list has no two different `$domain` modifiers, because
+     * AdGuard does not support them.
+     *
+     * @param modifierList Modifier list in AdGuard format.
+     *
+     * @throws If there are different `$domain` modifiers.
+     */
+    private static checkDomainModifiers(modifierList: ModifierList): void {
+        const domains = NetworkRuleModifierListConverter.dedupeModifiers(
+            modifierList.children.filter(({ name }) => name.value === ADG_DOMAINS_MODIFIER),
+        );
+
+        if (domains.length > 1) {
+            throw new RuleConversionError(`The rule has more than one '${ADG_DOMAINS_MODIFIER}' modifier`);
+        }
+    }
+
+    /**
      * Converts a network rule modifier list to AdGuard format, if possible.
      *
      * @param modifierList Network rule modifier list node to convert.
@@ -197,6 +263,7 @@ export class NetworkRuleModifierListConverter extends BaseConverter {
             if (modifierConversions) {
                 for (const modifierConversion of modifierConversions) {
                     const name = modifierConversion.name(modifierNode.name.value);
+                    checkNegation(modifierNode, name);
 
                     const exception = modifierConversion.exception
                         // If the exception value is undefined in the original modifier, it
@@ -255,6 +322,12 @@ export class NetworkRuleModifierListConverter extends BaseConverter {
                     )?.name
                     : undefined;
 
+                if (redirectResource && !convertedRedirectResource) {
+                    throw new RuleConversionError(
+                        `Redirect resource '${redirectResource}' has no AdGuard equivalent`,
+                    );
+                }
+
                 // Check if the modifier name or the redirect resource name is different from the original modifier.
                 // If so, add the converted modifier to the list
                 if (
@@ -265,13 +338,24 @@ export class NetworkRuleModifierListConverter extends BaseConverter {
                         index,
                         createModifierNode(
                             modifierName,
-                            // If the redirect resource name is unknown, fall back to the original one
-                            // Later, the validator will throw an error if the resource name is invalid
-                            convertedRedirectResource || redirectResource,
+                            convertedRedirectResource,
                             modifierNode.exception,
                         ),
                     );
                 }
+
+                return;
+            }
+
+            // Other aliases come from the compatibility data
+            const adgName = findAdgName(modifierNode.name.value);
+
+            if (adgName !== null) {
+                checkNegation(modifierNode, adgName);
+                conversionMap.add(
+                    index,
+                    createModifierNode(adgName, modifierNode.value?.value, modifierNode.exception),
+                );
             }
         });
 
@@ -295,9 +379,16 @@ export class NetworkRuleModifierListConverter extends BaseConverter {
             // and put it at the end of the modifier list
             if (cspCount) {
                 const cspValues: string[] = [];
+                let isEveryCsp = false;
 
                 modifierListClone.children = modifierListClone.children.filter((modifierNode) => {
                     if (modifierNode.name.value === CSP_MODIFIER) {
+                        if (!modifierNode.value?.value && isException) {
+                            // An exception without a value disables every $csp
+                            isEveryCsp = true;
+                            return false;
+                        }
+
                         if (!modifierNode.value?.value) {
                             throw new RuleConversionError(
                                 '$csp modifier value is missing',
@@ -313,7 +404,7 @@ export class NetworkRuleModifierListConverter extends BaseConverter {
                 });
 
                 modifierListClone.children.push(
-                    createModifierNode(CSP_MODIFIER, cspValues.join(CSP_SEPARATOR)),
+                    createModifierNode(CSP_MODIFIER, isEveryCsp ? undefined : cspValues.join(CSP_SEPARATOR)),
                 );
             }
 
@@ -323,8 +414,12 @@ export class NetworkRuleModifierListConverter extends BaseConverter {
                 modifierListClone.children,
             );
 
+            NetworkRuleModifierListConverter.checkDomainModifiers(modifierListClone);
+
             return createConversionResult(modifierListClone, true);
         }
+
+        NetworkRuleModifierListConverter.checkDomainModifiers(modifierList);
 
         return createConversionResult(modifierList, false);
     }
@@ -489,7 +584,7 @@ export class NetworkRuleModifierListConverter extends BaseConverter {
             );
 
             if (resourceTypeModifiersToAdd.size) {
-                const modifierNameSet = new Set(modifierList.children.map((m) => m.name.value));
+                const modifierNameSet = new Set(modifierListClone.children.map((m) => m.name.value));
 
                 resourceTypeModifiersToAdd.forEach((resourceType) => {
                     if (!modifierNameSet.has(resourceType)) {

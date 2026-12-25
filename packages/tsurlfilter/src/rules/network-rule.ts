@@ -480,25 +480,6 @@ const stripWrittenModifiers = (text: string, shouldStrip: (name: string) => bool
 const isBadfilterModifier = (name: string): boolean => name === NETWORK_RULE_OPTIONS.BADFILTER;
 
 /**
- * Name of the `$domain` alias of other syntaxes, as it appears in the written
- * rule text.
- */
-const DOMAIN_ALIAS_OPTION_NAME = 'from';
-
-/**
- * Checks whether the modifier name restricts a rule by domain.
- *
- * `$domain` has the `$from` alias in other syntaxes, and both are dropped when a
- * rule with `$domain` disables the target rule only partially.
- *
- * @param name Modifier name.
- *
- * @returns True for `$domain` and its alias.
- */
-const isDomainModifier = (name: string): boolean => name === NETWORK_RULE_OPTIONS.DOMAIN
-    || name === DOMAIN_ALIAS_OPTION_NAME;
-
-/**
  * Basic network filtering rule.
  *
  * @see {@link https://kb.adguard.com/en/general/how-to-create-your-own-ad-filters#basic-rules}
@@ -1556,9 +1537,13 @@ export class NetworkRule implements IRule {
             const count = reader.modifierCount;
             if (count > 0) {
                 loadModifiers = (): void => {
+                    let domainValue: string | undefined;
+
                     for (let i = 0; i < count; i += 1) {
                         const value = reader.getModifierValue(i) ?? EMPTY_STRING;
-                        this.loadOption(reader.getModifierName(i), value, reader.isModifierNegated(i));
+                        const name = reader.getModifierName(i);
+                        domainValue = NetworkRule.checkDomainValue(name, value, domainValue);
+                        this.loadOption(name, value, reader.isModifierNegated(i));
                     }
                     this.validateOptions();
                 };
@@ -1651,6 +1636,8 @@ export class NetworkRule implements IRule {
      * @throws An error if there is an unsupported modifier.
      */
     private loadOptions(modifiers: ModifierList): void {
+        let domainValue: string | undefined;
+
         for (const option of modifiers.children) {
             let value = EMPTY_STRING;
 
@@ -1658,10 +1645,39 @@ export class NetworkRule implements IRule {
                 value = option.value.value;
             }
 
+            domainValue = NetworkRule.checkDomainValue(option.name.value, value, domainValue);
             this.loadOption(option.name.value, value, option.exception);
         }
 
         this.validateOptions();
+    }
+
+    /**
+     * Checks that a rule has no two different `$domain` lists, because only one
+     * of them could apply.
+     *
+     * @param optionName Name of the current modifier.
+     * @param optionValue Value of the current modifier.
+     * @param domainValue `$domain` list found before the current modifier.
+     *
+     * @returns `$domain` list found so far.
+     *
+     * @throws An error if the current modifier is a different `$domain` list.
+     */
+    private static checkDomainValue(
+        optionName: string,
+        optionValue: string,
+        domainValue: string | undefined,
+    ): string | undefined {
+        if (optionName !== NetworkRule.OPTIONS.DOMAIN) {
+            return domainValue;
+        }
+
+        if (domainValue !== undefined && domainValue !== optionValue) {
+            throw new SyntaxError('Rule has more than one $domain modifier');
+        }
+
+        return optionValue;
     }
 
     /**
@@ -1787,8 +1803,8 @@ export class NetworkRule implements IRule {
             return withoutBadfilter === targetText;
         }
 
-        return stripWrittenModifiers(withoutBadfilter, isDomainModifier)
-                === stripWrittenModifiers(targetText, isDomainModifier)
+        return stripWrittenModifiers(withoutBadfilter, DomainModifier.isDomainModifierName)
+                === stripWrittenModifiers(targetText, DomainModifier.isDomainModifierName)
             && DomainModifier.haveIntersection(
                 this.getPermittedDomains(),
                 specifiedRule.getPermittedDomains(),

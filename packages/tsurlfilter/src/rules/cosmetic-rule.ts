@@ -11,6 +11,7 @@ import {
     type DomainItem,
     type DomainList,
     DomainUtils,
+    hasProduct,
     NodeType,
     type ParseOptions,
     PIPE_MODIFIER_SEPARATOR,
@@ -19,6 +20,7 @@ import {
     RegExpUtils,
     type SelectorCombinatorValue,
     SPECIAL_PSEUDO_CLASS_NAMES,
+    SYNTAX_ADG,
 } from '@adguard/agtree';
 import { AdgScriptletInjectionBodyGenerator, CosmeticRuleBodyGenerator } from '@adguard/agtree/generator';
 import { getCssInjectionMarkers } from '@adguard/agtree/utils';
@@ -844,6 +846,21 @@ export class CosmeticRule implements IRule {
     }
 
     /**
+     * Checks whether a rule has a body in the syntax of uBlock Origin or Adblock
+     * Plus. The converter keeps the text of a rule that it cannot convert. Such a
+     * body is not CSS, so in a style sheet it would disable the rules next to it.
+     *
+     * @param ruleNode Cosmetic rule node.
+     *
+     * @returns True if the body of the rule cannot be used.
+     */
+    private static isUnconverted(ruleNode: AnyCosmeticRule): boolean {
+        // The body of an element hiding rule is always a selector list
+        return ruleNode.type !== CosmeticRuleType.ElementHidingRule
+            && !hasProduct(ruleNode.syntax, SYNTAX_ADG);
+    }
+
+    /**
      * Validates cosmetic rule node.
      *
      * @param ruleNode Cosmetic rule node to validate.
@@ -856,8 +873,8 @@ export class CosmeticRule implements IRule {
             isExtendedCss: false,
         };
 
-        let scriptletName;
         let selectorListValidationResult;
+        let scriptletName: string;
         const { type: ruleType } = ruleNode;
 
         try {
@@ -873,6 +890,10 @@ export class CosmeticRule implements IRule {
                         throw new Error(`'${domain}' is not a valid domain name or regexp pattern`);
                     }
                 }
+            }
+
+            if (CosmeticRule.isUnconverted(ruleNode)) {
+                throw new Error('The rule is not in AdGuard syntax');
             }
 
             // Type-specific validation
@@ -924,13 +945,8 @@ export class CosmeticRule implements IRule {
                     // eslint-disable-next-line max-len
                     scriptletName = QuoteUtils.removeQuotes(ruleNode.body.children[0]?.children[0]?.value ?? EMPTY_STRING);
 
-                    // Special case: scriptlet name is empty, e.g. '#%#//scriptlet()'
-                    if (scriptletName.length === 0) {
-                        break;
-                    }
-
-                    // Check if the scriptlet name is valid
-                    if (!isValidScriptletName(scriptletName)) {
+                    // An empty name is valid, e.g. in '#@%#//scriptlet()'
+                    if (scriptletName.length > 0 && !isValidScriptletName(scriptletName)) {
                         throw new Error(`'${scriptletName}' is not a known scriptlet name`);
                     }
                     break;

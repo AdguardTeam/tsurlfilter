@@ -15,6 +15,7 @@ import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
 import { parseHtmlFilteringBody } from '../../src/ast-utils/parsing';
 import { HeaderRemovalRuleConverter } from '../../src/converter/cosmetic/header-removal';
 import { RawFilterListConverter } from '../../src/converter/raw-filter-list';
+import { RawRuleConverter } from '../../src/converter/raw-rule';
 import { FilterListPipeline } from '../../src/filter-list/pipeline';
 import { type AnyRule, NodeType, type Raw } from '../../src/nodes';
 
@@ -90,6 +91,27 @@ describe('Released sources', () => {
         // Before the cursor was cleared, its tokenizer retained the selector's
         // backing filter list even though the conversion result was discarded.
         expect(after - before).toBeLessThan(MAX_RETAINED);
+    });
+
+    test.each([
+        ['a converted rule', 'example.com##+js(aopr, a)', 'example.com##+js(aopr, a, '],
+        ['a rule with a conversion error', 'example.com##+js(unknown-name)', 'example.com##+js(unknown-name, '],
+    ])('RawRuleConverter releases the text of %s', (_, short, long) => {
+        const convert = (rule: string): void => {
+            try {
+                RawRuleConverter.convertToAdg(rule);
+            } catch {
+                // Only the memory is checked here
+            }
+        };
+
+        // Warm up the shared parser before taking the baseline.
+        convert(short);
+        const before = heapUsed();
+
+        convert(`${long}${'a'.repeat(LIST_SIZE)})`);
+
+        expect(heapUsed() - before).toBeLessThan(MAX_RETAINED);
     });
 
     test('parseHtmlFilteringBody releases the body source', () => {

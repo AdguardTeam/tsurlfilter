@@ -14953,8 +14953,8 @@ const cases: Case[] = [
         },
         conversion: {
             target: ConversionTarget.AdGuard,
-            known: KnownIssue.LibraryDefect,
-            error: true,
+            output: ['example.com#?#.ad:remove-attr(onclick)'],
+            isConverted: true,
         },
     },
     {

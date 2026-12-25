@@ -75,11 +75,19 @@ export const EXT_CSS_PSEUDO_CLASSES_STRICT: ReadonlySet<string> = new Set([
     'min-text-length',
     'remove-attr',
     'remove-class',
-    'watch-attr',
 
     // Adblock Plus
     // https://help.eyeo.com/adblockplus/how-to-write-filters#elemhide-emulation
     '-abp-contains',
     '-abp-has',
     '-abp-properties',
+]);
+
+/**
+ * Procedural operators of uBlock Origin that no AdGuard product knows.
+ */
+export const UBO_ONLY_PSEUDO_CLASSES: ReadonlySet<string> = new Set([
+    'others',
+    'watch-attr',
+    'watch-attrs',
 ]);
