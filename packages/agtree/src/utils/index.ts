@@ -1,6 +1,5 @@
 export {
     ADG_SCRIPTLET_MASK,
-    AGLINT_COMMAND_PREFIX,
     COMMA_DOMAIN_LIST_SEPARATOR,
     NEGATION_MARKER,
     HINT_MARKER,
@@ -59,7 +58,6 @@ export {
     cloneCssInjectionRuleBody,
     cloneCssRule,
     cloneCommentRule,
-    cloneConfigCommentRule,
     cloneDomainList,
     cloneElementHidingRule,
     cloneElementHidingRuleBody,

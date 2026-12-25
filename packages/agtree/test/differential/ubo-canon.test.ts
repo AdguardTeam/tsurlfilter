@@ -282,6 +282,52 @@ describe('uBO canonical extraction', () => {
         expect(header[UboCanonField.RhHeader]).toBe('link');
     });
 
+    it.each([
+        ['! Diff-Path: a', UboCanonSubtype.Metadata],
+        ['!Diff-Path: a', UboCanonSubtype.Metadata],
+        ['# Diff-Path: a', UboCanonSubtype.Metadata],
+        ['#Diff-Path: a', UboCanonSubtype.Metadata],
+        ['! Diff-Name: a', UboCanonSubtype.Metadata],
+        ['! Diff-Expires: a', UboCanonSubtype.Metadata],
+        ['! Last-Modified: a', UboCanonSubtype.Metadata],
+        ['! Last  modified: a', UboCanonSubtype.Metadata],
+        ['! Redirect: a', UboCanonSubtype.Metadata],
+        ['!#endif//a', UboCanonSubtype.Preparser],
+        ['!#include a', UboCanonSubtype.Preparser],
+        ['!#if a', UboCanonSubtype.Preparser],
+        ['!#if (a)', UboCanonSubtype.Preparser],
+        ['!#if(a)', UboCanonSubtype.Preparser],
+        ['!#else', UboCanonSubtype.Preparser],
+        ['!#safari_cb_affinity', UboCanonSubtype.Preparser],
+        ['!#safari_cb_affinity(a)', UboCanonSubtype.Preparser],
+        ['!#------', UboCanonSubtype.Comment],
+        // AGTree also takes it for a condition, and reports the wrong expression
+        ['!#if,', UboCanonSubtype.Preparser],
+        ['!#include(a)', UboCanonSubtype.Preparser],
+        ['!#safari_cb_affinity(a) ', UboCanonSubtype.Preparser],
+        [String.raw`!#safari_cb_affinity(a\)b)`, UboCanonSubtype.Preparser],
+        ['!+ PLATFORM(windows)', UboCanonSubtype.Hint],
+        ['!+PLATFORM(windows)', UboCanonSubtype.Hint],
+        ['!#ifx', UboCanonSubtype.Comment],
+        ['!#elsex', UboCanonSubtype.Comment],
+        ['!#endifx', UboCanonSubtype.Comment],
+        ['!#if', UboCanonSubtype.Comment],
+        ['!#include', UboCanonSubtype.Comment],
+        ['!#include ', UboCanonSubtype.Comment],
+        ['!#safari_cb_affinity(a) b', UboCanonSubtype.Comment],
+        ['!#safari_cb_affinity(a', UboCanonSubtype.Comment],
+        ['!#includes', UboCanonSubtype.Comment],
+    ])('classifies the comment %s', (text, subtype) => {
+        expect(UboCanon.record(text, {
+            kind: 'comment',
+            flavor: null,
+            accepted: true,
+            exception: false,
+            error: null,
+            unsupported: false,
+        }).subtype).toBe(subtype);
+    });
+
     it('classifies metadata, hints, and preprocessor directives with raw values', () => {
         const metadata = UboCanon.record('! Title: example.org', {
             kind: 'comment',

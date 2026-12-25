@@ -35,6 +35,23 @@ describe('Quote utils', () => {
         });
     });
 
+    describe('escapes with several backslashes', () => {
+        test.each([
+            [String.raw`a,b`, String.raw`a\,b`],
+            [String.raw`a\\,b`, String.raw`a\\\,b`],
+            [String.raw`\\,\\\\,`, String.raw`\\\,\\\\\,`],
+        ])('escapes the commas of %s and unescapes them', (plain, escaped) => {
+            expect(QuoteUtils.escapeUnescapedOccurrences(plain, ',')).toBe(escaped);
+            expect(QuoteUtils.escapeUnescapedOccurrences(escaped, ',')).toBe(escaped);
+            expect(QuoteUtils.unescapeSingleEscapedOccurrences(escaped, ',')).toBe(plain);
+        });
+
+        test('returns the string for an empty character', () => {
+            expect(QuoteUtils.escapeUnescapedOccurrences('a', '')).toBe('a');
+            expect(QuoteUtils.unescapeSingleEscapedOccurrences('a', '')).toBe('a');
+        });
+    });
+
     describe('unescapeSingleEscapedOccurrences', () => {
         test.each([
             {
@@ -55,6 +72,11 @@ describe('Quote utils', () => {
             {
                 actual: '\\a',
                 expected: 'a',
+                char: 'a',
+            },
+            {
+                actual: 'b\\ab\\\\a\\ac',
+                expected: 'bab\\\\aac',
                 char: 'a',
             },
             {
@@ -218,6 +240,11 @@ describe('Quote utils', () => {
             {
                 actual: '`a`',
                 expected: 'a',
+                quote: QuoteType.None,
+            },
+            {
+                actual: '"a"b\\"c"',
+                expected: 'a\\"b\\"c',
                 quote: QuoteType.None,
             },
 
@@ -485,6 +512,40 @@ describe('Quote utils', () => {
         });
     });
 
+    describe('quotes after several backslashes', () => {
+        const QUOTES = [
+            [QuoteType.Single, "'"],
+            [QuoteType.Double, '"'],
+            [QuoteType.Backtick, '`'],
+        ] as const;
+
+        // A quote after an even number of backslashes ends the text
+        test.each(QUOTES.flatMap(([type, quote]) => [
+            [type, `a${quote}b`, `${quote}a\\${quote}b${quote}`],
+            [type, `a\\\\${quote}b`, `${quote}a\\\\\\${quote}b${quote}`],
+            [type, `a\\\\\\\\${quote}b`, `${quote}a\\\\\\\\\\${quote}b${quote}`],
+            [type, `${quote}a${quote}`, `${quote}\\${quote}a\\${quote}${quote}`],
+            [type, 'a\\\\', `${quote}a\\\\${quote}`],
+        ] as const))('%s: encloses %s and gives it back', (type, value, quoted) => {
+            expect(QuoteUtils.quoteAndEscape(value, type)).toBe(quoted);
+            expect(QuoteUtils.removeQuotesAndUnescape(quoted)).toBe(value);
+        });
+
+        test.each(QUOTES.flatMap(([, from]) => QUOTES.map(([type, to]) => [from, to, type] as const)))(
+            'changes %s to %s and keeps the value',
+            (from, to, type) => {
+                for (const value of [`a${from}b`, `a\\\\${from}b`, `a${to}b`, `a\\\\${to}b`, 'a\\b', 'a\\\\']) {
+                    const string = QuoteUtils.quoteAndEscape(value, QuoteUtils.getStringQuoteType(`${from}${from}`));
+                    const changed = QuoteUtils.setStringQuoteType(string, type);
+
+                    expect(changed.at(0)).toBe(to);
+                    expect(changed.at(-1)).toBe(to);
+                    expect(QuoteUtils.removeQuotesAndUnescape(changed)).toBe(value);
+                }
+            },
+        );
+    });
+
     describe('quoteAndJoinStrings', () => {
         test.each([
             {
@@ -510,6 +571,42 @@ describe('Quote utils', () => {
             {
                 actual: '[attr="test""test"]',
                 expected: '[attr="test\\"test"]',
+            },
+            {
+                actual: String.raw`[a='x'][b="y""z"]`,
+                expected: String.raw`[a='x'][b="y\"z"]`,
+            },
+            {
+                actual: String.raw`[a='x(['][b="y""z"]`,
+                expected: String.raw`[a='x(['][b="y\"z"]`,
+            },
+            {
+                actual: String.raw`:contains(it's)[b="y""z"]`,
+                expected: String.raw`:contains(it's)[b="y\"z"]`,
+            },
+            {
+                actual: String.raw`:contains(об'єкт)[b="y""z"]`,
+                expected: String.raw`:contains(об'єкт)[b="y\"z"]`,
+            },
+            {
+                actual: String.raw`:contains(a 'b)[b="y""z"]`,
+                expected: String.raw`:contains(a 'b)[b="y\"z"]`,
+            },
+            {
+                actual: String.raw`:contains(a\\")[b="y""z"]`,
+                expected: String.raw`:contains(a\\")[b="y\"z"]`,
+            },
+            {
+                actual: String.raw`:contains('a)[b')[b="y""z"]`,
+                expected: String.raw`:contains('a)[b')[b="y\"z"]`,
+            },
+            {
+                actual: String.raw`:contains( 'a)[b')[b="y""z"]`,
+                expected: String.raw`:contains( 'a)[b')[b="y\"z"]`,
+            },
+            {
+                actual: String.raw`:contains('x\\')[b="y""z"]`,
+                expected: String.raw`:contains('x\\')[b="y\"z"]`,
             },
 
             // should escape - inside of attribute and string quotes - at beginning
@@ -584,6 +681,12 @@ describe('Quote utils', () => {
                 expected: '[attr=\'[attr=""test""]\']',
             },
 
+            // should escape - after a parenthesis in the attribute of a pseudo-class
+            {
+                actual: ':not(a[attr=")"])[attr="test""test"]',
+                expected: ':not(a[attr=")"])[attr="test\\"test"]',
+            },
+
             // should not escape - outside of attribute - in middle
             {
                 actual: ':pseudo("test""test")',
@@ -632,6 +735,16 @@ describe('Quote utils', () => {
                 expected: '[attr="test"""]',
             },
 
+            // should not unescape - the backslash is escaped
+            {
+                actual: '[attr="test\\\\"]',
+                expected: '[attr="test\\\\"]',
+            },
+            {
+                actual: '[attr="test\\\\\\"test"]',
+                expected: '[attr="test\\\\""test"]',
+            },
+
             // should unescape - edge case - attribute pattern inside of the value
             {
                 actual: '[attr="[attr=\\"test\\"]"]',
@@ -666,6 +779,12 @@ describe('Quote utils', () => {
             {
                 actual: '[attr=test\\"]',
                 expected: '[attr=test\\"]',
+            },
+
+            // should not unescape - inside of attribute but outside of string quotes - at both ends
+            {
+                actual: '[attr=\\"test\\"]',
+                expected: '[attr=\\"test\\"]',
             },
 
             // should not unescape - inside of attribute but with single quotes - in middle
@@ -708,6 +827,28 @@ describe('Quote utils', () => {
             {
                 actual: ':pseudo("test\\"")',
                 expected: ':pseudo("test\\"")',
+            },
+
+            // an escaped backslash does not escape the quote after it
+            {
+                actual: '[a="b\\\\"][c="\\"d"]',
+                expected: '[a="b\\\\"][c="""d"]',
+            },
+
+            // other escapes stay as they are
+            {
+                actual: '[a="\\d \\"e"]',
+                expected: '[a="\\d ""e"]',
+            },
+
+            // a quote inside of an argument is a plain character
+            {
+                actual: 'p:contains(it\'s) [a="b\\"c"]',
+                expected: 'p:contains(it\'s) [a="b""c"]',
+            },
+            {
+                actual: 'p:contains( "a)" ) [a="b\\"c"]',
+                expected: 'p:contains( "a)" ) [a="b""c"]',
             },
 
             // should not escape - edge case - attribute pattern inside of the value of pseudo-class

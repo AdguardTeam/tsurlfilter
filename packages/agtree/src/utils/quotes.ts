@@ -55,11 +55,39 @@ export const QuoteType = {
 export type QuoteType = typeof QuoteType[keyof typeof QuoteType];
 
 /**
+ * Quote character of each quote type.
+ */
+const QUOTE_BY_TYPE: Readonly<Record<QuoteType, string>> = {
+    [QuoteType.None]: EMPTY,
+    [QuoteType.Single]: SINGLE_QUOTE,
+    [QuoteType.Double]: DOUBLE_QUOTE,
+    [QuoteType.Backtick]: BACKTICK_QUOTE,
+};
+
+/**
+ * Counts the backslashes directly before a position.
+ *
+ * @param string String to read.
+ * @param position Position in the string.
+ * @param start Start of the part to read.
+ *
+ * @returns Number of the backslashes.
+ */
+export const countBackslashesBefore = (string: string, position: number, start: number): number => {
+    let i = position;
+    while (i > start && string[i - 1] === ESCAPE_CHARACTER) {
+        i -= 1;
+    }
+    return position - i;
+};
+
+/**
  * Utility functions for working with quotes.
  */
 export class QuoteUtils {
     /**
-     * Escape all unescaped occurrences of the character.
+     * Escape all unescaped occurrences of the character. A character is escaped if
+     * an odd number of backslashes stands before it.
      *
      * @param string String to escape.
      * @param char Character to escape.
@@ -67,21 +95,28 @@ export class QuoteUtils {
      * @returns Escaped string.
      */
     public static escapeUnescapedOccurrences(string: string, char: string): string {
-        let result = EMPTY;
-
-        for (let i = 0; i < string.length; i += 1) {
-            if (string[i] === char && (i === 0 || string[i - 1] !== ESCAPE_CHARACTER)) {
-                result += ESCAPE_CHARACTER;
-            }
-
-            result += string[i];
+        // An empty string is found everywhere, so the loop would not end
+        if (char.length === 0) {
+            return string;
         }
 
-        return result;
+        let result = EMPTY;
+        let runStart = 0;
+
+        // Copy the text between the characters, so the time is linear
+        for (let i = string.indexOf(char); i !== -1; i = string.indexOf(char, i + 1)) {
+            if (countBackslashesBefore(string, i, runStart) % 2 === 0) {
+                result += string.slice(runStart, i) + ESCAPE_CHARACTER;
+                runStart = i;
+            }
+        }
+
+        return result + string.slice(runStart);
     }
 
     /**
-     * Unescape all single escaped occurrences of the character.
+     * Unescape all escaped occurrences of the character. A character is escaped if
+     * an odd number of backslashes stands before it.
      *
      * @param string String to unescape.
      * @param char Character to unescape.
@@ -89,21 +124,23 @@ export class QuoteUtils {
      * @returns Unescaped string.
      */
     public static unescapeSingleEscapedOccurrences(string: string, char: string): string {
-        let result = EMPTY;
-
-        for (let i = 0; i < string.length; i += 1) {
-            if (
-                string[i] === char
-                && string[i - 1] === ESCAPE_CHARACTER
-                && (i === 1 || string[i - 2] !== ESCAPE_CHARACTER)
-            ) {
-                result = result.slice(0, -1);
-            }
-
-            result += string[i];
+        // An empty string is found everywhere, so the loop would not end
+        if (char.length === 0) {
+            return string;
         }
 
-        return result;
+        let result = EMPTY;
+        let runStart = 0;
+
+        // Copy the text between the escapes, so the time is linear
+        for (let i = string.indexOf(char); i !== -1; i = string.indexOf(char, i + 1)) {
+            if (countBackslashesBefore(string, i, runStart) % 2 === 1) {
+                result += string.slice(runStart, i - 1);
+                runStart = i;
+            }
+        }
+
+        return result + string.slice(runStart);
     }
 
     /**
@@ -143,81 +180,35 @@ export class QuoteUtils {
     public static setStringQuoteType(string: string, quoteType: QuoteType): string {
         const actualQuoteType = QuoteUtils.getStringQuoteType(string);
 
-        switch (quoteType) {
-            case QuoteType.None:
-                if (actualQuoteType === QuoteType.Single) {
-                    return QuoteUtils.escapeUnescapedOccurrences(string.slice(1, -1), SINGLE_QUOTE);
-                }
-
-                if (actualQuoteType === QuoteType.Double) {
-                    return QuoteUtils.escapeUnescapedOccurrences(string.slice(1, -1), DOUBLE_QUOTE);
-                }
-
-                if (actualQuoteType === QuoteType.Backtick) {
-                    return QuoteUtils.escapeUnescapedOccurrences(string.slice(1, -1), BACKTICK_QUOTE);
-                }
-
-                return string;
-
-            case QuoteType.Single:
-                if (actualQuoteType === QuoteType.None) {
-                    return SINGLE_QUOTE + QuoteUtils.escapeUnescapedOccurrences(string, SINGLE_QUOTE) + SINGLE_QUOTE;
-                }
-
-                if (actualQuoteType === QuoteType.Double) {
-                    return SINGLE_QUOTE
-                        + QuoteUtils.escapeUnescapedOccurrences(
-                            QuoteUtils.unescapeSingleEscapedOccurrences(string.slice(1, -1), DOUBLE_QUOTE),
-                            SINGLE_QUOTE,
-                        ) + SINGLE_QUOTE;
-                }
-
-                if (actualQuoteType === QuoteType.Backtick) {
-                    return SINGLE_QUOTE
-                        + QuoteUtils.escapeUnescapedOccurrences(
-                            QuoteUtils.unescapeSingleEscapedOccurrences(string.slice(1, -1), BACKTICK_QUOTE),
-                            SINGLE_QUOTE,
-                        ) + SINGLE_QUOTE;
-                }
-
-                return string;
-
-            case QuoteType.Double:
-                if (actualQuoteType === QuoteType.None) {
-                    return DOUBLE_QUOTE + QuoteUtils.escapeUnescapedOccurrences(string, DOUBLE_QUOTE) + DOUBLE_QUOTE;
-                }
-
-                if (actualQuoteType !== QuoteType.Double) {
-                // eslint-disable-next-line max-len
-                    return DOUBLE_QUOTE
-                        + QuoteUtils.escapeUnescapedOccurrences(
-                            QuoteUtils.unescapeSingleEscapedOccurrences(string.slice(1, -1), SINGLE_QUOTE),
-                            DOUBLE_QUOTE,
-                        ) + DOUBLE_QUOTE;
-                }
-
-                return string;
-
-            case QuoteType.Backtick:
-                if (actualQuoteType === QuoteType.None) {
-                    // eslint-disable-next-line max-len
-                    return BACKTICK_QUOTE + QuoteUtils.escapeUnescapedOccurrences(string, BACKTICK_QUOTE) + BACKTICK_QUOTE;
-                }
-
-                if (actualQuoteType !== QuoteType.Backtick) {
-                // eslint-disable-next-line max-len
-                    return BACKTICK_QUOTE
-                        + QuoteUtils.escapeUnescapedOccurrences(
-                            QuoteUtils.unescapeSingleEscapedOccurrences(string.slice(1, -1), SINGLE_QUOTE),
-                            BACKTICK_QUOTE,
-                        ) + BACKTICK_QUOTE;
-                }
-
-                return string;
-
-            default:
-                return string;
+        if (actualQuoteType === quoteType) {
+            return string;
         }
+
+        if (quoteType === QuoteType.None) {
+            return QuoteUtils.escapeUnescapedOccurrences(string.slice(1, -1), QUOTE_BY_TYPE[actualQuoteType]);
+        }
+
+        return QuoteUtils.quoteAndEscape(QuoteUtils.removeQuotesAndUnescape(string), quoteType);
+    }
+
+    /**
+     * Encloses a string in quotes and escapes the quotes in it, like transforming
+     * `abc'def` to `'abc\'def'`. The string can have quotes at its ends.
+     *
+     * @param string Input string.
+     * @param quoteType Quote type.
+     *
+     * @returns String in quotes, or the same string if the quote type is unknown.
+     *
+     * @note `removeQuotesAndUnescape()` gives the same string again, unless an odd
+     * number of backslashes stands before a quote of this type. With an odd number
+     * of backslashes at the end, the parser takes the closing quote for an escaped
+     * one. So quotes cannot enclose such strings.
+     */
+    public static quoteAndEscape(string: string, quoteType: QuoteType): string {
+        const quote = QUOTE_BY_TYPE[quoteType] ?? EMPTY;
+
+        return quote + QuoteUtils.escapeUnescapedOccurrences(string, quote) + quote;
     }
 
     /**
@@ -251,28 +242,9 @@ export class QuoteUtils {
     public static removeQuotesAndUnescape(string: string): string {
         const quoteType = QuoteUtils.getStringQuoteType(string);
 
-        switch (quoteType) {
-            case QuoteType.Single:
-                return QuoteUtils.unescapeSingleEscapedOccurrences(
-                    string.slice(1, -1),
-                    SINGLE_QUOTE,
-                );
-
-            case QuoteType.Double:
-                return QuoteUtils.unescapeSingleEscapedOccurrences(
-                    string.slice(1, -1),
-                    DOUBLE_QUOTE,
-                );
-
-            case QuoteType.Backtick:
-                return QuoteUtils.unescapeSingleEscapedOccurrences(
-                    string.slice(1, -1),
-                    BACKTICK_QUOTE,
-                );
-
-            default:
-                return string;
-        }
+        return quoteType === QuoteType.None
+            ? string
+            : QuoteUtils.unescapeSingleEscapedOccurrences(string.slice(1, -1), QUOTE_BY_TYPE[quoteType]);
     }
 
     /**
@@ -375,6 +347,8 @@ export class QuoteUtils {
         ]);
         const nestingBlockStack: string[] = [];
         const buffer: string[] = [];
+        // Whether only white space stands between the last opening character and the current one
+        let isArgumentStart = false;
 
         for (let i = 0; i < selector.length; i += 1) {
             const char = selector[i];
@@ -424,30 +398,36 @@ export class QuoteUtils {
                     continue;
                 }
 
+                // An escaped backslash does not escape the next character
+                if (char === ESCAPE_CHARACTER && selector[i + 1] === ESCAPE_CHARACTER) {
+                    buffer.push(char);
+                    i += 1;
+                }
+
                 // Normal character inside of attribute selector's value
                 buffer.push(char);
                 continue;
             }
 
-            // Handle entering nesting blocks
-            if (
-                nestingBlockPairs.has(char)
-                && selector[i - 1] !== ESCAPE_CHARACTER
-            ) {
-                nestingBlockStack.push(nestingBlockPairs.get(char)!);
-                buffer.push(char);
-                continue;
-            }
+            const closingChar = nestingBlockStack[nestingBlockStack.length - 1];
+            const isClosing = char === closingChar;
+            // In parentheses, a quote opens a string only at the start of the argument,
+            // so the one in `:contains(it's)` is a plain character
+            const isPlainQuote = closingChar === CLOSE_PARENTHESIS && QUOTE_SET.has(char) && !isArgumentStart;
+            isArgumentStart &&= char.trim() === EMPTY;
 
-            // Handle exiting nesting blocks
+            // The closing character comes first, because a quote is also an
+            // opening character. In quotes, no other character opens anything
             if (
-                nestingBlockStack.length > 0
-                && char === nestingBlockStack[nestingBlockStack.length - 1]
-                && selector[i - 1] !== ESCAPE_CHARACTER
+                (isClosing || (nestingBlockPairs.has(char) && !QUOTE_SET.has(closingChar) && !isPlainQuote))
+                && countBackslashesBefore(selector, i, 0) % 2 === 0
             ) {
-                nestingBlockStack.pop();
-                buffer.push(char);
-                continue;
+                if (isClosing) {
+                    nestingBlockStack.pop();
+                } else {
+                    nestingBlockStack.push(nestingBlockPairs.get(char)!);
+                    isArgumentStart = true;
+                }
             }
 
             // Normal character
@@ -456,4 +436,31 @@ export class QuoteUtils {
 
         return buffer.join(EMPTY);
     }
+}
+
+/**
+ * Determines the quote type of a raw scriptlet parameter.
+ *
+ * The products read a parameter as quoted only if the closing quote is its last
+ * character. So `'\'`, where the closing quote is escaped, and `'a'b'` are texts
+ * without quotes, and their quotes belong to the value.
+ *
+ * @param raw Raw parameter text.
+ *
+ * @returns Quote type, or `QuoteType.None` if the parameter is not quoted.
+ */
+export function getParameterQuoteType(raw: string): QuoteType {
+    const quoteType = QuoteUtils.getStringQuoteType(raw);
+    if (quoteType === QuoteType.None) {
+        return QuoteType.None;
+    }
+
+    // Find the first quote that is not escaped. The search goes from quote to
+    // quote, because this function runs for every parameter
+    let end = raw.indexOf(raw[0], 1);
+    while (countBackslashesBefore(raw, end, 1) % 2 !== 0) {
+        end = raw.indexOf(raw[0], end + 1);
+    }
+
+    return end === raw.length - 1 ? quoteType : QuoteType.None;
 }

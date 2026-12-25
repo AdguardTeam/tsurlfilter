@@ -22,9 +22,6 @@
             "ADG_SCRIPTLET_MASK": {
                 "kind": "string"
             },
-            "AGLINT_COMMAND_PREFIX": {
-                "kind": "string"
-            },
             "AGTREE_VERSION": {
                 "kind": "string"
             },
@@ -101,7 +98,6 @@
                 "keys": [
                     "AgentCommentRule",
                     "CommentRule",
-                    "ConfigCommentRule",
                     "HintCommentRule",
                     "MetadataCommentRule",
                     "PreProcessorCommentRule"
@@ -352,7 +348,6 @@
                     "AttributeSelector",
                     "ClassSelector",
                     "ComplexSelector",
-                    "ConfigNode",
                     "CssAtRule",
                     "CssAtRulePrelude",
                     "CssBlock",
@@ -511,6 +506,7 @@
                     "escapeUnescapedOccurrences",
                     "getStringQuoteType",
                     "processAttributeDoubleQuotes",
+                    "quoteAndEscape",
                     "quoteAndJoinStrings",
                     "removeQuotes",
                     "removeQuotesAndUnescape",
@@ -911,10 +907,8 @@
                     "1",
                     "2",
                     "3",
-                    "4",
                     "5",
                     "Agent",
-                    "Config",
                     "Hint",
                     "Metadata",
                     "Preprocessor",
@@ -1405,9 +1399,6 @@
             "ADG_SCRIPTLET_MASK": {
                 "kind": "string"
             },
-            "AGLINT_COMMAND_PREFIX": {
-                "kind": "string"
-            },
             "AdblockSyntax": {
                 "kind": "object",
                 "keys": [
@@ -1504,6 +1495,7 @@
                     "escapeUnescapedOccurrences",
                     "getStringQuoteType",
                     "processAttributeDoubleQuotes",
+                    "quoteAndEscape",
                     "quoteAndJoinStrings",
                     "removeQuotes",
                     "removeQuotesAndUnescape",
@@ -1566,9 +1558,6 @@
                 "kind": "function"
             },
             "cloneCommentRule": {
-                "kind": "function"
-            },
-            "cloneConfigCommentRule": {
                 "kind": "function"
             },
             "cloneCssAtRule": {
@@ -1726,7 +1715,6 @@
             "ADBLOCK_WILDCARD": "const",
             "ADBLOCK_WILDCARD_REGEX": "const",
             "ADG_SCRIPTLET_MASK": "const",
-            "AGLINT_COMMAND_PREFIX": "const",
             "AGTREE_VERSION": "const",
             "AdblockProduct": "const+type",
             "AdblockSyntax": "const+type",
@@ -1755,7 +1743,6 @@
             "CommentRule": "interface",
             "CommentRuleType": "const+type",
             "ComplexSelector": "interface",
-            "ConfigCommentRule": "interface",
             "ConversionSourceMap": "type",
             "CosmeticRule": "interface",
             "CosmeticRuleDataReader": "class",
@@ -1998,7 +1985,6 @@
             "ADBLOCK_WILDCARD": "const",
             "ADBLOCK_WILDCARD_REGEX": "const",
             "ADG_SCRIPTLET_MASK": "const",
-            "AGLINT_COMMAND_PREFIX": "const",
             "AdblockSyntax": "const+type",
             "COMMA": "const",
             "COMMA_DOMAIN_LIST_SEPARATOR": "const",
@@ -2036,7 +2022,6 @@
             "cloneAgentCommentRule": "function",
             "cloneAppList": "function",
             "cloneCommentRule": "function",
-            "cloneConfigCommentRule": "function",
             "cloneCssAtRule": "function",
             "cloneCssAtRulePrelude": "function",
             "cloneCssBlock": "function",

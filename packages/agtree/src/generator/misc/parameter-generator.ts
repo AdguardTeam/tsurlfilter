@@ -7,18 +7,8 @@
 
 import type { Parameter } from '../../nodes';
 import { QuoteUtils } from '../../utils';
-import { BACKTICK_QUOTE, DOUBLE_QUOTE, SINGLE_QUOTE } from '../../utils/constants';
-import { QuoteType } from '../../utils/quotes';
+import { getParameterQuoteType, QuoteType } from '../../utils/quotes';
 import { BaseGenerator } from '../base-generator';
-
-/**
- * Maps a bounding {@link QuoteType} to its quote character.
- */
-const QUOTE_CHAR_BY_TYPE: Partial<Record<QuoteType, string>> = {
-    [QuoteType.Single]: SINGLE_QUOTE,
-    [QuoteType.Double]: DOUBLE_QUOTE,
-    [QuoteType.Backtick]: BACKTICK_QUOTE,
-};
 
 /**
  * Parameter generator.
@@ -34,18 +24,11 @@ export class ParameterGenerator extends BaseGenerator {
      * @returns String representation of the parameter.
      */
     public static generate(node: Parameter): string {
-        const quoteChar = QUOTE_CHAR_BY_TYPE[node.quoteType];
-
-        // No (or unknown) bounding quote: emit the clean value verbatim.
-        if (quoteChar === undefined) {
-            return node.value;
-        }
-
         // `Parameter.value` is already unquoted and unescaped, so escape the
         // selected delimiter and wrap unconditionally instead of letting
         // `setStringQuoteType` guess whether the content is already quoted —
         // that would strip legitimate outer quote characters from the value.
-        return quoteChar + QuoteUtils.escapeUnescapedOccurrences(node.value, quoteChar) + quoteChar;
+        return QuoteUtils.quoteAndEscape(node.value, node.quoteType);
     }
 
     /**
@@ -60,17 +43,11 @@ export class ParameterGenerator extends BaseGenerator {
      * @returns Canonical string representation of the parameter.
      */
     public static generateFromRaw(raw: string): string {
-        const quoteType = QuoteUtils.getStringQuoteType(raw);
+        const quoteType = getParameterQuoteType(raw);
         if (quoteType === QuoteType.None) {
             return raw;
         }
 
-        const quoteChar = QUOTE_CHAR_BY_TYPE[quoteType];
-        if (quoteChar === undefined) {
-            return raw;
-        }
-
-        const value = QuoteUtils.removeQuotesAndUnescape(raw);
-        return quoteChar + QuoteUtils.escapeUnescapedOccurrences(value, quoteChar) + quoteChar;
+        return QuoteUtils.quoteAndEscape(QuoteUtils.removeQuotesAndUnescape(raw), quoteType);
     }
 }

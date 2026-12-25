@@ -1153,8 +1153,6 @@ export const CONSTRUCTS: readonly Construct[] = [
             '! Redirect: http://example.com/list.txt',
         ],
         type: 'MetadataCommentRule',
-        gap: '`! Redirect:` is a plain CommentRule (fixed header list)',
-        disp: 'supported-defective',
     },
     {
         id: 'CMT-04',
@@ -1251,8 +1249,6 @@ export const CONSTRUCTS: readonly Construct[] = [
         resp: 'syntax',
         ex: ['!# if (adguard)'],
         type: 'CommentRule',
-        gap: 'parsed as directive and regenerated as `!#if`',
-        disp: 'supported-defective',
     },
     {
         id: 'PRE-05',
@@ -1288,8 +1284,6 @@ export const CONSTRUCTS: readonly Construct[] = [
         resp: 'syntax',
         ex: ['!#-----------'],
         type: 'CommentRule',
-        gap: 'become directives',
-        disp: 'supported-defective',
     },
 
     // ============================================================== hints
@@ -1319,8 +1313,6 @@ export const CONSTRUCTS: readonly Construct[] = [
         ],
         type: 'HintCommentRule',
         val: 'platform names not validated',
-        gap: '`PLATFORM()` regenerates as `PLATFORM`; `!+ any words` is a hint list',
-        disp: 'supported-defective',
     },
 
     // ============================================================== list level

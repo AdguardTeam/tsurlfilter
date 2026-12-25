@@ -154,10 +154,10 @@ describe('logical expression parsing', () => {
 
         test.each<[string, string, number, number]>([
             // Unbalanced parentheses
-            ['(adguard', MISSING_PARENTHESIS, 8, 9],
-            ['(a', MISSING_PARENTHESIS, 2, 3],
-            ['((a)', MISSING_PARENTHESIS, 4, 5],
-            ['(a||b&&c', MISSING_PARENTHESIS, 8, 9],
+            ['(adguard', MISSING_PARENTHESIS, 8, 8],
+            ['(a', MISSING_PARENTHESIS, 2, 2],
+            ['((a)', MISSING_PARENTHESIS, 4, 4],
+            ['(a||b&&c', MISSING_PARENTHESIS, 8, 8],
             ['a)', UNEXPECTED_TOKEN, 1, 2],
             ['(a))', UNEXPECTED_TOKEN, 3, 4],
             // Operators without a left operand
@@ -261,7 +261,7 @@ describe('logical expression generation', () => {
         expect(LogicalExpressionGenerator.generate(parseLogicalComponent(input))).toBe(expected);
     });
 
-    test('removes the space between the marker and the name of a directive', () => {
-        expect(RuleGenerator.generate(createAstParser().parse('!# if (adguard)'))).toBe('!#if (adguard)');
+    test('adds a space between the name of a directive and its condition', () => {
+        expect(RuleGenerator.generate(createAstParser().parse('!#if(adguard)'))).toBe('!#if (adguard)');
     });
 });

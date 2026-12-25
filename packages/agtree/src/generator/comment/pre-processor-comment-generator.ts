@@ -46,7 +46,7 @@ export class PreProcessorCommentGenerator extends BaseGenerator {
                 result += ValueGenerator.generate(node.params);
             } else if (node.params.type === 'ParameterList') {
                 result += OPEN_PARENTHESIS;
-                result += ParameterListGenerator.generate(node.params, COMMA, allowSpaceBetweenParams);
+                result += ParameterListGenerator.generate(node.params, COMMA, allowSpaceBetweenParams, true);
                 result += CLOSE_PARENTHESIS;
             } else {
                 result += LogicalExpressionGenerator.generate(node.params);

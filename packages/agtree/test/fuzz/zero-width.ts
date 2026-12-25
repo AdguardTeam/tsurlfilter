@@ -15,6 +15,7 @@ import {
     parseSelectorComponent,
     parseSpecializedRule,
     parseStealthComponent,
+    scriptletComponentSource,
 } from '../helpers/parse';
 import { InvariantChecker, type Violation } from '../invariants/invariants';
 import { ViolationCounts } from '../invariants/violation-counts';
@@ -53,6 +54,11 @@ interface ZeroWidthCheck {
      * Whether returned locations cover the empty source.
      */
     locations: boolean;
+
+    /**
+     * Text that error ranges refer to. Empty by default.
+     */
+    errorSource?: string;
 }
 
 /**
@@ -87,7 +93,12 @@ const COMPONENT_CHECKS: ZeroWidthCheck[] = [
     { name: 'logical', call: () => parseLogicalComponent(''), locations: false },
     ...Object.values(ParameterComponentDialect).flatMap((dialect): ZeroWidthCheck[] => [
         { name: `parameters-${dialect}`, call: () => parseParameterComponent('', dialect), locations: false },
-        { name: `scriptlet-${dialect}`, call: () => parseScriptletComponent('', dialect), locations: false },
+        {
+            name: `scriptlet-${dialect}`,
+            call: () => parseScriptletComponent('', dialect),
+            locations: false,
+            errorSource: scriptletComponentSource('', dialect),
+        },
     ]),
 ];
 
@@ -147,7 +158,7 @@ function captureZeroWidth(call: () => unknown): ZeroWidthCapture {
 function checkComponent(check: ZeroWidthCheck, observe?: SafetyCaseObserver): Violation[] {
     const captured = captureZeroWidth(check.call);
     const violations = captured.outcome.error
-        ? InvariantChecker.checkError(captured.thrown, '')
+        ? InvariantChecker.checkError(captured.thrown, check.errorSource ?? '')
         : InvariantChecker.checkTree(captured.value, { source: '', locations: check.locations });
     observe?.({
         id: `zero-width:${check.name}`,

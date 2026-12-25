@@ -3,7 +3,6 @@ import { type AnyCommentRule, CommentRuleType } from '../../nodes';
 import { BaseGenerator } from '../base-generator';
 
 import { AgentCommentGenerator } from './agent-comment-generator';
-import { ConfigCommentGenerator } from './config-comment-generator';
 import { HintCommentGenerator } from './hint-comment-generator';
 import { MetadataCommentGenerator } from './metadata-comment-generator';
 import { PreProcessorCommentGenerator } from './pre-processor-comment-generator';
@@ -33,9 +32,6 @@ export class CommentRuleGenerator extends BaseGenerator {
 
             case CommentRuleType.MetadataCommentRule:
                 return MetadataCommentGenerator.generate(node);
-
-            case CommentRuleType.ConfigCommentRule:
-                return ConfigCommentGenerator.generate(node);
 
             case CommentRuleType.CommentRule:
                 return SimpleCommentGenerator.generate(node);

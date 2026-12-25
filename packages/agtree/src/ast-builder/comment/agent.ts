@@ -17,11 +17,11 @@ import {
     AGENT_FIELD_END,
     AGENT_FIELD_START,
     AGENT_RECORD_STRIDE,
-    AGENT_VERSION_PATTERN,
     CM_AGENT_COUNT_OFFSET,
     CM_AGENT_RECORDS_OFFSET,
     MAX_AGENT_COUNT,
 } from '../../parser/comment/agent';
+import { isAgentVersion } from '../../parser/comment/agent-version';
 import { CHAR_SPACE, CHAR_TAB } from '../../tokenizer/char-codes';
 import { SYNTAX_ALL } from '../../utils/syntax-flags';
 import { ValueAstBuilder } from '../misc/value';
@@ -72,7 +72,7 @@ export class AgentCommentAstBuilder {
             wordStart -= 1;
         }
 
-        if (AGENT_VERSION_PATTERN.test(source.slice(wordStart, end))) {
+        if (isAgentVersion(source, wordStart, end)) {
             versionStart = wordStart;
             nameEnd = wordStart;
             while (

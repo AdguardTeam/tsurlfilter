@@ -17,6 +17,7 @@ import {
     PL_PARAM_START,
     PL_STRIDE,
 } from '../../parser/misc/parameter-list';
+import { COMMA } from '../../utils/constants';
 import { QuoteType, QuoteUtils } from '../../utils/quotes';
 
 /**
@@ -86,7 +87,7 @@ export class ParameterListAstBuilder {
 
                 // Unescape separator characters if transform flag is set
                 if (needsTransform) {
-                    value = this.unescapeSeparator(value);
+                    value = QuoteUtils.unescapeSingleEscapedOccurrences(value, COMMA);
                 }
 
                 const node: Parameter = {
@@ -102,51 +103,6 @@ export class ParameterListAstBuilder {
                 }
 
                 result.children.push(node);
-            }
-        }
-
-        return result;
-    }
-
-    /**
-     * Unescapes separator characters in a parameter value.
-     *
-     * Handles arbitrary sequences of backslashes before a comma using parity:
-     * - Odd number of consecutive backslashes before `,` → the last one is an escape;
-     *   strip it and keep the literal `,` (e.g. `\,` → `,`, `\\\,` → `\\,`).
-     * - Even number → all backslashes are literal pairs; the `,` is not escaped
-     *   (this case should not appear in practice because a real separator would
-     *   have been split off by the parser, but the function handles it safely).
-     *
-     * This matches the behaviour of `ArglistParser.normalizeArg` from uBlock Origin.
-     *
-     * @param value Parameter value string (raw source text, may contain `\,` sequences).
-     *
-     * @returns Value with backslash-escaped commas unescaped.
-     */
-    private static unescapeSeparator(value: string): string {
-        let result = '';
-
-        for (let i = 0; i < value.length; i += 1) {
-            const ch = value[i];
-
-            if (ch !== ',') {
-                result += ch;
-            } else {
-                // Count consecutive backslashes at the trailing end of the
-                // accumulated result.  Odd count → the last backslash is the
-                // escape character for this comma: strip it.
-                let bsCount = 0;
-
-                while (bsCount < result.length && result[result.length - 1 - bsCount] === '\\') {
-                    bsCount += 1;
-                }
-
-                if (bsCount % 2 === 1) {
-                    result = result.slice(0, -1);
-                }
-
-                result += ch;
             }
         }
 

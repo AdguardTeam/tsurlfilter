@@ -26,7 +26,7 @@ import { AbpSnippetInjectionBodyCommon } from '../../common/abp-snippet-injectio
 import { UboPseudoName } from '../../common/ubo-selector-common';
 import { AdblockSyntaxError } from '../../errors/adblock-syntax-error';
 import { REGION_SCRIPTLET_BODY } from '../../errors/capacity-overflow-error';
-import { CHAR_BACKSLASH } from '../../tokenizer/char-codes';
+import { CHAR_BACKSLASH, CHAR_SPACE, CHAR_TAB } from '../../tokenizer/char-codes';
 import { TokenType } from '../../tokenizer/token-types';
 import {
     ADG_SCRIPTLET_MASK,
@@ -35,7 +35,7 @@ import {
     UBO_SCRIPTLET_MASK,
     UBO_SCRIPTLET_MASK_LEGACY,
 } from '../../utils/constants';
-import { isRegexPattern } from '../../utils/regex-pattern';
+import { isRegexPatternWithFlags } from '../../utils/regex-pattern';
 import type { ParserContext } from '../context';
 import {
     CTX_STATUS_HARD_CAP,
@@ -476,7 +476,7 @@ export class ScriptletBodyParser implements CosmeticBodyParser {
             return false;
         }
 
-        if (!growCtxRegion(ctx, REGION_SCRIPTLET_BODY, Math.max(ctx.maxScriptletBody * 2, usedSlots + 4))) {
+        if (!growCtxRegion(ctx, REGION_SCRIPTLET_BODY, usedSlots + 4)) {
             ctx.overflowRegion = REGION_SCRIPTLET_BODY;
             ctx.status = CTX_STATUS_HARD_CAP;
             return false;
@@ -624,7 +624,7 @@ export class ScriptletBodyParser implements CosmeticBodyParser {
         valueEnd: number,
     ): void {
         const { types, source, ends } = ctx;
-        const isRegex = isRegexPattern(source, tokenStart(ctx, startTi), valueEnd);
+        const isRegex = isRegexPatternWithFlags(source, tokenStart(ctx, startTi), valueEnd);
         let isInClass = false;
         let depth = 0;
 
@@ -708,43 +708,29 @@ export class ScriptletBodyParser implements CosmeticBodyParser {
                     ti += 1;
                 }
 
-                if (closeQuoteTi >= 0) {
-                    // Found closing quote — check what follows
-                    const afterTi = skipWs(ctx, closeQuoteTi + 1, endTi);
+                const afterTi = closeQuoteTi === -1 ? -1 : skipWs(ctx, closeQuoteTi + 1, endTi);
 
-                    if (afterTi >= endTi || types[afterTi] === TokenType.Comma) {
-                        paramEndOffset = ends[closeQuoteTi];
-                        ti = afterTi;
-                        if (ti < endTi && types[ti] === TokenType.Comma) {
-                            ti += 1; // eat comma
-                            // Trailing comma → extra null
-                            if (skipWs(ctx, ti, endTi) >= endTi) {
-                                extraNull = true;
-                            }
-                        }
-                    } else {
-                        // Quote is not a proper delimiter — search for comma from opening quote
-                        let commaTi = quoteTi;
-                        while (commaTi < endTi && types[commaTi] !== TokenType.Comma) {
-                            commaTi += 1;
-                        }
-                        if (commaTi < endTi) {
-                            // Trim trailing whitespace before comma
-                            const trimTi = skipWsBack(ctx, commaTi - 1, quoteTi + 1);
-                            paramEndOffset = ends[trimTi];
-                            ti = commaTi + 1;
-                        } else {
-                            // No comma found — param extends to end
-                            const trimTi = skipWsBack(ctx, endTi - 1, quoteTi + 1);
-                            paramEndOffset = ends[trimTi];
-                            ti = endTi;
+                if (closeQuoteTi !== -1 && (afterTi >= endTi || types[afterTi] === TokenType.Comma)) {
+                    paramEndOffset = ends[closeQuoteTi];
+                    ti = afterTi;
+                    if (ti < endTi) {
+                        ti += 1; // eat comma
+                        // Trailing comma → extra null
+                        if (skipWs(ctx, ti, endTi) >= endTi) {
+                            extraNull = true;
                         }
                     }
                 } else {
-                    // No closing quote — param extends to end
-                    const trimTi = skipWsBack(ctx, endTi - 1, quoteTi + 1);
-                    paramEndOffset = ends[trimTi];
-                    ti = endTi;
+                    // The quote is a character of an unquoted parameter — search
+                    // for the comma from it
+                    let commaTi = quoteTi;
+                    while (commaTi < endTi && types[commaTi] !== TokenType.Comma) {
+                        commaTi += 1;
+                    }
+                    paramEndOffset = ends[skipWsBack(ctx, commaTi - 1, quoteTi + 1)];
+                    ti = commaTi + 1;
+                    // Trailing comma → extra null
+                    extraNull = commaTi < endTi && skipWs(ctx, ti, endTi) >= endTi;
                 }
             } else {
                 // Unquoted parameter — find next unescaped comma
@@ -779,6 +765,13 @@ export class ScriptletBodyParser implements CosmeticBodyParser {
             }
 
             paramEndOffset = Math.min(paramEndOffset, endOffset);
+
+            // White space after a backslash is a part of its token, but it does
+            // not belong to the parameter either
+            const lastCode = ctx.source.charCodeAt(paramEndOffset - 1);
+            if (paramStartOffset < paramEndOffset && (lastCode === CHAR_SPACE || lastCode === CHAR_TAB)) {
+                paramEndOffset -= 1;
+            }
 
             if (!ScriptletBodyParser.ensureParameterSlots(ctx, di - base)) {
                 ctx.data[paramCountSlot] = paramCount;
@@ -848,7 +841,7 @@ export class ScriptletBodyParser implements CosmeticBodyParser {
             const callStartTi = ti;
 
             // Find next unescaped semicolon outside strings/regexes
-            const semiTi = ScriptletBodyParser.findUnescapedSemicolonOutsideStrings(ctx, ti, bodyEndTi);
+            const semiTi = ScriptletBodyParser.findTokenOutsideLiterals(ctx, ti, bodyEndTi, TokenType.Semicolon);
             const callEndTi = semiTi === -1 ? bodyEndTi : semiTi;
 
             if (callEndTi === callStartTi) {
@@ -889,19 +882,21 @@ export class ScriptletBodyParser implements CosmeticBodyParser {
     }
 
     /**
-     * Find next unescaped semicolon that is not inside a string or regex
-     * literal, using token types.
+     * Finds the next unescaped token of a type outside of the string and regexp
+     * literals.
      *
      * @param ctx Parser context.
      * @param startTi Start token index.
      * @param endTi End token index (exclusive).
+     * @param searchedType Type of the token.
      *
-     * @returns Token index of the semicolon, or -1 if not found.
+     * @returns Token index, or -1 if not found.
      */
-    private static findUnescapedSemicolonOutsideStrings(
+    private static findTokenOutsideLiterals(
         ctx: ParserContext,
         startTi: number,
         endTi: number,
+        searchedType: TokenType.Semicolon | TokenType.Whitespace,
     ): number {
         const { types } = ctx;
         let ti = startTi;
@@ -914,7 +909,7 @@ export class ScriptletBodyParser implements CosmeticBodyParser {
                 continue;
             }
 
-            if (tt === TokenType.Semicolon) {
+            if (tt === searchedType) {
                 return ti;
             }
 
@@ -995,7 +990,7 @@ export class ScriptletBodyParser implements CosmeticBodyParser {
             const paramStartOffset = tokenStart(ctx, ti);
 
             // Find next unescaped space outside strings
-            const sepTi = ScriptletBodyParser.findUnescapedSpaceOutsideStrings(ctx, ti, endTi);
+            const sepTi = ScriptletBodyParser.findTokenOutsideLiterals(ctx, ti, endTi, TokenType.Whitespace);
             const paramEndTi = sepTi === -1 ? endTi : sepTi;
 
             // Trim trailing whitespace from param
@@ -1043,74 +1038,5 @@ export class ScriptletBodyParser implements CosmeticBodyParser {
     private static isEscapedSlash(ctx: ParserContext, ti: number): boolean {
         const slashStart = ctx.ends[ti] - 1;
         return slashStart > 0 && ctx.source.charCodeAt(slashStart - 1) === CHAR_BACKSLASH;
-    }
-
-    /**
-     * Find next unescaped whitespace token that is not inside a string or
-     * regex literal, using token types.
-     *
-     * @param ctx Parser context.
-     * @param startTi Start token index.
-     * @param endTi End token index (exclusive).
-     *
-     * @returns Token index of the whitespace token, or -1 if not found.
-     */
-    private static findUnescapedSpaceOutsideStrings(
-        ctx: ParserContext,
-        startTi: number,
-        endTi: number,
-    ): number {
-        const { types } = ctx;
-        let ti = startTi;
-
-        while (ti < endTi) {
-            const tt = types[ti];
-
-            if (tt === TokenType.Escaped) {
-                ti += 1;
-                continue;
-            }
-
-            if (tt === TokenType.Whitespace) {
-                return ti;
-            }
-
-            if (tt === TokenType.Apostrophe || tt === TokenType.Quote || tt === TokenType.Backtick) {
-                const quoteType = tt;
-                ti += 1;
-                while (ti < endTi) {
-                    if (types[ti] === TokenType.Escaped) {
-                        ti += 1;
-                        continue;
-                    }
-                    if (types[ti] === quoteType) {
-                        break;
-                    }
-                    ti += 1;
-                }
-                ti += 1;
-                continue;
-            }
-
-            if (tt === TokenType.Slash) {
-                ti += 1;
-                while (ti < endTi) {
-                    if (types[ti] === TokenType.Escaped) {
-                        ti += 1;
-                        continue;
-                    }
-                    if (types[ti] === TokenType.Slash && !ScriptletBodyParser.isEscapedSlash(ctx, ti)) {
-                        break;
-                    }
-                    ti += 1;
-                }
-                ti += 1;
-                continue;
-            }
-
-            ti += 1;
-        }
-
-        return -1;
     }
 }

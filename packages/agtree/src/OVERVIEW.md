@@ -20,10 +20,9 @@ source string
 
 All three stages share the same pre-allocated buffers that are reused across
 calls. The only heap allocations that happen are in the final AST builder
-stage, when AST objects and their `value` strings are created. The one
-exception is `collectRegexValueRegions()`, which allocates a small region
-array while structurally parsing a network rule that carries a `=/…/` regex
-value.
+stage, when AST objects and their `value` strings are created. A few structural
+parsers also create small helper values that do not become a part of the AST,
+e.g. a view of the buffer or a short array.
 
 > The v5 pipeline API is documented in the [package README](../README.md#quick-start).
 
@@ -338,15 +337,15 @@ contributors **must** follow all of them when adding or modifying parsers.
    generic error is thrown.
 
 3. **No static singletons for pipeline parsers.**
-   Classes that own a `Tokenizer` and `ParserContext` (`RuleParserPipeline`,
-   `NetworkRuleParser`, `SelectorListParser`, `DeclarationListParser`,
-   `CssRuleParser`) MUST be instance-based. Static `readonly tokenizer` /
+   Classes that own a `Tokenizer` and `ParserContext`, such as
+   `RuleParserPipeline`, MUST be instance-based. Static `readonly tokenizer` /
    `readonly ctx` fields are forbidden on these classes.
 
 4. **Capacity overflow signals via `ctx.status`, not exceptions.**
    When the number of records exceeds the allocated capacity (e.g., too many
    domains or modifiers), structural parsers call `growCtxRegion(ctx, region,
-   newCap)` if `ctx.grow` is `true`. On success parsing continues normally. If
+   needed)` if `ctx.grow` is `true`, where `needed` is the number of the needed
+   records or slots. On success parsing continues normally. If
    growth is disabled or the hard cap is reached, set `ctx.status = 1` or `2`
    (respectively) and return immediately. Pipeline parsers inspect `ctx.status`
    after each structural parse and throw accordingly — `CapacityOverflowError`
@@ -358,16 +357,16 @@ contributors **must** follow all of them when adding or modifying parsers.
 
 6. **Structural parsers and pipeline parsers both use `parse()` / `parseRange()`.**
    - Structural parsers (in `src/parser/`): `static parse(ctx, startTi?,
-     endTi?, dataOffset?)` — writes to `ctx.data`; the only allocation is
-     `collectRegexValueRegions()` for a network rule with a `=/…/` value.
+     endTi?, dataOffset?)` — writes to `ctx.data`.
    - Pipeline parsers (in `src/ast-builder/`): `parse(source, options?)` and
      `parseRange(ctx, startTi, endTi, dataOffset, options?)`.
 
-7. **Every structural parser exposes `MIN_DATA_SLOTS`.**
+7. **Structural parsers have a `MIN_DATA_SLOTS`.**
    `public static readonly MIN_DATA_SLOTS: number` — the minimum
    `ctx.data.length` needed to call `parse()` with the default capacity.
    Callers use this constant when pre-sizing a shared buffer for sub-range
-   composition.
+   composition. The parsers of the single kinds of comments share
+   `CM_COMMENT_MIN_DATA_SLOTS`.
 
 ---
 
@@ -463,8 +462,7 @@ const ast: SelectorList = selectorParser.parseRange(ctx, startTi, endTi, 0, opti
 ### `parse(ctx, startTi?, endTi?, dataOffset?, ...)` — structural parser signature
 
 ```typescript
-// Structural parser — writes integer offsets to ctx.data; only
-// collectRegexValueRegions() allocates, for a =/…/ value
+// Structural parser — writes integer offsets to ctx.data
 NetworkRuleParser.parse(ctx);                             // full range
 NetworkRuleParser.parse(ctx, 3, 15, 0);                   // sub-range
 ```
@@ -492,20 +490,21 @@ Offset   Size    Region
 0        7       Rule header. Network rules use 5 slots (NR_*); cosmetic
                  rules use all 7 (CR_*). Slots 5-6 hold the rest of the CR
                  header for cosmetic rules.
-7        448     Modifier records (64 × stride 7 — the region is sized for
-                 the largest, uBO, stride; network and AdGuard records use
+7        476     Modifier records (28 reserved slots for four uBO records +
+                 64 × stride 7 — the region is sized for the largest, uBO,
+                 stride; network and AdGuard records use
                  stride 5). Network records start at slot 5. uBO modifier
                  records for element-hiding rules occupy [7..34] (4 × 7).
-455      384     Domain records (128 × stride 3), after `DATA_HEADER_SIZE`
-                 (7) + 64 × 7.
-839      128     Scriptlet body data
+483      384     Domain records (128 × stride 3), after `DATA_HEADER_SIZE`
+                 (7 + 28) + 64 × 7.
+867      128     Scriptlet body data
 ──────────────────────────────────────────────────────────────────────
-967      —       Base length (7 + 64 × 7 + 128 × 3 + 128)
-967      730     Selector-list region (2 + 8 × 3 + 64 × 11), at the END of
+995      —       Base length (7 + 28 + 64 × 7 + 128 × 3 + 128)
+995      730     Selector-list region (2 + 8 × 3 + 64 × 11), at the END of
                  the buffer so a long selector cannot overwrite domains or a
                  `[$…]` modifier list.
 ──────────────────────────────────────────────────────────────────────
-Total    1697    967 + 730 (`SL_MIN_DATA_SLOTS`)
+Total    1725    995 + 730 (`SL_MIN_DATA_SLOTS`)
 ```
 
 `growCtxRegion()` reallocates the whole buffer, preserves the part before a
@@ -531,7 +530,8 @@ and `STRIDE` is the number of slots per record.
 
 ### `MIN_DATA_SLOTS` convention
 
-Every structural parser class exposes:
+A structural parser class exposes this constant. The parsers of the single
+kinds of comments share `CM_COMMENT_MIN_DATA_SLOTS` instead.
 
 ```typescript
 public static readonly MIN_DATA_SLOTS: number;

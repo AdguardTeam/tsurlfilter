@@ -47,6 +47,8 @@ describe('rule separator', () => {
         [String.raw`[$app=\]app]example.com##.ad`, '##', 23],
         ['[$path=/page]##.ad[href="/a]"]', '##', 13],
         ['[$path=/[[]/]example.com##.ad', '##', 24],
+        // An escaped bracket is a plain character of the regexp
+        [String.raw`[$domain=/a\\\[/]##.ad:contains(/]/)`, '##', 17],
         // A failed search does not change how the later values are read
         ['[$path=/[/],domain=/[/]]example.com##.ad', '##', 35],
         ['[$path=/a[/]x|/a[/]x/]example.com##.ad', '##', 33],

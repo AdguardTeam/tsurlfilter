@@ -119,8 +119,7 @@ export class ModifierListParser implements StructuralParser {
                     ctx.status = CTX_STATUS_OVERFLOW;
                     break;
                 }
-                const requested = Math.max(modCount + 1, maxMods * 2);
-                if (!growCtxRegion(ctx, REGION_MODIFIERS, requested, headerOffset)) {
+                if (!growCtxRegion(ctx, REGION_MODIFIERS, modCount + 1, headerOffset)) {
                     ctx.overflowRegion = REGION_MODIFIERS;
                     ctx.status = CTX_STATUS_HARD_CAP;
                     break;

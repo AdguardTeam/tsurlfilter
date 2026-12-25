@@ -15481,7 +15481,7 @@ const cases: Case[] = [
             args: ['log', 'abc'],
             domains: ['example.com'],
         },
-        factsKnown: KnownIssue.LibraryDefect,
+        factsKnown: KnownIssue.V6Architecture,
         dialects: {
             adguard: {
                 error: {
@@ -15581,8 +15581,6 @@ const cases: Case[] = [
             type: 'MetadataCommentRule',
             syntax: 'Common',
         },
-        factsKnown: KnownIssue.LibraryDefect,
-        refs: [KnownIssue.LibraryDefect],
     },
     {
         id: 'doc-matrix-594',
@@ -15653,9 +15651,6 @@ const cases: Case[] = [
             type: 'CommentRule',
             syntax: 'Common',
         },
-        factsKnown: KnownIssue.LibraryDefect,
-        roundTripKnown: KnownIssue.LibraryDefect,
-        refs: [KnownIssue.LibraryDefect],
     },
     {
         id: 'doc-matrix-601',
@@ -15686,8 +15681,6 @@ const cases: Case[] = [
             type: 'CommentRule',
             syntax: 'Common',
         },
-        factsKnown: KnownIssue.LibraryDefect,
-        refs: [KnownIssue.LibraryDefect],
     },
     {
         id: 'doc-matrix-604',
@@ -15708,8 +15701,6 @@ const cases: Case[] = [
             type: 'HintCommentRule',
             syntax: 'AdGuard',
         },
-        roundTripKnown: KnownIssue.LibraryDefect,
-        refs: [KnownIssue.LibraryDefect],
     },
     {
         id: 'doc-matrix-606',

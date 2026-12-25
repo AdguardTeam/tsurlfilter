@@ -1,3 +1,4 @@
+import { KnownIssue } from '../../known-issues';
 import { type Case, defineCases } from '../_schema';
 
 const cases = [{
@@ -87,11 +88,8 @@ const cases = [{
     id: 'cmt-agent-010',
     input: '[Adblock PlusExtra 1.0 2.0]',
     spec: ['CMT-04'],
-    facts: {
-        kind: 'Comment',
-        type: 'AgentCommentRule',
-        syntax: 'Common',
-    },
+    error: { code: 'AdblockSyntaxError', at: '[' },
+    known: KnownIssue.V6Architecture,
 }, {
     id: 'cmt-agent-011',
     input: '[adblock]',

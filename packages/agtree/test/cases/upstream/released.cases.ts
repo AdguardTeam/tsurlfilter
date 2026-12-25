@@ -36,14 +36,14 @@ const cases = [{
     spec: [],
     origin: 'released-diff:directive-text',
     error: { code: 'UnexpectedText', at: 'text' },
-    known: KnownIssue.LibraryDefect,
+    known: KnownIssue.V6Architecture,
 }, {
     id: 'cmt-hint-name-001',
     input: '!+ NOT_VALIDATE$third-party',
     spec: [],
     origin: 'released-diff:hint-name',
     error: { code: 'UnexpectedText', at: '$third-party' },
-    known: KnownIssue.LibraryDefect,
+    known: KnownIssue.V6Architecture,
 }, {
     id: 'cmt-aglint-001',
     input: '! aglint-disable rule-name',

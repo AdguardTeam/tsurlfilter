@@ -55,6 +55,7 @@ import type {
 } from '../../src/nodes';
 import { CosmeticRuleType, NetworkRuleType, RuleCategory } from '../../src/nodes';
 import { CosmeticRuleDataReader, NetworkRuleDataReader, RuleKind } from '../../src/parser';
+import { CommentParser } from '../../src/parser/comment/classifier';
 import {
     createParserContext,
     initParserContext,
@@ -226,6 +227,10 @@ export function parseSpecializedRule(
     const structural = parser.parseStructural(input, parserOptions);
     const { ctx } = structural;
     if (archetype.category === RuleCategory.Comment) {
+        // The builder reads the records of a comment, not of another category
+        if (structural.kind !== RuleKind.Comment) {
+            CommentParser.parse(ctx);
+        }
         return CommentAstBuilder.parse(input, ctx.data, 0, parserOptions);
     }
     if (archetype.category === RuleCategory.Network) {
@@ -470,11 +475,11 @@ function scriptletParameterValue(parameter: string): string {
     if (parameter.length < 2 || !['\'', '"', '`'].includes(quote) || parameter.at(-1) !== quote) {
         return parameter;
     }
-    let backslashes = 0;
-    for (let index = parameter.length - 2; index >= 0 && parameter[index] === '\\'; index -= 1) {
-        backslashes += 1;
+    let index = 1;
+    while (index < parameter.length && parameter[index] !== quote) {
+        index += parameter[index] === '\\' ? 2 : 1;
     }
-    return backslashes % 2 === 0 ? QuoteUtils.removeQuotesAndUnescape(parameter) : parameter;
+    return index === parameter.length - 1 ? QuoteUtils.removeQuotesAndUnescape(parameter) : parameter;
 }
 
 /**
@@ -904,6 +909,25 @@ export function parseParameterComponent(
 }
 
 /**
+ * Returns the rule that {@link parseScriptletComponent} parses. The ranges of
+ * its errors and nodes refer to this text.
+ *
+ * @param input Scriptlet body text.
+ * @param dialect Scriptlet dialect.
+ *
+ * @returns Rule text.
+ */
+export function scriptletComponentSource(input: string, dialect: ParameterComponentDialect): string {
+    let separator = '##';
+    if (dialect === ParameterComponentDialect.Adg) {
+        separator = '#%#';
+    } else if (dialect === ParameterComponentDialect.Abp) {
+        separator = '#$#';
+    }
+    return `example.com${separator}${input}`;
+}
+
+/**
  * Parses a complete scriptlet-call body through its dialect rule parser.
  *
  * @param input Scriptlet body text.
@@ -917,13 +941,7 @@ export function parseScriptletComponent(
     dialect: ParameterComponentDialect,
     locations = false,
 ): ScriptletInjectionRuleBody {
-    let separator = '##';
-    if (dialect === ParameterComponentDialect.Adg) {
-        separator = '#%#';
-    } else if (dialect === ParameterComponentDialect.Abp) {
-        separator = '#$#';
-    }
-    const rule = parseAst(`example.com${separator}${input}`, { locations });
+    const rule = parseAst(scriptletComponentSource(input, dialect), { locations });
     if (rule.type !== CosmeticRuleType.ScriptletInjectionRule) {
         throw new Error('Scriptlet component parser selected another rule family');
     }

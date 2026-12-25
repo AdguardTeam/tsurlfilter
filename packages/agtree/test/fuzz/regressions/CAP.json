@@ -5,7 +5,7 @@
     "invariant": "CAP",
     "signature": "CAP | CssInjectionRule | N/N/N: CssInjectionRule vs CssInjectionRule",
     "issue": "library-defect",
-    "status": "known",
+    "status": "fixed",
     "origin": "semantic:required-rediscovery/small-buffer-domain-overwrite"
   }
 ]

@@ -218,8 +218,10 @@ export class ParameterListParser implements BufferedParser {
                             hasTransform = this.checkTransform(ctx, pFirstTi, sepTi, separator);
                         }
                     } else {
-                        // No closing quote found — extend to end or next separator outside quotes
-                        sepTi = endTi;
+                        // No closing quote found, so the quote is a part of an unquoted parameter
+                        quoteType = 0;
+                        sepTi = this.findNextSeparator(ctx, pFirstTi, endTi, separator);
+                        hasTransform = this.checkTransform(ctx, pFirstTi, sepTi, separator);
                     }
                 } else {
                     // Unquoted parameter

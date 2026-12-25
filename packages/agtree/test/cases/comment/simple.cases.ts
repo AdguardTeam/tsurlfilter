@@ -197,6 +197,36 @@ const cases = [{
     loc: {
         marker: ['!', 1],
     },
+}, {
+    id: 'cmt-aglint-003',
+    input: '# aglint-enable a, b',
+    spec: ['CMT-05'],
+    facts: {
+        kind: 'Comment',
+        type: 'CommentRule',
+        syntax: 'Common',
+        marker: '#',
+    },
+}, {
+    id: 'cmt-aglint-004',
+    input: '!aglint-disable-next-line',
+    spec: ['CMT-05'],
+    facts: {
+        kind: 'Comment',
+        type: 'CommentRule',
+        syntax: 'Common',
+        marker: '!',
+    },
+}, {
+    id: 'cmt-aglint-005',
+    input: '! aglint "rule-1": "off"',
+    spec: ['CMT-05'],
+    facts: {
+        kind: 'Comment',
+        type: 'CommentRule',
+        syntax: 'Common',
+        marker: '!',
+    },
 }] satisfies Case[];
 
 export default defineCases('comment/simple', cases);

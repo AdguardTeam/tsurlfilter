@@ -12,12 +12,13 @@
  * [4] PARAMS_END - Parameters end (or -1 if absent)
  * [5+] Union buffer:
  *      - For 'if' directive: LE node tree (LE_BUFFER_SIZE=162 slots)
- *      - For 'safari_cb_affinity': PL entry list (PL_BUFFER_SIZE=67 slots).
+ *      - For 'safari_cb_affinity': PL entry list (PL_BUFFER_SIZE=99 slots).
  *
  * @see {@link https://kb.adguard.com/en/general/how-to-create-your-own-ad-filters#pre-processor-directives}
  */
 
 import { AdblockSyntaxError } from '../../errors/adblock-syntax-error';
+import { CHAR_OPEN_PAREN, CHAR_SPACE, CHAR_TAB } from '../../tokenizer/char-codes';
 import { TokenType } from '../../tokenizer/token-types';
 import type { ParserContext } from '../context';
 import {
@@ -27,12 +28,7 @@ import {
     tokenStart,
 } from '../context';
 import { LogicalExpressionParser } from '../misc/logical-expression';
-import {
-    ParameterListParser,
-    PL_COUNT,
-    PL_LIST_END,
-    PL_LIST_START,
-} from '../misc/parameter-list';
+import { ParameterListParser } from '../misc/parameter-list';
 import type { StructuralParser } from '../types';
 
 import { CM_KIND, CommentKind } from './types';
@@ -68,9 +64,77 @@ export const CM_PREP_LE_DATA_OFFSET = 5;
  */
 export const CM_PREP_PL_DATA_OFFSET = CM_PREP_LE_DATA_OFFSET;
 
-const IF_DIRECTIVE = 'if';
-const INCLUDE_DIRECTIVE = 'include';
-const SAFARI_CB_AFFINITY_DIRECTIVE = 'safari_cb_affinity';
+/**
+ * Known directives. A `!#…` line with any other name is a plain comment.
+ */
+export enum PreprocessorDirective {
+    If = 'if',
+    Else = 'else',
+    Endif = 'endif',
+    Include = 'include',
+    SafariCbAffinity = 'safari_cb_affinity',
+}
+
+const DIRECTIVES: readonly PreprocessorDirective[] = Object.values(PreprocessorDirective);
+
+/**
+ * Directives that make a condition.
+ */
+const CONDITION_DIRECTIVES: ReadonlySet<PreprocessorDirective> = new Set([
+    PreprocessorDirective.If,
+    PreprocessorDirective.Else,
+    PreprocessorDirective.Endif,
+]);
+
+/**
+ * A letter, a digit or `_`.
+ */
+const WORD_CHARACTER = /\w/;
+
+/**
+ * Finds the end of a known directive name. The name must be followed by the
+ * end of the line, white space or `(`.
+ *
+ * The directives of a condition are read less strictly, because a line that a
+ * product takes for a part of a condition must not become a comment. Both
+ * AdGuard and uBlock Origin end a condition at `!#endif//x`. Only AdGuard does
+ * it at `!#endifx`, so such a line is an error.
+ *
+ * @param source Source string.
+ * @param start Offset right after `!#`.
+ * @param end Exclusive end offset of the rule.
+ *
+ * @returns End offset of the name, or `-1` if the line is not a directive.
+ *
+ * @throws {AdblockSyntaxError} If a word character follows the name of a
+ * condition directive.
+ */
+export function matchDirectiveEnd(source: string, start: number, end: number): number {
+    const directive = DIRECTIVES.find((name) => source.startsWith(name, start));
+    if (directive === undefined) {
+        return -1;
+    }
+
+    const nameEnd = start + directive.length;
+    if (nameEnd > end) {
+        return -1;
+    }
+
+    const next = nameEnd < end ? source.charCodeAt(nameEnd) : CHAR_SPACE;
+
+    if (CONDITION_DIRECTIVES.has(directive)) {
+        if (nameEnd < end && WORD_CHARACTER.test(source.charAt(nameEnd))) {
+            throw new AdblockSyntaxError(
+                `Unexpected text after the name of the "${directive}" directive`,
+                nameEnd,
+                end,
+            );
+        }
+        return nameEnd;
+    }
+
+    return next === CHAR_SPACE || next === CHAR_TAB || next === CHAR_OPEN_PAREN ? nameEnd : -1;
+}
 
 /**
  * Parser for preprocessor comment rules (`!#directive[ params]`).
@@ -79,7 +143,7 @@ export class PreprocessorCommentParser implements StructuralParser {
     /**
      * Fills `ctx.data` with preprocessor structural indices.
      *
-     * Assumes the caller has verified the rule starts with `!#`.
+     * Assumes the caller has verified the rule with {@link matchDirectiveEnd}.
      *
      * When the directive is `if`, also writes the flat logical-expression node
      * tree into `ctx.data` starting at {@link CM_PREP_LE_DATA_OFFSET} via
@@ -99,22 +163,19 @@ export class PreprocessorCommentParser implements StructuralParser {
         // skip ! and #
         ti += 2;
 
-        // Skip optional whitespace after `!#` (tolerant parsing)
-        ti = skipWs(ctx, ti, endTi);
-
         // Directive name starts here
         const nameStart = tokenStart(ctx, ti);
 
-        // Consume name tokens: stop at whitespace, OpenParen, or end
-        while (
-            ti < endTi
-            && ctx.types[ti] !== TokenType.Whitespace
-            && ctx.types[ti] !== TokenType.OpenParen
-        ) {
-            ti += 1;
+        const nameEnd = matchDirectiveEnd(ctx.source, nameStart, ctx.ends[endTi - 1]);
+
+        if (nameEnd === -1) {
+            throw new AdblockSyntaxError('Unknown preprocessor directive', nameStart, ctx.ends[endTi - 1]);
         }
 
-        const nameEnd = ti > 0 ? ctx.ends[ti - 1] : nameStart;
+        // Skip the tokens of the name
+        while (ti < endTi && ctx.ends[ti] <= nameEnd) {
+            ti += 1;
+        }
 
         // Skip optional whitespace after directive name
         ti = skipWs(ctx, ti, endTi);
@@ -126,8 +187,8 @@ export class PreprocessorCommentParser implements StructuralParser {
         // `!#if` and `!#include` are meaningless without parameters. 4.x
         // rejects them; v5 used to keep an empty directive (F-028).
         if (ti >= endTi
-            && (regionEquals(ctx.source, nameStart, nameEnd, IF_DIRECTIVE)
-                || regionEquals(ctx.source, nameStart, nameEnd, INCLUDE_DIRECTIVE))) {
+            && (regionEquals(ctx.source, nameStart, nameEnd, PreprocessorDirective.If)
+                || regionEquals(ctx.source, nameStart, nameEnd, PreprocessorDirective.Include))) {
             throw new AdblockSyntaxError(
                 `Directive "${ctx.source.slice(nameStart, nameEnd)}" requires parameters`,
                 nameStart,
@@ -142,35 +203,43 @@ export class PreprocessorCommentParser implements StructuralParser {
 
             const paramEndTi = lastTi >= 0 ? lastTi + 1 : ti;
 
-            if (regionEquals(ctx.source, nameStart, nameEnd, IF_DIRECTIVE)) {
+            if (regionEquals(ctx.source, nameStart, nameEnd, PreprocessorDirective.If)) {
                 // eslint-disable-next-line max-len
                 LogicalExpressionParser.parse(ctx, ti, paramEndTi, ctx.data.subarray(dataOffset + CM_PREP_LE_DATA_OFFSET));
-            } else if (regionEquals(ctx.source, nameStart, nameEnd, SAFARI_CB_AFFINITY_DIRECTIVE)) {
+            } else if (regionEquals(ctx.source, nameStart, nameEnd, PreprocessorDirective.SafariCbAffinity)) {
+                const directive = PreprocessorDirective.SafariCbAffinity;
                 const plBuf = ctx.data.subarray(dataOffset + CM_PREP_PL_DATA_OFFSET);
 
-                // An unparenthesized parameter has no list records. Clear the
-                // header so the AST builder cannot observe the previous rule's
-                // parameters from this reusable buffer.
-                plBuf[PL_COUNT] = 0;
-                plBuf[PL_LIST_START] = 0;
-                plBuf[PL_LIST_END] = 0;
-
-                if (ctx.types[ti] === TokenType.OpenParen) {
-                    const listStart = ctx.ends[ti]; // source position right after `(`
-                    let closeTi = ti + 1;
-                    while (closeTi < paramEndTi && ctx.types[closeTi] !== TokenType.CloseParen) {
-                        closeTi += 1;
-                    }
-                    const listEnd = closeTi < paramEndTi ? tokenStart(ctx, closeTi) : listStart;
-                    ParameterListParser.parse(
-                        ctx,
-                        ti + 1,
-                        closeTi,
-                        listStart,
-                        listEnd,
-                        plBuf,
+                if (ctx.types[ti] !== TokenType.OpenParen) {
+                    throw new AdblockSyntaxError(
+                        `Parameters of the "${directive}" directive must be in parentheses`,
+                        paramsStart,
+                        paramsEnd,
                     );
                 }
+
+                let closeTi = ti + 1;
+                while (closeTi < paramEndTi && ctx.types[closeTi] !== TokenType.CloseParen) {
+                    closeTi += 1;
+                }
+
+                if (closeTi >= paramEndTi) {
+                    throw new AdblockSyntaxError(
+                        `Missing closing parenthesis for the "${directive}" directive`,
+                        paramsStart,
+                        paramsEnd,
+                    );
+                }
+
+                if (closeTi + 1 < paramEndTi) {
+                    throw new AdblockSyntaxError(
+                        `Unexpected text after the parameters of the "${directive}" directive`,
+                        tokenStart(ctx, skipWs(ctx, closeTi + 1, paramEndTi)),
+                        paramsEnd,
+                    );
+                }
+
+                ParameterListParser.parse(ctx, ti + 1, closeTi, ctx.ends[ti], tokenStart(ctx, closeTi), plBuf);
             }
         }
 

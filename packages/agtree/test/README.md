@@ -220,8 +220,8 @@ pnpm vitest run test/compliance -t <id>
 `golden/facts.json` stores AST and cursor facts. `golden/ast.test.ts` and
 `golden/facts.test.ts` compare literal values. They do not use snapshots.
 
-Every node type with a producer has golden coverage. `ConfigNode`,
-`ConfigCommentRule`, and `UboSelector` have no producer in this tree. They are
+Every node type with a producer has golden coverage. `CssAtRule`,
+`CssAtRulePrelude`, and `UboSelector` have no producer in this tree. They are
 the only excluded type discriminators. `Unknown` is not a produced node type.
 
 Do not write snapshots outside `golden/`. Do not edit these fixtures to hide a
@@ -381,13 +381,12 @@ The command uses only the local pnpm store. It does not use the network.
 
 ## Complexity and allocation checks
 
-The complexity project checks eighteen linear shapes and three known quadratic
-defects at 3,000, 6,000, and 12,000 repetitions. Every shape runs through the
-rule and list parsers. Two consecutive `log2` ratios must stay below `1.3`.
-Each shape and parser entry also requires ten identical counts at 3,000
-repetitions. These checks do not read a clock. Only `large-css-blocks.test.ts`
-measures time, because the counters do not see the work inside a regular
-expression.
+The complexity project checks linear shapes at 3,000, 6,000, and 12,000
+repetitions. Every shape runs through the rule and list parsers. Two consecutive
+`log2` ratios must stay below `1.3`. Each shape and parser entry also requires
+ten identical counts at 3,000 repetitions. These checks do not read a
+clock. Only `large-css-blocks.test.ts` measures time, because the counters do not
+see the work inside a regular expression.
 
 Record the counts and exponents without skipping any assertion:
 
@@ -398,9 +397,8 @@ AGTREE_COMPLEXITY_REPORT_FILE=/tmp/agtree-complexity.jsonl \
 pnpm vitest run --no-cache --project complexity test/complexity/
 ```
 
-The escaped-quote defect occurs in native string copies. Its source step count
-is linear, so `test/perf/allocation/native-*.test.ts` tracks its quadratic heap
-growth instead. Its two known failures use `library-defect`. Cursor read-path
+Scriptlet arguments with many escaped quotes are copied in native string code,
+so `test/perf/allocation/native-*.test.ts` checks their heap growth. Cursor read-path
 allocation checks use `cursor-allocations` until cursor reads stop allocating.
 
 The cursor workloads cover every string or array reader. They include present

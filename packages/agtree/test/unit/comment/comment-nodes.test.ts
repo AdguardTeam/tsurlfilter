@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { AdblockSyntaxError } from '../../../src/errors/adblock-syntax-error';
+import { RuleGenerator } from '../../../src/generator';
 import {
     type AgentCommentRule,
     type AnyExpressionNode,
@@ -111,7 +112,6 @@ describe('agent names and versions', () => {
         ['[uBlock Origin 1.0.15.0]', 'uBlock Origin', '1.0.15.0'],
         ['[Adblock Plus 2.0-beta.1+build.5]', 'Adblock Plus', '2.0-beta.1+build.5'],
         ['[Adblock Plus 1.2 beta]', 'Adblock Plus 1.2 beta', undefined],
-        ['[Adblock PlusExtra 1.0 2.0]', 'Adblock PlusExtra 1.0', '2.0'],
         ['[AdGuard v1.0]', 'AdGuard v1.0', undefined],
         ['[AdGuard 01.0]', 'AdGuard 01.0', undefined],
         ['[AdGuard 1]', 'AdGuard 1', undefined],
@@ -181,27 +181,27 @@ describe('hint comment nodes', () => {
     it.each<[string, { name: Located; range: Located; params?: string[] }[]]>([
         ['!+NOT_OPTIMIZED', [{ name: ['NOT_OPTIMIZED', 2, 15], range: ['NOT_OPTIMIZED', 2, 15] }]],
         ['!+ NOT_OPTIMIZED', [{ name: ['NOT_OPTIMIZED', 3, 16], range: ['NOT_OPTIMIZED', 3, 16] }]],
-        ['!+ HINT_NAME1 HINT_NAME2', [
-            { name: ['HINT_NAME1', 3, 13], range: ['HINT_NAME1', 3, 13] },
-            { name: ['HINT_NAME2', 14, 24], range: ['HINT_NAME2', 14, 24] },
+        ['!+ HINT_NAMEA HINT_NAMEB', [
+            { name: ['HINT_NAMEA', 3, 13], range: ['HINT_NAMEA', 3, 13] },
+            { name: ['HINT_NAMEB', 14, 24], range: ['HINT_NAMEB', 14, 24] },
         ]],
-        ['!+ HINT_NAME1()', [{ name: ['HINT_NAME1', 3, 13], range: ['HINT_NAME1()', 3, 15], params: [] }]],
-        ['!+ HINT_NAME1() HINT_NAME2()', [
-            { name: ['HINT_NAME1', 3, 13], range: ['HINT_NAME1()', 3, 15], params: [] },
-            { name: ['HINT_NAME2', 16, 26], range: ['HINT_NAME2()', 16, 28], params: [] },
+        ['!+ HINT_NAMEA()', [{ name: ['HINT_NAMEA', 3, 13], range: ['HINT_NAMEA()', 3, 15], params: [] }]],
+        ['!+ HINT_NAMEA() HINT_NAMEB()', [
+            { name: ['HINT_NAMEA', 3, 13], range: ['HINT_NAMEA()', 3, 15], params: [] },
+            { name: ['HINT_NAMEB', 16, 26], range: ['HINT_NAMEB()', 16, 28], params: [] },
         ]],
-        ['!+ HINT_NAME1(param0, param1)', [{
-            name: ['HINT_NAME1', 3, 13],
-            range: ['HINT_NAME1(param0, param1)', 3, 29],
+        ['!+ HINT_NAMEA(param0, param1)', [{
+            name: ['HINT_NAMEA', 3, 13],
+            range: ['HINT_NAMEA(param0, param1)', 3, 29],
             params: ['param0', 'param1'],
         }]],
-        ['!+ HINT_NAME1(param0, param1) HINT_NAME2(param0)', [
+        ['!+ HINT_NAMEA(param0, param1) HINT_NAMEB(param0)', [
             {
-                name: ['HINT_NAME1', 3, 13],
-                range: ['HINT_NAME1(param0, param1)', 3, 29],
+                name: ['HINT_NAMEA', 3, 13],
+                range: ['HINT_NAMEA(param0, param1)', 3, 29],
                 params: ['param0', 'param1'],
             },
-            { name: ['HINT_NAME2', 30, 40], range: ['HINT_NAME2(param0)', 30, 48], params: ['param0'] },
+            { name: ['HINT_NAMEB', 30, 40], range: ['HINT_NAMEB(param0)', 30, 48], params: ['param0'] },
         ]],
     ])('locates the hints of %s', (input, hints) => {
         const rule = parseLocated<HintCommentRule>(input, CommentRuleType.HintCommentRule);
@@ -238,6 +238,9 @@ describe('metadata comment nodes', () => {
 describe('preprocessor comment nodes', () => {
     it.each<[string, Located, Located | undefined]>([
         ['!#endif', ['endif', 2, 7], undefined],
+        ['!#endif-x', ['endif', 2, 7], ['-x', 7, 9]],
+        ['!#else//x', ['else', 2, 6], ['//x', 6, 9]],
+        ['!#if!adguard', ['if', 2, 4], ['!adguard', 4, 12]],
         ['!#include ../sections/ads.txt', ['include', 2, 9], ['../sections/ads.txt', 10, 29]],
         // Locations of a parenthesized expression or list exclude the parentheses.
         ['!#if (adguard)', ['if', 2, 4], ['adguard', 6, 13]],
@@ -248,6 +251,42 @@ describe('preprocessor comment nodes', () => {
 
         expect(located(input, rule.name)).toEqual(name);
         expect(located(input, rule.params)).toEqual(params);
+    });
+});
+
+describe('names of condition directives', () => {
+    it.each([
+        ['!#endifx', 'endif', 7],
+        ['!#else_1', 'else', 6],
+        ['!#iframe', 'if', 4],
+    ])('rejects %s', (input, name, start) => {
+        expect(() => parseAst(input)).toThrow(new AdblockSyntaxError(
+            `Unexpected text after the name of the "${name}" directive`,
+            start,
+            input.length,
+        ));
+    });
+
+    it.each([
+        '!#includes',
+        '!#include-x y',
+        '!#safari_cb_affinity-x',
+        '!# endif',
+    ])('reads %s as a comment', (input) => {
+        expect(parseAst(input).type).toBe(CommentRuleType.CommentRule);
+    });
+});
+
+describe('quotes and commas in parameters', () => {
+    it.each([
+        "!+ PLATFORM('a)",
+        '!+ PLATFORM("a, b)',
+        "!+ PLATFORM('a\\'b)",
+        String.raw`!+ PLATFORM(a\,b)`,
+        "!#safari_cb_affinity('a)",
+        String.raw`!#safari_cb_affinity(a\,b)`,
+    ])('keeps %s', (input) => {
+        expect(RuleGenerator.generate(parseAst(input))).toBe(input);
     });
 });
 
@@ -322,16 +361,15 @@ describe('comment nodes without locations', () => {
     it.each<[string, [name: string, params?:(string | null)[]][]]>([
         ['!+NOT_OPTIMIZED', [['NOT_OPTIMIZED']]],
         ['!+ NOT_OPTIMIZED', [['NOT_OPTIMIZED']]],
-        ['!+ HINT_NAME1 HINT_NAME2', [['HINT_NAME1'], ['HINT_NAME2']]],
-        ['!+ HINT_NAME1()', [['HINT_NAME1', []]]],
-        ['!+ HINT_NAME1(param0, param1)', [['HINT_NAME1', ['param0', 'param1']]]],
+        ['!+ HINT_NAMEA HINT_NAMEB', [['HINT_NAMEA'], ['HINT_NAMEB']]],
+        ['!+ HINT_NAMEA()', [['HINT_NAMEA', []]]],
+        ['!+ HINT_NAMEA(param0, param1)', [['HINT_NAMEA', ['param0', 'param1']]]],
         [
-            '!+ HINT_NAME1(param0, param1) HINT_NAME2(param0)',
-            [['HINT_NAME1', ['param0', 'param1']], ['HINT_NAME2', ['param0']]],
+            '!+ HINT_NAMEA(param0, param1) HINT_NAMEB(param0)',
+            [['HINT_NAMEA', ['param0', 'param1']], ['HINT_NAMEB', ['param0']]],
         ],
         ['!+ HINT_NAME(param0, , param1)', [['HINT_NAME', ['param0', null, 'param1']]]],
         ['!+ HINT_NAME(,,,)', [['HINT_NAME', [null, null, null, null]]]],
-        ['!+', []],
     ])('reads the names and parameters of the hints of %s', (input, hints) => {
         expect(parseAst(input)).toEqual({
             type: CommentRuleType.HintCommentRule,
@@ -450,7 +488,7 @@ describe('comment nodes without locations', () => {
     });
 
     it('does not reuse the parameters of an earlier Safari directive', () => {
-        const input = '!#safari_cb_affinity is AdGuard-only';
+        const input = '!#safari_cb_affinity()';
         const reused = createAstParser();
         reused.parse('!#safari_cb_affinity(privacy)');
 
@@ -468,6 +506,8 @@ describe('comment nodes without locations', () => {
         ['[2.0]', 'Agent name cannot be empty'],
         ['[;]', 'Agent name cannot be empty'],
         ['[Adblock Plus 2.0 3.1]', 'Duplicated versions are not allowed'],
+        ['[AdGuard 1.0 2.0]', 'Duplicated versions are not allowed'],
+        ['[Adblock PlusExtra 1.0 2.0]', 'Duplicated versions are not allowed'],
         ['[Adblock Plus 2.0, 3.1]', 'Duplicated versions are not allowed'],
         ['[Adblock Plus 2.0-beta 3.1]', 'Duplicated versions are not allowed'],
     ])('rejects the agent list %s', (input, message) => {
@@ -546,38 +586,38 @@ describe('comment node locations', () => {
         ['!+NOT_OPTIMIZED', [['Hint', 'NOT_OPTIMIZED', 2, 15], ['Value', 'NOT_OPTIMIZED', 2, 15]]],
         ['!+ NOT_OPTIMIZED', [['Hint', 'NOT_OPTIMIZED', 3, 16], ['Value', 'NOT_OPTIMIZED', 3, 16]]],
         [
-            '!+ HINT_NAME1 HINT_NAME2',
+            '!+ HINT_NAMEA HINT_NAMEB',
             [
-                ['Hint', 'HINT_NAME1', 3, 13],
-                ['Value', 'HINT_NAME1', 3, 13],
-                ['Hint', 'HINT_NAME2', 14, 24],
-                ['Value', 'HINT_NAME2', 14, 24],
+                ['Hint', 'HINT_NAMEA', 3, 13],
+                ['Value', 'HINT_NAMEA', 3, 13],
+                ['Hint', 'HINT_NAMEB', 14, 24],
+                ['Value', 'HINT_NAMEB', 14, 24],
             ],
         ],
         [
-            '!+ HINT_NAME1()',
-            [['Hint', 'HINT_NAME1()', 3, 15], ['Value', 'HINT_NAME1', 3, 13], ['ParameterList', '', 14, 14]],
+            '!+ HINT_NAMEA()',
+            [['Hint', 'HINT_NAMEA()', 3, 15], ['Value', 'HINT_NAMEA', 3, 13], ['ParameterList', '', 14, 14]],
         ],
         [
-            '!+ HINT_NAME1(param0, param1)',
+            '!+ HINT_NAMEA(param0, param1)',
             [
-                ['Hint', 'HINT_NAME1(param0, param1)', 3, 29],
-                ['Value', 'HINT_NAME1', 3, 13],
+                ['Hint', 'HINT_NAMEA(param0, param1)', 3, 29],
+                ['Value', 'HINT_NAMEA', 3, 13],
                 ['ParameterList', 'param0, param1', 14, 28],
                 ['Parameter', 'param0', 14, 20],
                 ['Parameter', 'param1', 22, 28],
             ],
         ],
         [
-            '!+ HINT_NAME1(param0, param1) HINT_NAME2(param0)',
+            '!+ HINT_NAMEA(param0, param1) HINT_NAMEB(param0)',
             [
-                ['Hint', 'HINT_NAME1(param0, param1)', 3, 29],
-                ['Value', 'HINT_NAME1', 3, 13],
+                ['Hint', 'HINT_NAMEA(param0, param1)', 3, 29],
+                ['Value', 'HINT_NAMEA', 3, 13],
                 ['ParameterList', 'param0, param1', 14, 28],
                 ['Parameter', 'param0', 14, 20],
                 ['Parameter', 'param1', 22, 28],
-                ['Hint', 'HINT_NAME2(param0)', 30, 48],
-                ['Value', 'HINT_NAME2', 30, 40],
+                ['Hint', 'HINT_NAMEB(param0)', 30, 48],
+                ['Value', 'HINT_NAMEB', 30, 40],
                 ['ParameterList', 'param0', 41, 47],
                 ['Parameter', 'param0', 41, 47],
             ],
@@ -596,7 +636,6 @@ describe('comment node locations', () => {
             '!+ HINT_NAME(,,,)',
             [['Hint', 'HINT_NAME(,,,)', 3, 17], ['Value', 'HINT_NAME', 3, 12], ['ParameterList', ',,,', 13, 16]],
         ],
-        ['!+', []],
         [
             '! Title: FilterList Title',
             [['Value', '!', 0, 1], ['Value', 'Title', 2, 7], ['Value', 'FilterList Title', 9, 25]],

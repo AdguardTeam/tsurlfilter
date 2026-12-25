@@ -1003,7 +1003,7 @@ const cases: Case[] = [
             type: 'ScriptletInjectionRule',
             syntax: 'UblockOrigin',
             domains: [],
-            args: ['a', "a\\\\'b"],
+            args: ['a', "'a\\\\'b'"],
         },
         dialects: {
             adguard: {
@@ -1732,7 +1732,6 @@ const cases: Case[] = [
             type: 'MetadataCommentRule',
             syntax: 'Common',
         },
-        factsKnown: KnownIssue.LibraryDefect,
     },
     {
         id: 'doc-comment-003',
@@ -1743,7 +1742,6 @@ const cases: Case[] = [
             type: 'MetadataCommentRule',
             syntax: 'Common',
         },
-        factsKnown: KnownIssue.LibraryDefect,
     },
     {
         id: 'doc-comment-005',
@@ -1764,40 +1762,36 @@ const cases: Case[] = [
             type: 'CommentRule',
             syntax: 'Common',
         },
-        factsKnown: KnownIssue.LibraryDefect,
     },
     {
         id: 'doc-comment-009',
         input: '!#ifabc',
         spec: ['PRE-07'],
-        facts: {
-            kind: 'Comment',
-            type: 'CommentRule',
-            syntax: 'Common',
+        error: {
+            code: 'AdblockSyntaxError',
+            at: 'abc',
         },
-        factsKnown: KnownIssue.LibraryDefect,
+        known: KnownIssue.V6Architecture,
     },
     {
         id: 'doc-comment-010',
         input: '!#ifx',
         spec: ['PRE-07'],
-        facts: {
-            kind: 'Comment',
-            type: 'CommentRule',
-            syntax: 'Common',
+        error: {
+            code: 'AdblockSyntaxError',
+            at: 'x',
         },
-        factsKnown: KnownIssue.LibraryDefect,
+        known: KnownIssue.V6Architecture,
     },
     {
         id: 'doc-comment-011',
         input: '!#endifabc',
         spec: ['PRE-07'],
-        facts: {
-            kind: 'Comment',
-            type: 'CommentRule',
-            syntax: 'Common',
+        error: {
+            code: 'AdblockSyntaxError',
+            at: 'abc',
         },
-        factsKnown: KnownIssue.LibraryDefect,
+        known: KnownIssue.V6Architecture,
     },
     {
         id: 'doc-comment-012',
@@ -1839,9 +1833,9 @@ const cases: Case[] = [
         spec: ['PRE-06'],
         error: {
             code: 'AdblockSyntaxError',
-            at: ' ',
+            at: 'general',
         },
-        known: KnownIssue.LibraryDefect,
+        known: KnownIssue.V6Architecture,
     },
     {
         id: 'doc-comment-017',
@@ -1942,6 +1936,28 @@ const cases: Case[] = [
             kind: 'Comment',
             type: 'PreProcessorCommentRule',
             syntax: 'Common',
+        },
+    },
+    {
+        id: 'doc-comment-027',
+        input: '!#endif//x',
+        spec: ['PRE-03'],
+        facts: {
+            kind: 'Comment',
+            type: 'PreProcessorCommentRule',
+            syntax: 'Common',
+        },
+        roundTrip: 'whitespace',
+        roundTripOutput: '!#endif //x',
+    },
+    {
+        id: 'doc-comment-028',
+        input: "!+ PLATFORM('a)",
+        spec: ['HINT-02'],
+        facts: {
+            kind: 'Comment',
+            type: 'HintCommentRule',
+            syntax: 'AdGuard',
         },
     },
     {

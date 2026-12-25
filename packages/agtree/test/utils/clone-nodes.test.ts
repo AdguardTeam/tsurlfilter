@@ -23,7 +23,6 @@ import {
     cloneAgentCommentRule,
     cloneAppList,
     cloneCommentRule,
-    cloneConfigCommentRule,
     cloneCssAtRule,
     cloneCssAtRulePrelude,
     cloneCssBlock,
@@ -486,42 +485,6 @@ describe('cloneMetadataCommentRule', () => {
         expect(result).toEqual(original);
         expect(result.header).not.toBe(original.header);
         expect(result.value).not.toBe(original.value);
-    });
-});
-
-describe('cloneConfigCommentRule', () => {
-    it('clones with ParameterList params', () => {
-        const original = {
-            type: CommentRuleType.ConfigCommentRule,
-            category: RuleCategory.Comment,
-            syntax: TEST_SYNTAX,
-            marker: { type: NodeType.Value, value: '!' },
-            command: { type: NodeType.Value, value: 'aglint-disable' },
-            params: {
-                type: NodeType.ParameterList,
-                children: [
-                    { type: NodeType.Parameter, value: 'some-rule', quoteType: QuoteType.None },
-                ],
-            },
-        };
-        const result = cloneConfigCommentRule(original);
-
-        expect(result).toEqual(original);
-        expect(result.params).not.toBe(original.params);
-    });
-
-    it('clones without params', () => {
-        const original = {
-            type: CommentRuleType.ConfigCommentRule,
-            category: RuleCategory.Comment,
-            syntax: TEST_SYNTAX,
-            marker: { type: NodeType.Value, value: '!' },
-            command: { type: NodeType.Value, value: 'aglint-enable' },
-        };
-        const result = cloneConfigCommentRule(original);
-
-        expect(result).toEqual(original);
-        expect('params' in result).toBe(false);
     });
 });
 
@@ -1053,61 +1016,6 @@ describe('cloneSelectorList', () => {
         expect(result).not.toBe(original);
         expect(result.children[0]).not.toBe(original.children[0]);
         expect(result.children[0].children[0]).not.toBe(original.children[0].children[0]);
-    });
-});
-
-// ─── ConfigNode branch (cloneConfigCommentRule) ───────────────────────────────
-
-describe('cloneConfigCommentRule — ConfigNode params', () => {
-    it('deep-clones ConfigNode.value with referential isolation', () => {
-        const original = {
-            type: CommentRuleType.ConfigCommentRule,
-            category: RuleCategory.Comment,
-            syntax: TEST_SYNTAX,
-            marker: { type: NodeType.Value, value: '!' },
-            command: { type: NodeType.Value, value: 'aglint' },
-            params: {
-                type: NodeType.ConfigNode,
-                value: {
-                    'rule-1': ['warn', { option: 'value' }],
-                    'rule-2': 'off',
-                } as object,
-            },
-        };
-        const result = cloneConfigCommentRule(original);
-
-        expect(result).toEqual(original);
-        expect(result.params).not.toBe(original.params);
-
-        // Mutating clone's nested value must not affect the original.
-        if (result.params && result.params.type === NodeType.ConfigNode) {
-            (result.params.value as Record<string, unknown>)['rule-1'] = ['error'];
-            expect(
-                (original.params.value as Record<string, unknown>)['rule-1'],
-            ).toEqual(['warn', { option: 'value' }]);
-        }
-    });
-
-    it('deep-clones ConfigNode.value array element isolation', () => {
-        const original = {
-            type: CommentRuleType.ConfigCommentRule,
-            category: RuleCategory.Comment,
-            syntax: TEST_SYNTAX,
-            marker: { type: NodeType.Value, value: '!' },
-            command: { type: NodeType.Value, value: 'aglint' },
-            params: {
-                type: NodeType.ConfigNode,
-                value: { rules: [1, 2, 3] } as object,
-            },
-        };
-        const result = cloneConfigCommentRule(original);
-
-        if (result.params && result.params.type === NodeType.ConfigNode) {
-            (result.params.value as Record<string, number[]>).rules.push(4);
-            expect(
-                (original.params.value as Record<string, number[]>).rules,
-            ).toHaveLength(3);
-        }
     });
 });
 

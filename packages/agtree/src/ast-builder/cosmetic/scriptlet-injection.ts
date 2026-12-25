@@ -44,7 +44,8 @@ import {
 } from '../../parser/cosmetic/constants';
 import { NO_VALUE } from '../../parser/network/constants';
 import { QuoteType, QuoteUtils } from '../../utils';
-import { ESCAPE_CHARACTER, SEMICOLON } from '../../utils/constants';
+import { SEMICOLON } from '../../utils/constants';
+import { getParameterQuoteType } from '../../utils/quotes';
 import {
     SYNTAX_ABP,
     SYNTAX_ADG,
@@ -56,54 +57,6 @@ import { ModifierListAstBuilder } from '../misc/modifier-list';
 import type { ParseOptions } from '../options';
 
 import { ElementHidingAstBuilder } from './element-hiding';
-
-/**
- * Determines the quote type of a raw scriptlet parameter.
- *
- * `QuoteUtils.getStringQuoteType()` only looks at the first and last
- * character, so it reports an unterminated quoted argument such as `'\'` as a
- * single-quoted value and the surrounding quotes are then stripped from the
- * value. Version 4 treated such an argument as unquoted text; a closing quote
- * preceded by an odd number of backslashes is escaped and does not close the
- * quote.
- *
- * @param raw Raw parameter text.
- *
- * @returns Quote type, or `QuoteType.None` when the closing quote is escaped.
- */
-function getParameterQuoteType(raw: string): QuoteType {
-    const quoteType = QuoteUtils.getStringQuoteType(raw);
-    if (quoteType === QuoteType.None) {
-        return QuoteType.None;
-    }
-
-    let backslashes = 0;
-    for (let i = raw.length - 2; i >= 0 && raw[i] === ESCAPE_CHARACTER; i -= 1) {
-        backslashes += 1;
-    }
-
-    return backslashes % 2 === 0 ? quoteType : QuoteType.None;
-}
-
-/**
- * Checks whether a quoted argument has the same quote also between its first and
- * last character, e.g. `'a'b'c'`. Escaped quotes do not count.
- *
- * @param raw Raw parameter text.
- *
- * @returns Whether the argument has an inner quote.
- */
-function hasInnerQuote(raw: string): boolean {
-    for (let i = 1; i < raw.length - 1; i += 1) {
-        if (raw[i] === ESCAPE_CHARACTER) {
-            i += 1;
-        } else if (raw[i] === raw[0]) {
-            return QuoteUtils.getStringQuoteType(raw) !== QuoteType.None;
-        }
-    }
-
-    return false;
-}
 
 /**
  * Scriptlet injection cosmetic rule AST parser.
@@ -398,9 +351,7 @@ export class ScriptletInjectionAstBuilder {
                     parameterList.children.push(null);
                 } else {
                     const raw = source.slice(pStart, pEnd);
-                    // Adblock Plus joins quoted and other parts of an argument,
-                    // e.g. `'a'b'c'`. Such an argument keeps its text.
-                    const quoteType = hasInnerQuote(raw) ? QuoteType.None : getParameterQuoteType(raw);
+                    const quoteType = getParameterQuoteType(raw);
                     const param: Parameter = {
                         type: NodeType.Parameter,
                         value: quoteType !== QuoteType.None ? QuoteUtils.removeQuotesAndUnescape(raw) : raw,

@@ -24,9 +24,9 @@ export class HintGenerator extends BaseGenerator {
 
         result += hint.name.value;
 
-        if (hint.params && hint.params.children.length > 0) {
+        if (hint.params) {
             result += OPEN_PARENTHESIS;
-            result += ParameterListGenerator.generate(hint.params, COMMA);
+            result += ParameterListGenerator.generate(hint.params, COMMA, true, true);
             result += CLOSE_PARENTHESIS;
         }
 

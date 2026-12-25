@@ -19,6 +19,6 @@ test('native rule allocation samples are identical in 10 runs', () => {
     expectNativeStable(NativeEntry.Rule, measurements);
 });
 
-test.fails('[library-defect] scriptlet-escaped-quotes allocation through rule — remove known if this passes', () => {
+test('scriptlet-escaped-quotes allocation is linear through rule', () => {
     expectNativeLinear(NativeEntry.Rule, measurements);
 });

@@ -788,12 +788,6 @@
             "issue": "v6-architecture"
         },
         {
-            "current": "src/generator/comment/config-comment-generator.ts",
-            "target": "src/generator/comment.ts",
-            "action": "merge",
-            "issue": "v6-architecture"
-        },
-        {
             "current": "src/generator/comment/hint-comment-generator.ts",
             "target": "src/generator/comment.ts",
             "action": "merge",
@@ -1066,6 +1060,12 @@
         {
             "current": "src/parser/classifier.ts",
             "target": "src/structural/classifier.ts",
+            "action": "rename",
+            "issue": "v6-architecture"
+        },
+        {
+            "current": "src/parser/comment/agent-version.ts",
+            "target": "src/structural/comment/agent-version.ts",
             "action": "rename",
             "issue": "v6-architecture"
         },

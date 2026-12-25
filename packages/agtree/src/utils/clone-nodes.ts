@@ -8,7 +8,6 @@ import {
     type AnyRule,
     type AppList,
     type CommentRule,
-    type ConfigCommentRule,
     CosmeticRuleType,
     type CssAtRule,
     type CssAtRulePrelude,
@@ -390,17 +389,6 @@ export function cloneCommentRule(node: CommentRule): CommentRule {
  * @returns Cloned MetadataCommentRule.
  */
 export function cloneMetadataCommentRule(node: MetadataCommentRule): MetadataCommentRule {
-    return cloneStructure(node);
-}
-
-/**
- * Clones a `ConfigCommentRule` node, including the values of its parameters.
- *
- * @param node ConfigCommentRule to clone.
- *
- * @returns Cloned ConfigCommentRule.
- */
-export function cloneConfigCommentRule(node: ConfigCommentRule): ConfigCommentRule {
     return cloneStructure(node);
 }
 

@@ -1,5 +1,5 @@
 /**
- * Deterministic measure used for a known quadratic defect.
+ * Deterministic measure that shows quadratic work.
  */
 export enum QuadraticMetric {
     Steps = 'steps',
@@ -16,7 +16,7 @@ export interface ComplexityShape {
     id: string;
 
     /**
-     * Deterministic measure that exposes the quadratic defect.
+     * Deterministic measure that is checked in a separate file.
      */
     quadraticMetric?: QuadraticMetric;
 
@@ -248,6 +248,10 @@ export const COMPLEXITY_SHAPES: readonly ComplexityShape[] = [
     {
         id: 'hint-params',
         generate: (n) => `!+ PLATFORM(${repeat('a,', n)}a)`,
+    },
+    {
+        id: 'hint-params-escaped-commas',
+        generate: (n) => `!+ PLATFORM(${repeat('a\\,', n)}a)`,
     },
     {
         id: 'preprocessor-include-path',

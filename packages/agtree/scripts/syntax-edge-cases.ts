@@ -558,7 +558,9 @@ export const EDGE_CASES: readonly EdgeCase[] = [
         input: "##+js(a, 'a\\\\'b')",
         spec: ['SCRG-08'],
         facts: cosmeticFacts('ScriptletInjectionRule', 'UblockOrigin', {
-            domains: [], args: ['a', "a\\\\'b"],
+            // The second quote does not end the argument, so uBlock Origin reads
+            // all quotes as characters
+            domains: [], args: ['a', "'a\\\\'b'"],
         }),
     },
     {
@@ -836,22 +838,28 @@ export const EDGE_CASES: readonly EdgeCase[] = [
         facts: commentFacts('CommentRule'),
     },
     {
+        // AdGuard takes the line for a part of a condition, uBlock Origin does not
         id: 'doc-comment-009',
         input: '!#ifabc',
         spec: ['PRE-07'],
-        facts: commentFacts('CommentRule'),
+        error: { code: 'AdblockSyntaxError', at: 'abc' },
+        known: KnownIssue.V6Architecture,
     },
     {
+        // AdGuard takes the line for a part of a condition, uBlock Origin does not
         id: 'doc-comment-010',
         input: '!#ifx',
         spec: ['PRE-07'],
-        facts: commentFacts('CommentRule'),
+        error: { code: 'AdblockSyntaxError', at: 'x' },
+        known: KnownIssue.V6Architecture,
     },
     {
+        // AdGuard takes the line for a part of a condition, uBlock Origin does not
         id: 'doc-comment-011',
         input: '!#endifabc',
         spec: ['PRE-07'],
-        facts: commentFacts('CommentRule'),
+        error: { code: 'AdblockSyntaxError', at: 'abc' },
+        known: KnownIssue.V6Architecture,
     },
     {
         id: 'doc-comment-012',
@@ -879,7 +887,7 @@ export const EDGE_CASES: readonly EdgeCase[] = [
         id: 'doc-comment-015',
         input: '!#safari_cb_affinity general',
         spec: ['PRE-06'],
-        error: { code: 'AdblockSyntaxError', at: ' ' },
+        error: { code: 'AdblockSyntaxError', at: 'general' },
     },
     {
         id: 'doc-comment-017',
@@ -942,6 +950,21 @@ export const EDGE_CASES: readonly EdgeCase[] = [
         input: '!#if cap_html_filtering',
         spec: ['PRE-05'],
         facts: commentFacts('PreProcessorCommentRule'),
+    },
+    {
+        // Both AdGuard and uBlock Origin end the condition here
+        id: 'doc-comment-027',
+        input: '!#endif//x',
+        spec: ['PRE-03'],
+        facts: commentFacts('PreProcessorCommentRule'),
+        roundTrip: 'whitespace',
+        roundTripOutput: '!#endif //x',
+    },
+    {
+        id: 'doc-comment-028',
+        input: "!+ PLATFORM('a)",
+        spec: ['HINT-02'],
+        facts: { ...commentFacts('HintCommentRule'), syntax: 'AdGuard' },
     },
     {
         id: 'doc-list-001',

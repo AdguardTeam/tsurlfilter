@@ -19,6 +19,11 @@ describe('ScriptletParams', () => {
             expect(params.toString()).toBe("//scriptlet('set-cookie', 'test', 'true')");
         });
 
+        it('keeps quotes that belong to an argument', () => {
+            const params = new ScriptletParams('set-cookie', ['"a"', "'a'", 'a']);
+            expect(params.toString()).toBe(String.raw`//scriptlet('set-cookie', '"a"', '\'a\'', 'a')`);
+        });
+
         it('normalizes double quotes to single quotes', () => {
             const params = new ScriptletParams('set-cookie', ['test']);
             expect(params.toString()).toBe("//scriptlet('set-cookie', 'test')");

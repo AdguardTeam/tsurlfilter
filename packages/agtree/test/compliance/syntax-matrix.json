@@ -35523,8 +35523,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -35553,8 +35553,7 @@
         "doc-matrix-593",
         "doc-comment-002",
         "doc-comment-003"
-      ],
-      "releaseNote": "metadata headers (`! Title:`, `! Homepage:`, `! Expires:`, `! Version:`, `! Redirect:`) does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "CMT-04",
@@ -35915,7 +35914,8 @@
         "doc-comment-012",
         "doc-comment-013",
         "doc-comment-014",
-        "doc-comment-024"
+        "doc-comment-024",
+        "doc-comment-027"
       ]
     },
     {
@@ -35938,8 +35938,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -35979,8 +35979,7 @@
       },
       "tests": [
         "doc-matrix-600"
-      ],
-      "releaseNote": "`!# if` (space) is not a directive does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "PRE-05",
@@ -36086,8 +36085,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -36118,8 +36117,7 @@
       "tests": [
         "doc-matrix-602",
         "doc-comment-015"
-      ],
-      "releaseNote": "`!#safari_cb_affinity(…)` does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "PRE-07",
@@ -36143,8 +36141,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [],
       "examples": {
@@ -36161,8 +36159,7 @@
         "doc-comment-009",
         "doc-comment-010",
         "doc-comment-011"
-      ],
-      "releaseNote": "unknown `!#…` lines (`!#-----`, `!# text`) does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "HINT-01",
@@ -36225,7 +36222,6 @@
         ],
         "mustReject": [],
         "fixtureIds": [
-          "KB:8b90b8e2fb",
           "KB:01955e57c8",
           "KB:2fafd40cd5",
           "KB:3281f05737",
@@ -36264,8 +36260,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -36292,9 +36288,9 @@
         ]
       },
       "tests": [
-        "doc-matrix-605"
-      ],
-      "releaseNote": "`PLATFORM(…)` / `NOT_PLATFORM(…)` (incl. `corelibs` alias) does not yet match the pinned documentation. The correction is planned for AGTree v6."
+        "doc-matrix-605",
+        "doc-comment-028"
+      ]
     },
     {
       "id": "LIST-01",

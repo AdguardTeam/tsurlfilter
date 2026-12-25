@@ -88,17 +88,34 @@ export const UboCanonField = Object.freeze({
 const METADATA_HEADERS = Object.freeze([
     'checksum',
     'description',
+    'diff-expires',
+    'diff-name',
+    'diff-path',
     'expires',
     'homepage',
-    'last modified',
+    'last-modified',
     'lastmodified',
     'licence',
     'license',
-    'time updated',
+    'redirect',
+    'time-updated',
     'timeupdated',
     'version',
     'title',
 ]);
+
+/**
+ * Matches the directives that AGTree accepts. Any other `!#` line is a comment.
+ *
+ * `!#if` and `!#include` need parameters, and nothing can follow the parentheses
+ * of `!#safari_cb_affinity`.
+ */
+const DIRECTIVE_PATTERN = new RegExp(`^!#(${[
+    /if(?!\w)(?=[ \t]*\S)/,
+    /(?:else|endif)(?!\w)/,
+    /include(?=[ \t]+\S|\()/,
+    /safari_cb_affinity(?=[ \t]*(?:$|\((?:\\.|[^\\)])*\)[ \t]*$))/,
+].map(({ source }) => source).join('|')})([\\s\\S]*)$`);
 
 /**
  * Network option names that expose request content types.
@@ -215,14 +232,9 @@ export class UboCanon {
     static fillComment(record, text) {
         record.cls = UboCanonClass.Comment;
         const trimmed = text.trimStart();
-        if (trimmed.startsWith('!#')) {
+        const match = DIRECTIVE_PATTERN.exec(trimmed);
+        if (match !== null) {
             record.subtype = UboCanonSubtype.Preparser;
-            const match = /^!#([A-Za-z]+)([\s\S]*)$/.exec(trimmed);
-            if (match === null) {
-                record[UboCanonField.PreDirective] = '';
-                record[UboCanonField.PreValue] = '';
-                return;
-            }
             const [, directive, rest] = match;
             record[UboCanonField.PreDirective] = directive;
             record[UboCanonField.PreValue] = rest.startsWith(' ') || rest.startsWith('\t')
@@ -230,7 +242,8 @@ export class UboCanon {
                 : rest;
             return;
         }
-        if (/^!\+\s/.test(trimmed)) {
+        // The white space after `!+` is optional
+        if (trimmed.startsWith('!+')) {
             record.subtype = UboCanonSubtype.Hint;
             return;
         }
@@ -242,18 +255,19 @@ export class UboCanon {
     }
 
     /**
-     * Tests the narrow `! Header: value` metadata form used by AGTree.
+     * Tests the `! Header: value` and `# Header: value` metadata forms used by
+     * AGTree. The white space before the header is optional.
      *
      * @param {string} text Trimmed comment line.
      *
      * @returns {boolean} Whether the comment is a metadata header.
      */
     static isMetadataComment(text) {
-        const match = /^![ \t]+([A-Za-z][A-Za-z \t]*?)[ \t]*:/.exec(text);
+        const match = /^[!#][ \t]*([A-Za-z][A-Za-z \t-]*?)[ \t]*:/.exec(text);
         if (match === null) {
             return false;
         }
-        return METADATA_HEADERS.includes(match[1].toLowerCase());
+        return METADATA_HEADERS.includes(match[1].toLowerCase().replace(/ +/g, '-'));
     }
 
     /**

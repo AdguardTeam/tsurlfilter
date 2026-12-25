@@ -14,6 +14,7 @@
  */
 
 import { AdblockSyntaxError } from '../../errors/adblock-syntax-error';
+import { CHAR_UNDERSCORE, CHAR_UPPER_A, CHAR_UPPER_Z } from '../../tokenizer/char-codes';
 import { TokenType } from '../../tokenizer/token-types';
 import type { ParserContext } from '../context';
 import { skipWs, tokenStart } from '../context';
@@ -68,13 +69,36 @@ export const HINT_FIELD_PARAMS_END = 3;
 export const MAX_HINT_COUNT = 240;
 
 /**
+ * Finds the end of the uppercase letters and underscores of a hint name.
+ *
+ * @param source Source string.
+ * @param start Start offset of the name.
+ * @param end End offset of the name.
+ *
+ * @returns Offset of the first invalid character, or `end`.
+ */
+function findHintNameEnd(source: string, start: number, end: number): number {
+    let i = start;
+    while (i < end) {
+        const code = source.charCodeAt(i);
+        if (code !== CHAR_UNDERSCORE && !(code >= CHAR_UPPER_A && code <= CHAR_UPPER_Z)) {
+            break;
+        }
+        i += 1;
+    }
+
+    return i;
+}
+
+/**
  * Parser for hint comment rules (`!+ HINT_NAME[(params)] ...`).
  */
 export class HintCommentParser implements StructuralParser {
     /**
      * Fills `ctx.data` with hint structural indices.
      *
-     * Assumes the caller has verified the rule starts with `!+`.
+     * Assumes the caller has verified the rule starts with `!+`. A hint name
+     * has only uppercase letters and underscores.
      *
      * @param ctx Parser context (tokenizer output must be loaded).
      * @param startTi Inclusive start token index. Defaults to 0.
@@ -82,7 +106,7 @@ export class HintCommentParser implements StructuralParser {
      * @param dataOffset Offset within ctx.data to write output. Defaults to 0.
      */
     public static parse(ctx: ParserContext, startTi = 0, endTi = ctx.tokenCount, dataOffset = 0): void {
-        const { data, ends } = ctx;
+        const { data, ends, source } = ctx;
 
         const ruleStart = startTi > 0 ? ends[startTi - 1] : ctx.sourceStart;
         const ruleEnd = endTi > 0 && endTi <= ctx.tokenCount ? ends[endTi - 1] : ruleStart;
@@ -119,7 +143,20 @@ export class HintCommentParser implements StructuralParser {
                 ti += 1;
             }
 
-            const nameEnd = ti > 0 ? ends[ti - 1] : nameStart;
+            const nameEnd = ends[ti - 1];
+
+            if (nameEnd <= nameStart) {
+                throw new AdblockSyntaxError('Empty hint name', nameStart, ends[ti]);
+            }
+
+            const validEnd = findHintNameEnd(source, nameStart, nameEnd);
+            if (validEnd !== nameEnd) {
+                throw new AdblockSyntaxError(
+                    `Invalid hint name: "${source.slice(nameStart, nameEnd)}"`,
+                    validEnd,
+                    nameEnd,
+                );
+            }
 
             // Params: present if next (non-space) token is OpenParen
             let paramsStart = -1;
@@ -141,7 +178,7 @@ export class HintCommentParser implements StructuralParser {
                 // error in 4.x; v5 used to close it implicitly (F-028).
                 if (ti >= endTi) {
                     throw new AdblockSyntaxError(
-                        `Missing closing parenthesis for hint "${ctx.source.slice(nameStart, nameEnd)}"`,
+                        `Missing closing parenthesis for hint "${source.slice(nameStart, nameEnd)}"`,
                         paramsStart,
                         ruleEnd,
                     );
@@ -150,7 +187,15 @@ export class HintCommentParser implements StructuralParser {
                 // skip CloseParen
                 ti += 1;
 
-                paramsEnd = ti > 0 ? ends[ti - 1] : paramsStart;
+                paramsEnd = ends[ti - 1];
+
+                if (ti < endTi && ctx.types[ti] !== TokenType.Whitespace) {
+                    throw new AdblockSyntaxError(
+                        `Unexpected text after the parameters of hint "${source.slice(nameStart, nameEnd)}"`,
+                        paramsEnd,
+                        ruleEnd,
+                    );
+                }
             }
 
             if (count >= maxRecords) {
@@ -170,6 +215,10 @@ export class HintCommentParser implements StructuralParser {
             data[base + HINT_FIELD_PARAMS_END] = paramsEnd;
 
             count += 1;
+        }
+
+        if (count === 0) {
+            throw new AdblockSyntaxError('Empty hint list', ruleStart, ruleEnd);
         }
 
         data[dataOffset + CM_KIND] = CommentKind.Hint;

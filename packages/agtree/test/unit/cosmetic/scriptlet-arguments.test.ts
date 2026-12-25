@@ -55,6 +55,8 @@ describe('scriptlet arguments', () => {
         ['example.com##+js( )', []],
         ['example.com##+js(a,,c)', [['a', null, 'c']]],
         ['example.com##+js(a,)', [['a', null]]],
+        ['example.com##+js(a, b\\ , c)', [['a', 'b\\', 'c']]],
+        ['example.com##+js(a, b\\\t, c)', [['a', 'b\\', 'c']]],
         ['example.com##+js(scriptlet0, arg00\\,arg01, arg1)', [['scriptlet0', 'arg00\\,arg01', 'arg1']]],
         ["example.com##+js('scriptlet0', 'arg0')", [[single('scriptlet0'), single('arg0')]]],
         ['example.com##script:inject(foo)', [['foo']]],
@@ -167,6 +169,7 @@ describe('scriptlet arguments', () => {
         ['example.org##+js(aopr, a):matches-path(/a(b):style(c)/)', '/a(b):style(c)/'],
         ['example.org##+js(a, b):matches-path(/a[):style(b]x/)', '/a[):style(b]x/'],
         ['example.org##+js(a, b):matches-path(/a[):style(b]x/ )', '/a[):style(b]x/'],
+        ['example.org##+js(a, b):matches-path(/a[):style(b]x/i)', '/a[):style(b]x/i'],
         ['example.org##+js(a, b):matches-path(/[a):style(]b/)', '/[a):style(]b/'],
         // Not the start of another modifier
         ['example.org##+js(a, b):matches-path(/a) style(b)', '/a) style(b'],

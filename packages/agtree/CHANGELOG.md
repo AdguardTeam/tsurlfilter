@@ -57,6 +57,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   (`ConversionSourceMap`), non-fatal per-rule errors and reverse-lookup
   helpers (`getOriginalContent`, `getOriginalRuleText`, …), plus
   `conversionSourceMapValidator` and `createEmptyConversionSourceMap`.
+- `QuoteUtils.quoteAndEscape()` encloses a string in quotes and escapes the quotes in
+  it.
 - `CosmeticRuleSeparatorUtils.findModifierListEnd()` finds the `]` that closes the
   modifier list of a cosmetic rule.
 - `collectRegexValueRegions()` and the `RegexValueRegion` type are exported
@@ -282,6 +284,15 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - **BREAKING:** a line feed or a carriage return inside a single rule is an
   `AdblockSyntaxError`. Parse text with several lines with
   `FilterListPipeline`.
+- **BREAKING:** only `!#if`, `!#else`, `!#endif`, `!#include` and
+  `!#safari_cb_affinity` are preprocessor directives. Any other `!#…` line, e.g.
+  `!#------` or `!# if (adguard)`, is a `CommentRule`.
+- **BREAKING:** a letter, a digit or `_` directly after `!#if`, `!#else` or
+  `!#endif` is a syntax error. Other text is allowed there, e.g. `!#endif//x`.
+- **BREAKING:** an empty hint comment, a hint name with other characters than
+  uppercase letters and `_`, and text after the parameters of a hint or of
+  `!#safari_cb_affinity` are syntax errors.
+- An agent with two versions, e.g. `[AdGuard 1.0 2.0]`, is a syntax error.
 - White space around a rule never changes how the rule is parsed. This includes
   a trailing `\r`, a byte order mark and a no-break space. The generated rule
   has no such padding.
@@ -302,6 +313,9 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - **BREAKING:** AGLint configuration comments, e.g. `! aglint-disable`, are no
   longer parsed into `ConfigCommentRule`. They are plain `CommentRule` nodes
   that keep the original text.
+- **BREAKING:** `ConfigCommentRule`, `ConfigCommentParser`,
+  `AGLINT_COMMAND_PREFIX`, `CommentRuleType.ConfigCommentRule` and
+  `CommentKind.Config` are removed.
 - **BREAKING:** the legacy `converter`, `generator`, `nodes` and `ast-utils`
   implementations are replaced by the pipeline stack.
 - **BREAKING:** the `platform-helpers` utilities, replaced by `Platform`
@@ -310,6 +324,14 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 
 ### Fixed
 
+- `! Diff-Path:`, `! Diff-Name:`, `! Diff-Expires:` and `! Redirect:` are parsed
+  as `MetadataCommentRule`. So are header names with a hyphen or with several
+  spaces between the words, e.g. `! Last-Modified:`.
+- `QuoteUtils.escapeUnescapedOccurrences()` and
+  `QuoteUtils.unescapeSingleEscapedOccurrences()` count the backslashes before a
+  character. So the generator keeps values such as `[a="x\\"]` and `a\\\,b`.
+- `!+ PLATFORM()` is generated without changes.
+- The range of a syntax error never ends after the end of the rule.
 - A uBlock Origin scriptlet rule with `:matches-path()`, e.g.
   `##+js(aopr, a):matches-path(/page)`, is generated without changes.
 - **BREAKING:** `:matches-media()`, `:style()` and `:remove()` after a uBlock
@@ -319,6 +341,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   scriptlet, e.g. `##+js(aopr, a):matches-path(/page):matches-media(print)`, is
   an `AdblockSyntaxError`.
 - A scriptlet argument can end with a backslash, e.g. `##+js(x, b\)`.
+- Scriptlet arguments keep their quotes and white space when they are converted to
+  uBlock Origin, e.g. `'"a"'` or `'a '`.
 - Only a whole `remove: true` declaration makes a removal rule, so
   `(remove: true)` does not.
 - Commas in a regular expression no longer split a modifier list, e.g. in
@@ -486,6 +510,11 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - A scriptlet argument ending with an escape before the closing parenthesis,
   e.g. `a.com##+js(acs, Math, '\\x)`, parses again; an argument whose quote is
   left unterminated keeps its raw text.
+- uBlock Origin scriptlet arguments with a quote that does not enclose the
+  whole argument are read as in uBlock Origin, e.g. the second argument of
+  `##+js(set, ', c)` is `'`.
+- A quote after an even number of backslashes is escaped in generated scriptlet
+  arguments and HTML attribute values, e.g. in `'a\\\'b'`.
 - uBO→ADG conversion preserves a scriptlet parameter whose closing quote is
   escaped, so `lnk2.cc##+js(aeld, , '\')` becomes
   `lnk2.cc#%#//scriptlet('ubo-aeld', '', '\')`.

@@ -6,7 +6,6 @@ import type {
     Agent,
     AgentCommentRule,
     CommentRule,
-    ConfigCommentRule,
     Hint,
     HintCommentRule,
     MetadataCommentRule,
@@ -64,51 +63,6 @@ export function visitMetadataCommentRule(
             return;
         }
         visitChild(node.value, node);
-    }
-}
-
-/**
- * Visit children of a ConfigCommentRule node.
- *
- * @param node ConfigCommentRule node.
- * @param visitChild Callback to visit each child.
- * @param reverse Whether to iterate in reverse.
- */
-export function visitConfigCommentRule(
-    node: ConfigCommentRule,
-    visitChild: VisitChildFn,
-    reverse: boolean,
-): void {
-    if (reverse) {
-        if (node.comment !== undefined) {
-            if (!visitChild(node.comment, node)) {
-                return;
-            }
-        }
-        if (node.params !== undefined) {
-            if (!visitChild(node.params, node)) {
-                return;
-            }
-        }
-        if (!visitChild(node.command, node)) {
-            return;
-        }
-        visitChild(node.marker, node);
-    } else {
-        if (!visitChild(node.marker, node)) {
-            return;
-        }
-        if (!visitChild(node.command, node)) {
-            return;
-        }
-        if (node.params !== undefined) {
-            if (!visitChild(node.params, node)) {
-                return;
-            }
-        }
-        if (node.comment !== undefined) {
-            visitChild(node.comment, node);
-        }
     }
 }
 

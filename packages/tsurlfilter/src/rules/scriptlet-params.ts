@@ -71,12 +71,12 @@ export class ScriptletParams {
         result.push('(');
 
         if (this.name) {
-            result.push(QuoteUtils.setStringQuoteType(this.name, QuoteType.Single));
+            result.push(QuoteUtils.quoteAndEscape(this.name, QuoteType.Single));
         }
 
         if (this.args.length) {
             result.push(', ');
-            result.push(this.args.map((arg) => QuoteUtils.setStringQuoteType(arg, QuoteType.Single)).join(', '));
+            result.push(this.args.map((arg) => QuoteUtils.quoteAndEscape(arg, QuoteType.Single)).join(', '));
         }
 
         result.push(')');

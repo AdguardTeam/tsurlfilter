@@ -161,7 +161,7 @@ export function handleAttributeSelector(
             throw new AdblockSyntaxError(
                 'Expected attribute selector value after operator',
                 operatorEnd,
-                operatorEnd + 1,
+                i < endTi ? ends[i] : operatorEnd,
             );
         }
 

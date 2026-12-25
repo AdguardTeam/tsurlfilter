@@ -82,6 +82,13 @@ describe('conversion differences from previous AGTree versions', () => {
             .toEqual(["example.com##+js(remove-attr, onerror, img[src='x'])"]);
     });
 
+    it('keeps the quotes and white space of AdGuard scriptlet parameters for uBlock Origin', () => {
+        expect(convert("example.com#%#//scriptlet('remove-node-text', 'script', '\"a\"')").ubo())
+            .toEqual(["example.com##+js(remove-node-text, script, '\"a\"')"]);
+        expect(convert("example.com#%#//scriptlet('set-constant', 'a ', 'true')").ubo())
+            .toEqual(["example.com##+js(set-constant, 'a ', true)"]);
+    });
+
     it('converts plain uBlock Origin HTML text to a case-insensitive AdGuard pattern', () => {
         expect(convert('example.com##^script:has-text(a.b)').adg()).toEqual([
             String.raw`example.com$$script:contains(/a\.b/i)`,

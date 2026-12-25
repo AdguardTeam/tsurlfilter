@@ -16,6 +16,7 @@ import type { ParserContext } from '../context';
 import { lastNonWs, skipWs, tokenStart } from '../context';
 import type { StructuralParser } from '../types';
 
+import { countVersionWords } from './agent-version';
 import { CM_KIND, CommentKind } from './types';
 
 /**
@@ -52,35 +53,6 @@ export const AGENT_FIELD_END = 1;
  * a misleading "Agent name cannot be empty" error (F-013).
  */
 export const MAX_AGENT_COUNT = 480;
-
-/**
- * Matches a complete agent version.
- *
- * This is the pattern that https://semver.org suggests, except that the patch
- * number is optional (`Adblock Plus 2.0`) and a fourth number is allowed
- * (`uBlock Origin 1.0.15.0`).
- */
-export const AGENT_VERSION_PATTERN = new RegExp([
-    /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){0,2}/,
-    /(?:-(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*)?/,
-    /(?:\+[0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*)?$/,
-].map((part) => part.source).join(''));
-
-/**
- * Matches a word that contains a version, such as `2.0,`. Used only to reject
- * a header with two versions.
- */
-const AGENT_VERSION_LIKE_PATTERN = /\b\d+\.\d+(\.\d+)?\b/;
-
-/**
- * Tokens considered whitespace between an agent name and its versions.
- */
-const AGENT_TOKEN_SEPARATOR_PATTERN = /[ \t]+/;
-
-/**
- * Complete Adblock Plus agent name followed by a version separator.
- */
-const ADBLOCK_PLUS_HEADER_PATTERN = /^Adblock Plus[ \t]/;
 
 /**
  * Parser for adblock agent comment rules (`[Agent1; Agent2]`).
@@ -166,6 +138,11 @@ export class AgentCommentParser implements StructuralParser {
                 );
             }
 
+            // An agent has at most one version, e.g. not `Adblock Plus 1.0 2.0`
+            if (countVersionWords(ctx.source, agentStart, agentEnd) > 1) {
+                throw new AdblockSyntaxError('Duplicated versions are not allowed', ruleStart, ruleEnd);
+            }
+
             const base = dataOffset + CM_AGENT_RECORDS_OFFSET + count * AGENT_RECORD_STRIDE;
 
             data[base + AGENT_FIELD_START] = agentStart;
@@ -181,25 +158,6 @@ export class AgentCommentParser implements StructuralParser {
         // A list without any agent, e.g. `[]` or `[ ]`.
         if (count === 0) {
             throw new AdblockSyntaxError('Empty agent list', ruleStart, ruleEnd);
-        }
-
-        // `[Adblock Plus <version> <version>]` is a filter-list header with two
-        // versions: 4.x rejects it, while v5 kept only the last version and
-        // silently dropped the first one (F-028).
-        if (count === 1) {
-            const agent = ctx.source.slice(
-                data[dataOffset + CM_AGENT_RECORDS_OFFSET + AGENT_FIELD_START],
-                data[dataOffset + CM_AGENT_RECORDS_OFFSET + AGENT_FIELD_END],
-            );
-            if (ADBLOCK_PLUS_HEADER_PATTERN.test(agent)) {
-                const versionCount = agent.split(AGENT_TOKEN_SEPARATOR_PATTERN)
-                    .filter((token) => AGENT_VERSION_LIKE_PATTERN.test(token))
-                    .length;
-
-                if (versionCount > 1) {
-                    throw new AdblockSyntaxError('Duplicated versions are not allowed', ruleStart, ruleEnd);
-                }
-            }
         }
 
         data[dataOffset + CM_KIND] = CommentKind.Agent;

@@ -454,7 +454,7 @@
         {
             "rule": "L7",
             "file": "src/compatibility-tables/index.ts",
-            "detail": "runtime closure loads 46 file(s) of forbidden layer \"structural\", e.g. src/parser/agent-comment-classifier.ts",
+            "detail": "runtime closure loads 47 file(s) of forbidden layer \"structural\", e.g. src/parser/agent-comment-classifier.ts",
             "issue": "public-api"
         },
         {

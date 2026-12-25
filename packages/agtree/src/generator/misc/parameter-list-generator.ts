@@ -1,8 +1,14 @@
 import type { ParameterList } from '../../nodes';
 import { COMMA, EMPTY, SPACE } from '../../utils/constants';
+import { QuoteType, QuoteUtils } from '../../utils/quotes';
 import { BaseGenerator } from '../base-generator';
 
 import { ParameterGenerator } from './parameter-generator';
+
+/**
+ * Matches an odd number of backslashes at the end of a text.
+ */
+const TRAILING_BACKSLASH_REGEX = /(?<!\\)\\(?:\\\\)*$/;
 
 /**
  * Generator for parameter list nodes.
@@ -14,21 +20,34 @@ export class ParameterListGenerator extends BaseGenerator {
      * @param params Parameter list AST.
      * @param separator Separator character (default: comma).
      * @param allowSpace Allow space between parameters (default: true).
+     * @param escapeSeparator Escape the separators inside unquoted parameters
+     * (default: false). Needed where the parser removes these escapes.
      *
      * @returns String representation of the parameter list.
      */
-    public static generate(params: ParameterList, separator = COMMA, allowSpace = true): string {
-        const collection: string[] = [];
-
-        let i = 0;
-        for (; i < params.children.length; i += 1) {
-            const param = params.children[i];
+    public static generate(
+        params: ParameterList,
+        separator = COMMA,
+        allowSpace = true,
+        escapeSeparator = false,
+    ): string {
+        const last = params.children.length - 1;
+        const collection = params.children.map((param, i) => {
             if (param === null) {
-                collection.push(EMPTY);
-            } else {
-                collection.push(ParameterGenerator.generate(param));
+                return EMPTY;
             }
-        }
+
+            const text = ParameterGenerator.generate(param);
+            if (escapeSeparator && param.quoteType === QuoteType.None) {
+                return QuoteUtils.escapeUnescapedOccurrences(text, separator);
+            }
+
+            // A backslash at the end would escape the comma, e.g. in `a\, b`. White
+            // space between them does not belong to the parameter
+            return separator === COMMA && i < last && TRAILING_BACKSLASH_REGEX.test(text)
+                ? `${text}${SPACE}`
+                : text;
+        });
 
         let result = EMPTY;
 

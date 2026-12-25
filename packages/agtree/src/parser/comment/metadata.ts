@@ -17,6 +17,7 @@
  * @see {@link https://help.eyeo.com/adblockplus/how-to-write-filters#special-comments}
  */
 
+import { CHAR_HYPHEN, CHAR_SPACE } from '../../tokenizer/char-codes';
 import { TokenType } from '../../tokenizer/token-types';
 import type { ParserContext } from '../context';
 import { lastNonWs, skipWs, tokenStart } from '../context';
@@ -55,65 +56,88 @@ export const CM_META_VALUE_END_OFFSET = 5;
 export const CM_META_MARKER_IS_HASH = 6;
 
 /**
- * Known metadata header names (lowercase for comparison).
- *
- * Source: `src/parser/comment/metadata-comment-parser.ts`.
+ * Known metadata header names in lowercase, grouped by their first letter. Between
+ * the words, uBlock Origin accepts spaces or a hyphen, so a space here stands for
+ * both, e.g. for `Diff-Path` and `Diff Path`.
  */
-const KNOWN_HEADERS: readonly string[] = [
-    'checksum',
-    'description',
-    'expires',
-    'homepage',
-    'last modified',
-    'lastmodified',
-    'licence',
-    'license',
-    'time updated',
-    'timeupdated',
-    'version',
-    'title',
-];
+const HEADERS_BY_FIRST_LETTER: ReadonlyMap<number, readonly string[]> = new Map([
+    ['checksum'],
+    ['description', 'diff expires', 'diff name', 'diff path'],
+    ['expires'],
+    ['homepage'],
+    ['last modified', 'lastmodified', 'licence', 'license'],
+    ['redirect'],
+    ['title', 'time updated', 'timeupdated'],
+    ['version'],
+].map((headers) => [headers[0].charCodeAt(0), headers]));
 
 /**
- * Case-insensitive comparison of `source[start..start+len)` with `target`.
+ * The bit that differs between the cases of an ASCII letter.
+ */
+const CASE_BIT = 0x20;
+
+/**
+ * Compares a text with a header name.
  *
  * @param source Source string.
- * @param start Start offset in source.
- * @param target Target string (lowercase).
+ * @param start Offset where the text begins.
+ * @param header Lowercase header name.
  *
- * @returns `true` if the region matches `target` case-insensitively.
+ * @returns End offset of the header, or `-1` if the text is different.
  */
-function regionEqualsCI(source: string, start: number, target: string): boolean {
-    if (start + target.length > source.length) {
-        return false;
-    }
+function matchHeader(source: string, start: number, header: string): number {
+    let offset = start;
 
-    for (let i = 0; i < target.length; i += 1) {
-        if (source[start + i].toLowerCase() !== target[i]) {
-            return false;
+    for (let i = 0; i < header.length; i += 1) {
+        const expected = header.charCodeAt(i);
+        const code = source.charCodeAt(offset);
+
+        if (expected !== CHAR_SPACE) {
+            // eslint-disable-next-line no-bitwise
+            if ((code | CASE_BIT) !== expected) {
+                return -1;
+            }
+            offset += 1;
+        } else if (code === CHAR_HYPHEN) {
+            offset += 1;
+        } else if (code === CHAR_SPACE) {
+            while (source.charCodeAt(offset) === CHAR_SPACE) {
+                offset += 1;
+            }
+        } else {
+            return -1;
         }
     }
 
-    return true;
+    return offset;
 }
 
 /**
- * Tries to match a known metadata header starting at `source[start]`.
- * Returns the matched header string, or `null` if none match.
+ * Finds the end of a known metadata header name.
+ *
+ * This is not a regexp, because the engine keeps the last matched string, i.e.
+ * the whole filter list, in memory.
  *
  * @param source Source string.
  * @param start Offset where the header candidate begins.
  *
- * @returns Matched header string or `null`.
+ * @returns End offset of the header, or `-1` if there is no known header.
  */
-export function matchMetadataHeader(source: string, start: number): string | null {
-    for (const header of KNOWN_HEADERS) {
-        if (regionEqualsCI(source, start, header)) {
-            return header;
+export function matchMetadataHeaderEnd(source: string, start: number): number {
+    // eslint-disable-next-line no-bitwise
+    const headers = HEADERS_BY_FIRST_LETTER.get(source.charCodeAt(start) | CASE_BIT);
+    if (!headers) {
+        return -1;
+    }
+
+    for (const header of headers) {
+        const end = matchHeader(source, start, header);
+        if (end !== -1) {
+            return end;
         }
     }
 
-    return null;
+    return -1;
 }
 
 /**
@@ -132,13 +156,13 @@ export function matchMetadataHeader(source: string, start: number): string | nul
  * @returns `true` if the comment is a metadata comment.
  */
 export function isMetadataComment(source: string, start: number, end = source.length): boolean {
-    const header = matchMetadataHeader(source, start);
+    const headerEnd = matchMetadataHeaderEnd(source, start);
 
-    if (header === null) {
+    if (headerEnd === -1) {
         return false;
     }
 
-    let i = start + header.length;
+    let i = headerEnd;
     while (i < end && (source[i] === ' ' || source[i] === '\t')) {
         i += 1;
     }
@@ -154,7 +178,7 @@ export class MetadataCommentParser implements StructuralParser {
      * Fills `ctx.data` with metadata structural indices.
      *
      * Assumes the caller has already confirmed the rule is a metadata comment
-     * (i.e. `matchMetadataHeader` returned a non-null result).
+     * with {@link isMetadataComment}.
      *
      * @param ctx Parser context (tokenizer output must be loaded).
      * @param startTi Inclusive start token index. Defaults to 0.
@@ -178,52 +202,11 @@ export class MetadataCommentParser implements StructuralParser {
 
         const headerStart = tokenStart(ctx, ti);
 
-        // Advance past header tokens until we hit a Colon or Whitespace
-        while (
-            ti < endTi
-            && ctx.types[ti] !== TokenType.Colon
-            && ctx.types[ti] !== TokenType.Whitespace
-        ) {
+        const headerEnd = matchMetadataHeaderEnd(source, headerStart);
+
+        while (ti < endTi && ctx.ends[ti] <= headerEnd) {
             ti += 1;
         }
-
-        // Account for multi-word headers like "Last Modified"
-        if (ti < endTi && ctx.types[ti] === TokenType.Whitespace) {
-            // Peek ahead: if the combined text so far + space + next word matches a
-            // known header, consume the space and next word too.
-            const spaceIdx = ti;
-            // skip whitespace
-            ti += 1;
-
-            if (ti < endTi && ctx.types[ti] !== TokenType.Colon) {
-                const candidateEnd = ctx.ends[ti]; // end of the next word token
-                const candidateLen = candidateEnd - headerStart;
-                let isMultiWord = false;
-
-                for (const header of KNOWN_HEADERS) {
-                    if (
-                        candidateLen === header.length
-                        && regionEqualsCI(source, headerStart, header)
-                    ) {
-                        isMultiWord = true;
-                        break;
-                    }
-                }
-
-                if (isMultiWord) {
-                    // consume the second word token
-                    ti += 1;
-                } else {
-                    // backtrack: header ends before the space
-                    ti = spaceIdx;
-                }
-            } else {
-                // backtrack
-                ti = spaceIdx;
-            }
-        }
-
-        const headerEnd = ti > 0 ? ctx.ends[ti - 1] : headerStart;
 
         // Expect a Colon separator
         ti = skipWs(ctx, ti, endTi);

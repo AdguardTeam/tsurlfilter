@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-    type AnyNode,
-    CommentRuleType,
-    NodeType,
-    RuleCategory,
-} from '../../src/nodes';
-import { SYNTAX_UNKNOWN } from '../../src/utils/syntax-flags';
+import { type AnyNode, NodeType } from '../../src/nodes';
 import fixtures from '../golden/ast.json';
 
 import { InvariantChecker, InvariantId } from './invariants';
@@ -18,10 +12,8 @@ import { NODE_SIGNATURES } from './node-signatures';
  * Mirrors the exclusion list in `test/golden/ast.test.ts`.
  */
 const UNPRODUCED_TYPES = new Set<string>([
-    NodeType.ConfigNode,
     NodeType.CssAtRule,
     NodeType.CssAtRulePrelude,
-    CommentRuleType.ConfigCommentRule,
     NodeType.UboSelector,
 ]);
 
@@ -29,10 +21,6 @@ const UNPRODUCED_TYPES = new Set<string>([
  * Hand-built probes for the declared node types without a parser producer.
  */
 const UNPRODUCED_PROBES: [string, AnyNode][] = [
-    [
-        NodeType.ConfigNode,
-        { type: NodeType.ConfigNode, value: { key: 'value' } },
-    ],
     [
         NodeType.CssAtRule,
         {
@@ -45,17 +33,6 @@ const UNPRODUCED_PROBES: [string, AnyNode][] = [
     [
         NodeType.CssAtRulePrelude,
         { type: NodeType.CssAtRulePrelude, value: 'screen' },
-    ],
-    [
-        CommentRuleType.ConfigCommentRule,
-        {
-            type: CommentRuleType.ConfigCommentRule,
-            category: RuleCategory.Comment,
-            syntax: SYNTAX_UNKNOWN,
-            marker: { type: NodeType.Value, value: '!' },
-            command: { type: NodeType.Value, value: 'include' },
-            params: { type: NodeType.ConfigNode, value: { key: 'value' } },
-        },
     ],
     [
         NodeType.UboSelector,
@@ -85,7 +62,6 @@ const STANDALONE_ROOTS: string[] = [
     NodeType.AttributeSelector,
     NodeType.PseudoClassSelector,
     NodeType.SelectorCombinator,
-    NodeType.ConfigNode,
     NodeType.InvalidRuleError,
 ];
 
