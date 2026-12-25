@@ -24,6 +24,20 @@ const TO_ADG_ROWS: ConversionRow[] = [
         shouldConvert: false,
     },
 
+    // AdGuard apps do not find the separator after another `$`, so the end of the domain has a lookahead
+    {
+        actual: String.raw`/example\.org\/x$/$$div`,
+        expected: [String.raw`[$path=/\/x$/]/example\.org(?!.)/$$div`],
+    },
+    {
+        actual: String.raw`/a$/,/example\.org$\/x/$@$div`,
+        expected: [String.raw`[$path=/\/x/]/example\.org(?!.)/$@$div`, '/a(?!.)/$@$div'],
+    },
+    {
+        actual: String.raw`/example\.org\/x/##^script:has-text(a)`,
+        expected: [String.raw`[$path=/\/x/]/example\.org(?!.)/$$script:contains(/a/i)`],
+    },
+
     // `[min-length]` special attribute selector
     {
         actual: '$$div[min-length="10"]',

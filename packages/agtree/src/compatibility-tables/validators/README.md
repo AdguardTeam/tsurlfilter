@@ -126,9 +126,10 @@ Regex patterns are not valid for the content blocker of Android and for uBlock
 Origin with Manifest V3. For Safari content blockers, they have a warning, because
 only Safari 26 and later versions support them.
 
-With Manifest V3, the AdGuard extension supports `*` and regex patterns only in the
-rules that the browser does not apply, e.g. in rules with `$cookie`. This depends on
-the whole rule, so `RuleValidator` checks it.
+With Manifest V3, some domains are supported only in the rules that the browser does
+not apply, e.g. in rules with `$popup`: regex patterns and the `*` of `$domain` for
+the AdGuard extension, and wildcard TLDs for Adblock Plus. This depends on the whole
+rule, so `RuleValidator` checks it.
 
 For AdGuard apps, a domain or a regex pattern can be at most 255 bytes long.
 

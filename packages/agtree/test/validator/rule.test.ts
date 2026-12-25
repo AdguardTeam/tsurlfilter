@@ -536,6 +536,26 @@ describe('domains of cosmetic rules', () => {
             expect([platform.toString(), isValid]).toEqual([platform.toString(), expected.includes(platform)]);
         }
     });
+
+    it.each([
+        ['example.org', true],
+        ['EXAMPLE.org', true],
+        ['[::1]', true],
+        ['example.*', true],
+        ['~example.*', true],
+        ['*', false],
+        ['*.example.org', false],
+        ['example.*.org', false],
+        ['example*', false],
+        ['example.org,*', false],
+        [String.raw`/example\.org/`, false],
+        [String.raw`/example\.org\/x/`, false],
+        ['example.org/x', false],
+    ])('%s for Adblock Plus', (domains, expected) => {
+        for (const platform of [Platform.AbpExtChrome, Platform.AbpExtChromeMv3, Platform.AbpExtAny]) {
+            expect(validate(`${domains}##.ad`, platform).length === 0).toBe(expected);
+        }
+    });
 });
 
 describe('regular expressions whose path cannot be separated', () => {

@@ -7,33 +7,45 @@ import { RuleConversionError } from '../../errors/rule-conversion-error';
 import {
     type AnyCosmeticRule,
     type AnyRule,
+    CosmeticRuleType,
     ListItemNodeType,
     ListNodeType,
     NodeType,
 } from '../../nodes';
 import { clone } from '../../utils/clone';
-import { ADG_PATH_MODIFIER, COMMA, ESCAPE_CHARACTER } from '../../utils/constants';
+import {
+    ADG_PATH_MODIFIER,
+    COMMA,
+    ESCAPE_CHARACTER,
+    REGEX_MARKER,
+} from '../../utils/constants';
 import { DomainPath } from '../../utils/domain-path';
+import { REGEX_END } from '../../utils/regexp';
 import { RegExpSyntax } from '../../utils/regexp-syntax';
 import { SYNTAX_ADG } from '../../utils/syntax-flags';
 import { createNodeConversionResult, type NodeConversionResult } from '../base-interfaces/conversion-result';
 
 /**
- * Matches a `\` that the `$path` modifier would remove from a regular expression.
+ * Matches a comma, which can be escaped.
  */
-const ESCAPING_BACKSLASH = /\\(?=[[\],\\])/g;
+const ANY_COMMA = /\\?,/g;
+
+/**
+ * Matches the end of the domain in an HTML filtering rule, as `$` in the other rules. AdGuard apps do not find the `$$`
+ * after another `$`.
+ */
+const HTML_RULE_REGEX_END = '(?!.)';
 
 /**
  * Escapes a regular expression of the domain list for the `$path` modifier, which removes the `\` before `[`, `]`, `,`
- * and `\`, e.g. `/\/\[a\]/` is `$path=/\/\\[a\\]/`.
+ * and `\`, e.g. `/\/\[a\]/` is `$path=/\/\x5Ba\x5D/`.
  *
  * @param regex Regular expression between slashes.
  *
  * @returns Value of the modifier.
  */
-const toPathValue = (regex: string): string => RegExpSyntax.unescape(regex, COMMA)
-    .replace(ESCAPING_BACKSLASH, String.raw`\\`)
-    .replaceAll(COMMA, `${ESCAPE_CHARACTER}${COMMA}`);
+const toPathValue = (regex: string): string => RegExpSyntax.encodeBrackets(RegExpSyntax.unescape(regex, COMMA))
+    .replace(ANY_COMMA, `${ESCAPE_CHARACTER}${COMMA}`);
 
 /**
  * Converts path-in-domain syntax to $path modifier.
@@ -142,11 +154,17 @@ export function convertPathInDomainToModifier(
         return convertedRule;
     };
 
+    const isHtmlRule = rule.type === CosmeticRuleType.HtmlFilteringRule;
+
     // Group domains by the value of the `$path` modifier
     const pathGroups = new Map<string, string[]>();
     const domainsWithoutPaths: string[] = [];
 
-    parts.forEach(({ domain, path }, index) => {
+    parts.forEach(({ domain: host, path }, index) => {
+        const domain = isHtmlRule
+            ? host.replace(`${REGEX_END}${REGEX_MARKER}`, `${HTML_RULE_REGEX_END}${REGEX_MARKER}`)
+            : host;
+
         if (path === undefined) {
             domainsWithoutPaths.push(domain);
             return;
