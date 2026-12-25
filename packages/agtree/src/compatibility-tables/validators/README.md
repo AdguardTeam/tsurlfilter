@@ -19,7 +19,9 @@ provided `ValidationContext`.
 - `platform` - Optional `Platform` to validate against. `csp_value`,
   `pipe_separated_domains` and `pipe_separated_methods` accept more values for
   some products. For several products, e.g. for `Platform.AdgAny`, only the
-  values that all of them accept are valid. The default is `Platform.Any`.
+  values that all of them accept are valid, but the limits of content blockers
+  and of Manifest V3 count only for their own platforms, e.g. for
+  `Platform.AdgExtChromeMv3`. The default is `Platform.Any`.
 
 **Throws:** Error if the validator name is not recognized.
 
@@ -111,13 +113,16 @@ Validates domain names for the `$domain`, `$to` and `$top` modifiers.
 - Valid domain names and hostnames, in any letter case
 - Wildcard TLD (e.g., `example.*`)
 - Wildcard subdomain (e.g., `*.example.com`), only for AdGuard apps
-- `*`, only for AdGuard apps and browser extensions
+- `*`, only for AdGuard
 - Regex patterns (e.g., `/^example\.(com\|org)$/`), only for AdGuard and uBlock
   Origin. For AdGuard apps, `/` and `|` must be escaped in them, and for uBlock
   Origin, `/`. The syntax that only the regular expressions of AdGuard apps have,
   e.g. `(?i)`, is valid only for them
 - IPv6 addresses in brackets
 - Negation with `~` prefix (e.g., `~example.com`)
+
+Content blockers and browser extensions with Manifest V3 support neither `*` nor
+regex patterns.
 
 **Valid examples:**
 

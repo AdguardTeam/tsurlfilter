@@ -606,9 +606,10 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - An unescaped comma in the `$replace` regexp no longer splits the modifier, so
   `$replace=/a{1,3}b//` is a single modifier.
 - The modifier validator accepts regular expressions in `$domain`, e.g.
-  `$domain=/^ads\d+\.example\.com$/|example.org`, for AdGuard and uBlock Origin.
-  For AdGuard apps, `/` and `|` must be escaped in them, e.g.
-  `$domain=/^example\.(com\|org)$/`, and for uBlock Origin, `/`.
+  `$domain=/^ads\d+\.example\.com$/|example.org`, for AdGuard and uBlock Origin,
+  but not for content blockers and Manifest V3. For AdGuard apps, `/` and `|` must
+  be escaped in them, e.g. `$domain=/^example\.(com\|org)$/`, and for uBlock
+  Origin, `/`.
 - ADG→uBO conversion decodes escaped quotes in scriptlet parameters, so
   `'a[title=\'x\']'` becomes `a[title='x']`.
 - `collectRegexValueRegions()` accepts spaces and tabs between `=` and the
@@ -726,7 +727,7 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   directives, e.g. `$domain=EXAMPLE.org`.
 - **BREAKING:** the modifier validator rejects a wildcard that a product does not
   support in a domain list. Only AdGuard apps accept `$domain=*.example.org`, and
-  only AdGuard apps and browser extensions accept `$domain=*`.
+  only AdGuard apps and Manifest V2 extensions accept `$domain=*`.
 - For AdGuard apps, the modifier validator accepts the syntax that JavaScript does
   not have in the regular expressions of `$app` and of domain lists, e.g.
   `$domain=/(?i)example\.org/`.

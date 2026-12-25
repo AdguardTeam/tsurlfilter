@@ -39,7 +39,7 @@ import { DomainUtils } from '../utils/domain';
 import { DomainPath } from '../utils/domain-path';
 import { QuoteType, QuoteUtils } from '../utils/quotes';
 import { RegExpUtils } from '../utils/regexp';
-import { RegExpSyntax } from '../utils/regexp-syntax';
+import { APP_ESCAPED_CHARACTERS, RegExpSyntax } from '../utils/regexp-syntax';
 import { AdgAttributeSelectors } from '../utils/special-attributes';
 import { SPECIAL_PSEUDO_CLASS_NAMES } from '../utils/special-pseudo-classes';
 import { SYNTAX_UBO } from '../utils/syntax-flags';
@@ -342,7 +342,7 @@ export class RuleValidator {
         if (isExtension && names.includes('header')) {
             const removeHeader = modifiers[names.indexOf('removeheader')];
 
-            if (removeHeader?.value?.value.toLowerCase().includes(REQUEST_HEADER_PREFIX)) {
+            if (removeHeader?.value?.value.toLowerCase().startsWith(REQUEST_HEADER_PREFIX)) {
                 ctx.addErrorFromNode(RULE_VALIDATION_MESSAGE.HEADER_WITH_REQUEST_HEADER, removeHeader);
             }
         }
@@ -395,7 +395,7 @@ export class RuleValidator {
 
         const isValid = isApp
             ? !REMOVEPARAM_UNESCAPED_SLASH.test(source)
-                && RegExpSyntax.isValidForApps(RegExpSyntax.unescapeDollarSigns(source))
+                && RegExpSyntax.isValidForApps(RegExpSyntax.unescape(source, APP_ESCAPED_CHARACTERS))
             : RegExpSyntax.isValid(source, flags);
 
         if (!isValid) {

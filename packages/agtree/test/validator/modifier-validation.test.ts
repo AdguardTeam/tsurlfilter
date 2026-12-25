@@ -7,7 +7,7 @@ import { describe, expect, test } from 'vitest';
 import { parseModifier } from '../../src/ast-utils/parsing';
 import { Platform } from '../../src/compatibility-tables';
 import { modifiersCompatibilityTable } from '../../src/compatibility-tables/modifiers';
-import { PlatformType, ProductCode } from '../../src/compatibility-tables/platform';
+import { PlatformSpecific, PlatformType, ProductCode } from '../../src/compatibility-tables/platform';
 import { SpecificPlatform } from '../../src/compatibility-tables/platform-compat';
 import { validate } from '../../src/compatibility-tables/validators';
 import { ValidationContext } from '../../src/compatibility-tables/validators/validation-context';
@@ -249,41 +249,52 @@ const GROUPS: ModifierGroup[] = [
         Platform.AdgOsWindows,
         Platform.AdgOsAny,
         Platform.AdgExtChrome,
+        Platform.AdgExtAny,
+        ...Object.values(PlatformSpecific)
+            .filter((browser) => browser.endsWith('_mv3'))
+            .map((browser) => new Platform(ProductCode.Adg, PlatformType.Ext, browser)),
         Platform.AdgCbSafari,
+        Platform.AdgCbAny,
         Platform.AdgAny,
         Platform.UboExtFirefox,
         Platform.UboAny,
+        Platform.UboExtChromeMv3,
         Platform.AbpExtChrome,
     ].map((platform) => {
         const isApp = platform.type === PlatformType.Os;
-        const isUbo = platform.product === ProductCode.Ubo;
-        const isExtension = platform === Platform.AdgExtChrome;
-        const isContentBlocker = platform === Platform.AdgCbSafari;
-        const isAbp = platform.product === ProductCode.Abp;
+        const isExtension = platform === Platform.AdgExtChrome || platform === Platform.AdgExtAny;
+        const isUbo = platform === Platform.UboExtFirefox || platform === Platform.UboAny;
+        // Not Adblock Plus, and not the platforms where the browser applies the rules
+        const hasRegexps = isApp || isExtension || isUbo || platform === Platform.AdgAny;
 
         const values: [string, boolean][] = [
             ['EXAMPLE.org', true],
             ['example.*', true],
-            ['*', isApp || isExtension],
-            ['~*', isApp || isExtension],
+            ['*', hasRegexps && !isUbo],
+            ['~*', hasRegexps && !isUbo],
             ['*.example.org', isApp],
             ['*.example.*', isApp],
-            // Adblock Plus does not have regular expressions here
-            ['/a/', !isAbp],
+            ['/a', false],
+            ['/a/', hasRegexps],
             ['/[/', false],
-            [String.raw`/a\/b/`, !isAbp],
-            [String.raw`/(a\|b)/`, !isAbp],
+            [String.raw`/a\/b/`, hasRegexps],
+            [String.raw`/(a\|b)/`, hasRegexps],
             // AdGuard apps and uBlock Origin end the regular expression at an unescaped `/`
-            ['/a/b/', isExtension || isContentBlocker],
-            ['//a/', isExtension || isContentBlocker],
+            ['/a/b/', isExtension],
+            ['//a/', isExtension],
             // The apps look only at the character before it
-            [String.raw`/a\\/b/`, !isAbp && !isUbo],
+            [String.raw`/a\\/b/`, hasRegexps && !isUbo],
             // They divide the list at an unescaped `|`
-            ['/(a|b)/', isExtension || isContentBlocker || isUbo],
-            ['/|a/', isExtension || isContentBlocker || isUbo],
-            // They have another syntax, and read `\$` as `$`, which cannot be repeated
+            ['/(a|b)/', isExtension || isUbo],
+            ['/|a/', isExtension || isUbo],
+            // They have another syntax
             ['/(?i)a/', isApp],
-            [String.raw`/^\$?a/`, isExtension || isContentBlocker || isUbo],
+            // The products read `\|` as `|`, which cannot be repeated, also after another `\`
+            [String.raw`/a\|*b/`, false],
+            [String.raw`/a\\|*b/`, hasRegexps],
+            // The apps read `\$` and `\,` in the same way
+            [String.raw`/^\$?a/`, isExtension || isUbo],
+            [String.raw`/a{2\,1}/`, isExtension || isUbo],
         ];
 
         return {
@@ -304,8 +315,23 @@ const GROUPS: ModifierGroup[] = [
             "csp=SCRIPT-SRC 'none'",
             "csp=Script-Src 'self'; UPGRADE-INSECURE-REQUESTS",
         ],
-        invalid: [{ raw: "csp=SCRIPT 'none'", error: 'Invalid CSP directives for the modifier: \'csp\': "SCRIPT"' }],
+        invalid: [
+            { raw: "csp=SCRIPT 'none'", error: 'Invalid CSP directives for the modifier: \'csp\': "SCRIPT"' },
+            {
+                raw: 'csp="SCRIPT-SRC" \'none\'',
+                error: "CSP directives should not be quoted for the modifier: 'csp': 'SCRIPT-SRC'",
+            },
+        ],
     })),
+    {
+        name: 'Adblock Plus, $csp directive without a value',
+        platform: Platform.AbpExtChrome,
+        valid: ["csp=SCRIPT-SRC 'none'"],
+        invalid: [{
+            raw: 'csp=SCRIPT-SRC',
+            error: "No CSP value for the modifier and the directive: 'csp': 'SCRIPT-SRC'",
+        }],
+    },
     {
         name: 'AdGuard, value required in blocking rules only',
         platform: Platform.AdgOsWindows,
