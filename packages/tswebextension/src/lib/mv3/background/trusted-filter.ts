@@ -1,23 +1,25 @@
 /**
- * @file Extends {@link IFilter} with a per-filter trust flag used by the
- * engine to decide whether JS / unsafe cosmetic rules are allowed.
+ * @file Makes the trust flag of {@link IFilter} required and adds access to
+ * conversion errors. The flag is used by the engine and by the DNR conversion.
  */
 
 import { Filter, type IFilter } from '@adguard/dnr-converter';
 import { type FilterListConversionError } from '@adguard/tsurlfilter';
 
 /**
- * Extends {@link IFilter} with a trust flag and access to conversion errors.
+ * Extends {@link IFilter} with a required trust flag and access to conversion
+ * errors.
  *
  * Trusted filters (e.g. custom filters explicitly marked as trusted by the
- * user) are allowed to execute JS rules and unsafe cosmetic rules.
- * Untrusted filters have those rule types silently ignored by the engine.
+ * user) are allowed to use JS rules and unsafe network rules, such as
+ * `$removeparam` or `$csp`. In untrusted filters these rules are silently
+ * ignored both by the engine and by the DNR conversion.
  */
 export interface ITrustedFilter extends IFilter {
     /**
      * Returns whether the filter is trusted by the user.
      *
-     * @returns `true` if JS / unsafe rules should be applied.
+     * @returns `true` if JS rules and unsafe network rules should be applied.
      */
     isTrusted(): boolean;
 

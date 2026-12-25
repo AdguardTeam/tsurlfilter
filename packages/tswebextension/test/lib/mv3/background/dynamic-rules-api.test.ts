@@ -1,4 +1,5 @@
 import {
+    afterEach,
     describe,
     expect,
     it,
@@ -94,18 +95,13 @@ type CspConversion = {
 };
 
 /**
- * Mocks the DNR APIs and prepares the dynamic rules and rebuilt CSP rules
- * conversion results for the given user rules.
+ * Mocks the DNR APIs.
  *
- * @param userRules User rules to convert.
  * @param limits Overrides for the mocked DNR quota limits.
  *
- * @returns DNR API mock and prepared conversion results.
+ * @returns DNR API mock.
  */
-const prepareCspConversion = async (
-    userRules: string[],
-    limits: CspQuotaLimits = {},
-): Promise<CspConversion> => {
+const mockDnrApi = (limits: CspQuotaLimits = {}): DnrApiMock => {
     const mockDeclarativeNetRequest: DnrApiMock = {
         getDynamicRules: vi.fn().mockResolvedValue([{ id: 100 }]),
         updateDynamicRules: vi.fn().mockResolvedValue({}),
@@ -119,6 +115,23 @@ const prepareCspConversion = async (
     // @ts-expect-error(2740)
     chrome.declarativeNetRequest = mockDeclarativeNetRequest;
 
+    return mockDeclarativeNetRequest;
+};
+
+/**
+ * Mocks the DNR APIs and prepares the dynamic rules and rebuilt CSP rules
+ * conversion results for the given user rules.
+ *
+ * @param userRules User rules to convert.
+ * @param limits Overrides for the mocked DNR quota limits.
+ *
+ * @returns DNR API mock and prepared conversion results.
+ */
+const prepareCspConversion = async (
+    userRules: string[],
+    limits: CspQuotaLimits = {},
+): Promise<CspConversion> => {
+    const mockDeclarativeNetRequest = mockDnrApi(limits);
     const userFilter = createFilter(userRules, USER_FILTER_ID);
     const conversionResult = await DynamicRulesApi.prepareDynamicFiltering(
         createFilter([], ALLOWLIST_FILTER_ID),
@@ -160,17 +173,13 @@ const updateDynamicFiltering = async (
 
 describe('DynamicRulesApi', () => {
     describe('prepareDynamicFiltering', () => {
-        it('converts trusted-only rules of user rules and trusted custom filters only', async () => {
-            const mockDeclarativeNetRequest = {
-                MAX_NUMBER_OF_UNSAFE_DYNAMIC_RULES: 10,
-                MAX_NUMBER_OF_DYNAMIC_RULES: 10,
-                MAX_NUMBER_OF_REGEX_RULES: 10,
-            };
+        afterEach(() => {
+            // @ts-ignore
+            delete browser.declarativeNetRequest;
+        });
 
-            // @ts-expect-error(2540)
-            browser.declarativeNetRequest = mockDeclarativeNetRequest;
-            // @ts-expect-error(2740)
-            chrome.declarativeNetRequest = mockDeclarativeNetRequest;
+        it('converts trusted-only rules of user rules and trusted custom filters only', async () => {
+            mockDnrApi();
 
             const { ruleset, errors } = await DynamicRulesApi.prepareDynamicFiltering(
                 createFilter([], ALLOWLIST_FILTER_ID),
@@ -195,9 +204,6 @@ describe('DynamicRulesApi', () => {
             expect(errors).toHaveLength(0);
             expect(removedParams.sort()).toEqual(['trusted', 'user']);
             expect(declarativeRules.some(({ condition }) => condition.urlFilter === '||example.org^')).toBe(true);
-
-            // @ts-ignore
-            delete browser.declarativeNetRequest;
         });
     });
 
@@ -232,7 +238,7 @@ describe('DynamicRulesApi', () => {
                 createFilter([allowlistRule], ALLOWLIST_FILTER_ID),
                 createFilter([trustedDomainsException], BLOCKING_TRUSTED_FILTER_ID),
                 createFilter([userRule], USER_FILTER_ID),
-                [createFilter([customRule], CUSTOM_FILTERS_START_ID)],
+                [new TrustedFilter(CUSTOM_FILTERS_START_ID, customRule, true)],
                 [],
             );
 
@@ -247,7 +253,7 @@ describe('DynamicRulesApi', () => {
                 createFilter([allowlistRule], ALLOWLIST_FILTER_ID),
                 createFilter([], BLOCKING_TRUSTED_FILTER_ID),
                 createFilter([userRule], USER_FILTER_ID),
-                [createFilter([customRule], CUSTOM_FILTERS_START_ID)],
+                [new TrustedFilter(CUSTOM_FILTERS_START_ID, customRule, true)],
                 [],
             );
 
@@ -263,7 +269,7 @@ describe('DynamicRulesApi', () => {
                 createFilter([allowlistRule], ALLOWLIST_FILTER_ID),
                 createFilter([trustedDomainsException], BLOCKING_TRUSTED_FILTER_ID),
                 createFilter([userRule], USER_FILTER_ID),
-                [createFilter([customRule], CUSTOM_FILTERS_START_ID)],
+                [new TrustedFilter(CUSTOM_FILTERS_START_ID, customRule, true)],
                 [],
             );
 
@@ -282,7 +288,7 @@ describe('DynamicRulesApi', () => {
                 createFilter([allowlistRule], ALLOWLIST_FILTER_ID),
                 createFilter([], BLOCKING_TRUSTED_FILTER_ID),
                 createFilter([userRule], USER_FILTER_ID),
-                [createFilter([customRule], CUSTOM_FILTERS_START_ID)],
+                [new TrustedFilter(CUSTOM_FILTERS_START_ID, customRule, true)],
                 [],
             );
 
@@ -300,7 +306,7 @@ describe('DynamicRulesApi', () => {
                 createFilter([allowlistRule], ALLOWLIST_FILTER_ID),
                 createFilter([trustedDomainsException], BLOCKING_TRUSTED_FILTER_ID),
                 createFilter([userRule], USER_FILTER_ID),
-                [createFilter([customRule], CUSTOM_FILTERS_START_ID)],
+                [new TrustedFilter(CUSTOM_FILTERS_START_ID, customRule, true)],
                 [],
             );
 

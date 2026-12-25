@@ -97,6 +97,17 @@ const filter = new Filter(filterId, content);
 const filter = new Filter(filterId, async () => fetchContent());
 ```
 
+`Filter` has no trusted flag and is always trusted. To convert an untrusted
+filter, implement the optional `isTrusted()` method of `IFilter`:
+
+```ts
+class UntrustedFilter extends Filter {
+    isTrusted(): boolean {
+        return false;
+    }
+}
+```
+
 ### Ruleset Access
 
 **Before:**

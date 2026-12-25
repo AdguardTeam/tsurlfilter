@@ -21,7 +21,7 @@ import { type RequestMethod, ResourceType } from '../declarative-rule/rule-condi
 import { getErrorMessage } from '../utils/error';
 import { fastHash, fastHash31, hasSpaces } from '../utils/string';
 
-import { OPTION_NAMES, type OptionName } from './option-names';
+import { OPTION_NAMES } from './option-names';
 import { RuleBadfilter } from './rule-badfilter';
 import { RulePriority } from './rule-priority';
 import { type ConversionMeta, type HttpHeaderMatcher } from './rule-types';
@@ -240,28 +240,29 @@ export const REMOVEHEADER_COMPATIBLE_MODIFIERS: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * Modifier names that only trusted filters may use.
+ *
+ * These are the names stored in {@link Rule.enabledModifiers}: aliases are
+ * already converted, and `$redirect-rule` is stored as `$redirect`.
+ */
+const TRUSTED_ONLY_MODIFIERS: ReadonlySet<string> = new Set([
+    OPTION_NAMES.COOKIE,
+    OPTION_NAMES.CSP,
+    OPTION_NAMES.PERMISSIONS,
+    OPTION_NAMES.REDIRECT,
+    OPTION_NAMES.REMOVEHEADER,
+    OPTION_NAMES.REMOVEPARAM,
+    OPTION_NAMES.REPLACE,
+    OPTION_NAMES.URLTRANSFORM,
+]);
+
+/**
  * Parsed and normalized network filtering rule.
  *
  * Instances are created exclusively via the static factory methods
  * {@link Rule.createFromText} and {@link Rule.parseFromNode}.
  */
 export class Rule {
-    /**
-     * Modifiers that only trusted filters may use, by the names under which
-     * they are stored in {@link enabledModifiers}: aliases are already
-     * converted, and `$redirect-rule` is stored as `$redirect`.
-     */
-    private static readonly TRUSTED_ONLY_MODIFIERS: readonly OptionName[] = [
-        OPTION_NAMES.COOKIE,
-        OPTION_NAMES.CSP,
-        OPTION_NAMES.PERMISSIONS,
-        OPTION_NAMES.REDIRECT,
-        OPTION_NAMES.REMOVEHEADER,
-        OPTION_NAMES.REMOVEPARAM,
-        OPTION_NAMES.REPLACE,
-        OPTION_NAMES.URLTRANSFORM,
-    ];
-
     /**
      * Filter list ID from which the rule was extracted.
      */
@@ -936,10 +937,14 @@ export class Rule {
      * same as in `NetworkRule.isUnsafe()` of `@adguard/tsurlfilter`, so that a
      * filter has the same abilities in Manifest V2 and Manifest V3.
      *
+     * `$client`, `$ctag`, `$dnsrewrite` and `$dnstype` are the exception: they
+     * are unsafe in `NetworkRule`, but it rejects them in the extension, and
+     * this package does not convert them for any filter.
+     *
      * @returns `true` if at least one modifier requires a trusted filter.
      */
     public isTrustedOnly(): boolean {
-        return Rule.TRUSTED_ONLY_MODIFIERS.some((modifier) => this.enabledModifiers.has(modifier));
+        return [...this.enabledModifiers].some((modifier) => TRUSTED_ONLY_MODIFIERS.has(modifier));
     }
 
     /**

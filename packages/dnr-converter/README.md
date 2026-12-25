@@ -157,9 +157,15 @@ Single interface used by both conversion flows:
 | --- | --- | --- |
 | `getId()` | `number` | Unique filter identifier |
 | `getContent()` | `Promise<string>` | Returns the full text of the filter list |
-| `getRuleByIndex(index)` | `Promise<string>` | Returns original rule text by character offset |
-| `isTrusted()` | `boolean` | Optional. If it returns `false`, rules that only trusted filters may apply are skipped; a filter without this method is trusted |
+| `getRuleByIndex(index)` | `Promise<string>` | Optional. Returns original rule text by character offset; required only for conversion with `withSourceMap: true` |
+| `isTrusted()` | `boolean` | Optional. If it returns `false`, rules that require a trusted filter are skipped; a filter without this method is trusted |
 | `unloadContent()` | `void` | Releases loaded content from memory |
+
+The following modifiers require a trusted filter: `$cookie`, `$csp`,
+`$permissions`, `$redirect` (including `$redirect-rule`), `$removeheader`,
+`$removeparam`, `$replace` and `$urltransform`. In an untrusted filter, rules
+with these modifiers, including exceptions and `$badfilter` rules, are skipped
+and are not reported in `errors`.
 
 ### `Filter`
 

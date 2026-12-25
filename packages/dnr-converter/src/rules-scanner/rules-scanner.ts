@@ -64,6 +64,11 @@ interface ScannedRulesWithErrors {
 type LineSelector = (line: string) => boolean;
 
 /**
+ * Predicate to select parsed rules.
+ */
+type RuleSelector = (rule: Rule) => boolean;
+
+/**
  * Options of {@link RulesScanner.scanFilters}.
  *
  * An options object is used instead of positional parameters because the
@@ -75,7 +80,7 @@ export interface ScanFiltersOptions {
      * needed for example to apply `$badfilter`: to exclude negated rules from
      * the array of rules that will be returned.
      */
-    filterFn?: (rule: Rule) => boolean;
+    filterFn?: RuleSelector;
 
     /**
      * Maximum number of network rules to scan, all other rules will be ignored.
@@ -222,9 +227,10 @@ export class RulesScanner {
      * Extends the rule predicate with the trust check of the filter.
      *
      * Rules that only trusted filters may apply are dropped silently: this is a
-     * restriction of the filter, not an error in the rule. Their exceptions and
-     * `$badfilter` rules are dropped as well, so an untrusted filter cannot
-     * cancel such rules of other filters.
+     * restriction of the filter, not an error in the rule. Exceptions and
+     * `$badfilter` rules with the same modifiers are dropped as well, so an
+     * untrusted filter cannot use them to cancel such rules of other filters.
+     * Exceptions without these modifiers, such as `@@||example.com^`, are kept.
      *
      * @param filter Filter the rules belong to.
      * @param filterFn Predicate requested by the caller.
@@ -234,8 +240,8 @@ export class RulesScanner {
      */
     private static getRuleSelector(
         filter: IFilter,
-        filterFn?: (rule: Rule) => boolean,
-    ): ((rule: Rule) => boolean) | undefined {
+        filterFn?: RuleSelector,
+    ): RuleSelector | undefined {
         const isTrusted = filter.isTrusted?.() ?? true;
 
         if (isTrusted) {
@@ -302,7 +308,7 @@ export class RulesScanner {
         result: ScannedRulesWithErrors,
         filterId: number,
         segment: LineSegment,
-        filterFn?: (r: Rule) => boolean,
+        filterFn?: RuleSelector,
         maxScannedRules?: number,
         skipErrorLineSelector?: LineSelector,
     ): boolean {

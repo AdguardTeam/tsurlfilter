@@ -24,6 +24,7 @@ Table of content:
             - [staticFiltersIds (MV3 only)](#staticfiltersids-mv3-only)
             - [customFilters (MV3 only)](#customfilters-mv3-only)
                 - [filterId](#filterid-1)
+                - [trusted](#trusted-1)
                 - [content](#content-1)
                 - [conversionData](#conversiondata)
             - [filtersPath (MV3 only)](#filterspath-mv3-only)
@@ -406,7 +407,9 @@ AGTree byte buffer chunks.
 
 type: `boolean`
 
-Determines if filter list js rules should be executed.
+Determines if JS rules and rules with the `$cookie`, `$csp`, `$permissions`,
+`$redirect`, `$removeheader`, `$removeparam`, `$replace` and `$urltransform`
+modifiers from the filter list should be applied.
 
 #### staticFiltersIds (MV3 only)
 
@@ -425,6 +428,12 @@ List of custom filters that can be added/edited/deleted by the user.
 type: `number`
 
 Filter identifier.
+
+##### trusted
+
+type: `boolean`
+
+Same as [trusted](#trusted) in `filters`.
 
 ##### content
 

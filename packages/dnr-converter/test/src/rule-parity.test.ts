@@ -18,7 +18,7 @@ import {
 } from '@adguard/tsurlfilter';
 
 import { ResourceType } from '../../src/declarative-rule/rule-condition';
-import { OPTION_NAMES } from '../../src/rule/option-names';
+import { OPTION_NAMES, type OptionName } from '../../src/rule/option-names';
 import { Rule } from '../../src/rule/rule';
 
 /**
@@ -674,33 +674,162 @@ describe('text roundtrip parity', () => {
 // ---------------------------------------------------------------------------
 describe('trusted-only rules parity', () => {
     /**
-     * Modifiers and their combinations which the corpus does not cover.
+     * A rule for every modifier. The type requires a sample for each name, so
+     * a new modifier cannot be added without being compared.
+     */
+    const MODIFIER_SAMPLES: Record<OptionName, string> = {
+        [OPTION_NAMES.THIRD_PARTY]: '||example.com^$third-party',
+        [OPTION_NAMES.FIRST_PARTY]: '||example.com^$first-party',
+        [OPTION_NAMES.MATCH_CASE]: '||example.com^$match-case',
+        [OPTION_NAMES.IMPORTANT]: '||example.com^$important',
+        [OPTION_NAMES.DOMAIN]: '||example.com^$domain=a.com',
+        [OPTION_NAMES.DENYALLOW]: '||example.com^$denyallow=a.com',
+        [OPTION_NAMES.ELEMHIDE]: '@@||example.com^$elemhide',
+        [OPTION_NAMES.GENERICHIDE]: '@@||example.com^$generichide',
+        [OPTION_NAMES.SPECIFICHIDE]: '@@||example.com^$specifichide',
+        [OPTION_NAMES.GENERICBLOCK]: '@@||example.com^$genericblock',
+        [OPTION_NAMES.JSINJECT]: '@@||example.com^$jsinject',
+        [OPTION_NAMES.URLBLOCK]: '@@||example.com^$urlblock',
+        [OPTION_NAMES.CONTENT]: '@@||example.com^$content',
+        [OPTION_NAMES.DOCUMENT]: '||example.com^$document',
+        [OPTION_NAMES.DOC]: '||example.com^$doc',
+        [OPTION_NAMES.STEALTH]: '@@||example.com^$stealth',
+        [OPTION_NAMES.POPUP]: '||example.com^$popup',
+        [OPTION_NAMES.EMPTY]: '||example.com^$empty',
+        [OPTION_NAMES.MP4]: '||example.com^$mp4',
+        [OPTION_NAMES.SCRIPT]: '||example.com^$script',
+        [OPTION_NAMES.STYLESHEET]: '||example.com^$stylesheet',
+        [OPTION_NAMES.SUBDOCUMENT]: '||example.com^$subdocument',
+        [OPTION_NAMES.OBJECT]: '||example.com^$object',
+        [OPTION_NAMES.IMAGE]: '||example.com^$image',
+        [OPTION_NAMES.XMLHTTPREQUEST]: '||example.com^$xmlhttprequest',
+        [OPTION_NAMES.MEDIA]: '||example.com^$media',
+        [OPTION_NAMES.FONT]: '||example.com^$font',
+        [OPTION_NAMES.WEBSOCKET]: '||example.com^$websocket',
+        [OPTION_NAMES.WEBRTC]: '||example.com^$webrtc',
+        [OPTION_NAMES.OTHER]: '||example.com^$other',
+        [OPTION_NAMES.PING]: '||example.com^$ping',
+        [OPTION_NAMES.BADFILTER]: '||example.com^$badfilter',
+        [OPTION_NAMES.CSP]: "||example.com^$csp=script-src 'none'",
+        [OPTION_NAMES.REPLACE]: '||example.com^$replace=/a/b/',
+        [OPTION_NAMES.COOKIE]: '||example.com^$cookie',
+        [OPTION_NAMES.REDIRECT]: '||example.com^$redirect=noopjs',
+        [OPTION_NAMES.REDIRECTRULE]: '||example.com^$redirect-rule=noopjs',
+        [OPTION_NAMES.REMOVEPARAM]: '||example.com^$removeparam=foo',
+        [OPTION_NAMES.REMOVEHEADER]: '||example.com^$removeheader=x-custom',
+        [OPTION_NAMES.JSONPRUNE]: '||example.com^$jsonprune=\\$.a',
+        [OPTION_NAMES.XMLPRUNE]: '||example.com^$xmlprune=/a',
+        [OPTION_NAMES.HLS]: '||example.com^$hls=/a/',
+        [OPTION_NAMES.REFERRERPOLICY]: '||example.com^$referrerpolicy=origin',
+        [OPTION_NAMES.APP]: '||example.com^$app=chrome.exe',
+        [OPTION_NAMES.NETWORK]: '||example.com^$network',
+        [OPTION_NAMES.EXTENSION]: '@@||example.com^$extension',
+        [OPTION_NAMES.NOOP]: '||example.com^$_',
+        [OPTION_NAMES.CLIENT]: '||example.com^$client=a',
+        [OPTION_NAMES.DNSREWRITE]: '||example.com^$dnsrewrite=1.1.1.1',
+        [OPTION_NAMES.DNSTYPE]: '||example.com^$dnstype=A',
+        [OPTION_NAMES.CTAG]: '||example.com^$ctag=device_pc',
+        [OPTION_NAMES.HEADER]: '||example.com^$header=set-cookie',
+        [OPTION_NAMES.METHOD]: '||example.com^$method=get',
+        [OPTION_NAMES.URLTRANSFORM]: '||example.com^$urltransform=/a/b/',
+        [OPTION_NAMES.TO]: '||example.com^$to=a.com',
+        [OPTION_NAMES.PERMISSIONS]: '||example.com^$permissions=camera=()',
+        [OPTION_NAMES.ALL]: '||example.com^$all',
+    };
+
+    /**
+     * Modifiers restricted by the engine only: the engine rejects them in the
+     * extension, and the converter does not support them in any filter.
+     */
+    const ENGINE_ONLY: OptionName[] = [
+        OPTION_NAMES.CLIENT,
+        OPTION_NAMES.CTAG,
+        OPTION_NAMES.DNSREWRITE,
+        OPTION_NAMES.DNSTYPE,
+    ];
+
+    /**
+     * Modifiers restricted by the converter only: the engine receives them
+     * already converted to `$redirect`.
+     */
+    const CONVERTER_ONLY: OptionName[] = [
+        OPTION_NAMES.EMPTY,
+        OPTION_NAMES.MP4,
+    ];
+
+    /**
+     * Modifiers which the engine does not know, so there is nothing to compare.
+     */
+    const UNKNOWN_TO_ENGINE: OptionName[] = [
+        OPTION_NAMES.WEBRTC,
+        OPTION_NAMES.XMLPRUNE,
+    ];
+
+    const COMPARABLE = Object.values(OPTION_NAMES).filter((name) => {
+        return ![...ENGINE_ONLY, ...CONVERTER_ONLY, ...UNKNOWN_TO_ENGINE].includes(name);
+    });
+
+    /**
+     * Rule forms which neither the samples nor the corpus cover.
      */
     const EXTRA_RULES = [
-        '||example.com^$replace=/a/b/',
-        '||example.com^$urltransform=/a/b/',
-        '||example.com^$redirect-rule=noopjs',
         '@@||example.com^$csp',
         '@@||example.com^$urltransform',
         '||example.com^$removeparam=foo,badfilter',
         "||example.com^$csp=script-src 'none',redirect=noopjs",
-        '||example.com^$referrerpolicy=origin',
-        '||example.com^$hls=/a/',
-        '||example.com^$jsonprune=\\$.a',
-        '@@||example.com^$stealth',
-        '||example.com^$popup',
-        '||example.com^$all',
+        '||example.com^$script,redirect=noopjs',
     ];
 
-    it('both engines restrict the same rules to trusted filters', () => {
-        const rules = [...corpusRules, ...EXTRA_RULES];
+    /**
+     * Checks whether the converter restricts the rule to trusted filters.
+     *
+     * @param ruleText Rule text.
+     *
+     * @returns `true` if the rule is restricted.
+     */
+    const isRestrictedByConverter = (ruleText: string): boolean => {
+        return Rule.createFromText(1, 0, ruleText).some((rule) => rule.isTrustedOnly());
+    };
 
-        const restrictedByConverter = rules.filter((ruleText) => {
-            return Rule.createFromText(1, 0, ruleText).some((rule) => rule.isTrustedOnly());
-        });
-        const restrictedByEngine = rules.filter((ruleText) => new NetworkRule(ruleText, 1).isUnsafe());
+    /**
+     * Checks whether the engine restricts the rule to trusted filters.
+     *
+     * @param ruleText Rule text.
+     *
+     * @returns `true` if the rule is restricted.
+     */
+    const isRestrictedByEngine = (ruleText: string): boolean => {
+        return new NetworkRule(ruleText, 1).isUnsafe();
+    };
 
-        expect(restrictedByConverter.length).toBeGreaterThan(0);
-        expect(restrictedByConverter).toEqual(restrictedByEngine);
+    it.each(COMPARABLE)('both engines treat the modifier in the same way: %s', (name) => {
+        const ruleText = MODIFIER_SAMPLES[name];
+
+        expect(isRestrictedByConverter(ruleText)).toBe(isRestrictedByEngine(ruleText));
+    });
+
+    it.each(ENGINE_ONLY)('only the engine restricts the modifier: %s', (name) => {
+        const ruleText = MODIFIER_SAMPLES[name];
+
+        expect(isRestrictedByEngine(ruleText)).toBe(true);
+        expect(isRestrictedByConverter(ruleText)).toBe(false);
+    });
+
+    it.each(CONVERTER_ONLY)('only the converter restricts the modifier: %s', (name) => {
+        const ruleText = MODIFIER_SAMPLES[name];
+
+        expect(isRestrictedByEngine(ruleText)).toBe(false);
+        expect(isRestrictedByConverter(ruleText)).toBe(true);
+    });
+
+    it.each(UNKNOWN_TO_ENGINE)('the engine does not know the modifier: %s', (name) => {
+        const ruleText = MODIFIER_SAMPLES[name];
+
+        expect(() => new NetworkRule(ruleText, 1)).toThrow('Unknown modifier');
+        expect(isRestrictedByConverter(ruleText)).toBe(false);
+    });
+
+    it.each([...corpusRules, ...EXTRA_RULES])('both engines treat the rule in the same way: %s', (ruleText) => {
+        expect(isRestrictedByConverter(ruleText)).toBe(isRestrictedByEngine(ruleText));
     });
 });

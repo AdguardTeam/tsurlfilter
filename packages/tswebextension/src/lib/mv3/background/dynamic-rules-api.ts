@@ -17,6 +17,7 @@ import {
 import { logger } from '../../common/utils/logger';
 
 import { getSourceRuleIdsList } from './source-rule-ids';
+import { type ITrustedFilter } from './trusted-filter';
 
 /**
  * Narrows {@link ConversionResult} for the dynamic ruleset use case:
@@ -225,7 +226,7 @@ export default class DynamicRulesApi {
         allowlistRules: IFilter,
         blockingPageTrustedFilter: IFilter,
         userRules: IFilter,
-        customFilters: IFilter[],
+        customFilters: ITrustedFilter[],
         enabledStaticRulesets: IRulesetWithSourceMap[],
         resourcesPath?: string,
     ): Promise<DynamicConversionResult> {

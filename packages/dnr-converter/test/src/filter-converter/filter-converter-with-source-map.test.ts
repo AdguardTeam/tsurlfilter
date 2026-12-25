@@ -768,16 +768,13 @@ describe('FilterConverter (withSourceMap: true)', () => {
             vi.restoreAllMocks();
         });
 
-        it('converts trusted-only rules of a trusted filter', async () => {
-            for (const rule of TRUSTED_ONLY_RULES) {
-                const filter = createFilterWithTrust([rule], 1, true);
-                // eslint-disable-next-line no-await-in-loop
-                const [{ ruleset, errors }] = await converter.convert([filter], options);
+        it.each(TRUSTED_ONLY_RULES)('converts a trusted-only rule of a trusted filter: %s', async (rule) => {
+            const filter = createFilterWithTrust([rule], 1, true);
 
-                expect(errors, rule).toHaveLength(0);
-                // eslint-disable-next-line no-await-in-loop
-                expect(await ruleset.getDeclarativeRules(), rule).toHaveLength(1);
-            }
+            const [{ ruleset, errors }] = await converter.convert([filter], options);
+
+            expect(errors).toHaveLength(0);
+            expect(await ruleset.getDeclarativeRules()).toHaveLength(1);
         });
 
         it('converts trusted-only rules of a filter which does not report its trust', async () => {
@@ -802,7 +799,7 @@ describe('FilterConverter (withSourceMap: true)', () => {
 
         it('skips a rule of an untrusted filter when any of its modifiers is trusted-only', async () => {
             const filter = createFilterWithTrust([
-                "||example.com^$csp=script-src 'none',redirect=noopjs",
+                '||example.com^$script,redirect=noopjs',
             ], 1, false);
 
             const [{ ruleset }] = await converter.convert([filter], options);
@@ -845,12 +842,14 @@ describe('FilterConverter (withSourceMap: true)', () => {
                 '@@||example.com^$removeparam=foo',
             ], 2, false);
 
-            const [{ ruleset }] = await converter.convert(
+            const [{ ruleset, errors }] = await converter.convert(
                 [trustedFilter, untrustedFilter],
                 { ...options, combine: true },
             );
             const declarativeRules = await ruleset.getDeclarativeRules();
 
+            // A converted `$removeparam` exception would give an error.
+            expect(errors).toHaveLength(0);
             expect(declarativeRules).toHaveLength(1);
             expect(declarativeRules[0].action.type).toBe(RuleActionType.Redirect);
             expect(ruleset.getBadFilterRules()).toHaveLength(0);
@@ -858,7 +857,10 @@ describe('FilterConverter (withSourceMap: true)', () => {
 
         it('does not count skipped rules towards the limit of scanned rules', async () => {
             const filter = createFilterWithTrust([
+                // Two skipped rules fill the scan limit, which is
+                // `maxNumberOfRules` with a 10% margin, rounded up.
                 '||example.com^$removeparam=foo',
+                '||example.com^$removeparam=bar',
                 BLOCKING_RULE,
             ], 1, false);
 
