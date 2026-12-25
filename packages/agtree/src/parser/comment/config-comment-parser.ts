@@ -130,8 +130,8 @@ export class ConfigCommentParser extends BaseParser {
             };
 
             if (options.isLocIncluded) {
-                params.start = paramsStart;
-                params.end = paramsEnd;
+                params.start = baseOffset + paramsStart;
+                params.end = baseOffset + paramsEnd;
             }
 
             // Throw error for empty config

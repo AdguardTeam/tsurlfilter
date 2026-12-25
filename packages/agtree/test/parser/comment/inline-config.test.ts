@@ -547,6 +547,32 @@ describe('ConfigCommentParser', () => {
         });
     });
 
+    test('parse adds baseOffset to ConfigNode locations', () => {
+        const baseOffset = 17106;
+        const raw = '! aglint "invalid-modifiers":"off"';
+
+        expect(ConfigCommentParser.parse(raw, defaultParserOptions, baseOffset)).toMatchObject({
+            start: baseOffset,
+            end: baseOffset + raw.length,
+            marker: {
+                start: baseOffset,
+                end: baseOffset + 1,
+            },
+            command: {
+                start: baseOffset + 2,
+                end: baseOffset + 8,
+            },
+            params: {
+                type: 'ConfigNode',
+                start: baseOffset + 9,
+                end: baseOffset + 34,
+                value: {
+                    'invalid-modifiers': 'off',
+                },
+            },
+        });
+    });
+
     test('generate', () => {
         const parseAndGenerate = (raw: string) => {
             const ast = ConfigCommentParser.parse(raw);
