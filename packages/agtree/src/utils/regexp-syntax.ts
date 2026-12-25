@@ -10,17 +10,114 @@ import { ESCAPE_CHARACTER } from './constants';
 export const APP_ESCAPED_CHARACTERS = '$,';
 
 /**
- * Matches a character code in braces, e.g. `\x{41}`.
+ * Setting that allows every Unicode character code. `(*UTF8)` is the same.
  */
-const CODE_IN_BRACES = /\\x\{\w+\}/g;
+const UNICODE_SETTING = '(*UTF';
 
 /**
- * Matches the other syntax that only the regular expressions of the AdGuard apps have: the text in `\Q...\E`, the start
- * of a special group, e.g. `(?i)`, `(?>` or `(*UTF8)`, and the `+` after a quantifier, e.g. `a++`. An escaped character
- * and a character class are matched too, because they can contain the same characters. The groups of this regular
+ * Matches the settings of a whole regular expression, which can only be at its start, e.g. `(*UTF)(*CRLF)`.
+ */
+const SETTINGS = new RegExp(String.raw`^(?:\(\*(?:${[
+    'ANY|ANYCRLF|CR|CRLF|LF|NUL',
+    'BSR_ANYCRLF|BSR_UNICODE',
+    'CASELESS_RESTRICT|TURKISH_CASING',
+    String.raw`LIMIT_(?:DEPTH|HEAP|MATCH|RECURSION)=\d+`,
+    'NOTEMPTY|NOTEMPTY_ATSTART',
+    'NO_AUTO_POSSESS|NO_DOTSTAR_ANCHOR|NO_JIT|NO_START_OPT',
+    'UCP|UTF|UTF8',
+].join('|')})\))+`);
+
+/**
+ * Matches the text in `\Q...\E`, a character code in braces, e.g. `\x{41}` or `\o{101}`, another escaped character, or
+ * the name of a character class, e.g. `[:alpha:]`. The groups are the base of the code and its digits, and the other
+ * escaped character. An unclosed code has no digits.
+ */
+const ESCAPE_SEQUENCE = /\\(?:Q.*?(?:\\E|$)|([xo])\{(?:([^}]*)\})?|(.))|\[:\^?\w+:\]/g;
+
+/**
+ * Largest character code without the Unicode setting.
+ */
+const MAX_BYTE = 0xff;
+
+/**
+ * Largest Unicode character code.
+ */
+const MAX_CODE_POINT = 0x10ffff;
+
+/**
+ * First and last code of the surrogates, which are not characters.
+ */
+const SURROGATES = [0xd800, 0xdfff];
+
+/**
+ * Matches the name of a group.
+ */
+const NAME = String.raw`[A-Za-z_]\w*`;
+
+/**
+ * Matches the options that a group switches on or off.
+ */
+const OPTIONS = '(?:a[DPSTW]?|[JUimnrsx])*';
+
+/**
+ * Matches all options of a group, e.g. `i`, `i-m` or `^i`.
+ */
+const OPTION_LIST = String.raw`(?:${OPTIONS}(?:-${OPTIONS})?|\^${OPTIONS})`;
+
+/**
+ * Matches the start of a group after its `(`. JavaScript can read the group without this text, e.g. `(?i:a)` as `(a)`.
+ */
+const GROUP_START = [
+    // `(?:a)`, `(?i:a)`
+    String.raw`\?${OPTION_LIST}:`,
+    // `(?>a)`, `(?|a)`, `(?=a)`, `(?!a)`, `(?*a)`, `(?<=a)`, `(?<!a)`, `(?<*a)`
+    String.raw`\?(?:[>|]|<?[=!*])`,
+    // `(?<name>a)`, `(?P<name>a)`, `(?'name'a)`
+    String.raw`\?(?:P?<${NAME}>|'${NAME}')`,
+    // `(?R)`, `(?1)`, `(?-1)`, `(?&name)`, `(?P>name)`, `(?P=name)`
+    String.raw`\?(?:R|[+-]?\d+|(?:&|P[>=])${NAME})(?=\))`,
+    // `(?(1)a)`, `(?(R&name)a)`, `(?(<name>)a)`, `(?('name')a)`, `(?(VERSION>=10.4)a)`
+    String.raw`\?\((?:[+-]?\d+|(?:R&)?${NAME}|<${NAME}>|'${NAME}'|VERSION>?=\d+(?:\.\d+)?)\)`,
+    // `(?(?=a)b)`, `(?(*pla:a)b)`
+    String.raw`\?(?=\((?:\?<?[=!]|\*))`,
+    // `(*atomic:a)`, `(*pla:a)`
+    String.raw`\*(?:${[
+        'asr|atomic|atomic_script_run|script_run|sr',
+        'nla|nlb|pla|plb|(?:negative|positive)_look(?:ahead|behind)',
+        'napla|naplb|non_atomic_positive_look(?:ahead|behind)',
+        'scan_substring|scs',
+    ].join('|')}):`,
+].join('|');
+
+/**
+ * Matches a group without a pattern between its parentheses. It is removed, because JavaScript does not have it.
+ */
+const EMPTY_GROUP = [
+    // `(?i)`
+    String.raw`\?${OPTION_LIST}`,
+    // `(?#comment)`
+    String.raw`\?#[^)]*`,
+    // `(?C)`, `(?C1)`, `(?C"text")`
+    String.raw`\?C(?:\d+|\W.*?\W)?`,
+    // `(*FAIL)`, `(*SKIP:name)`
+    String.raw`\*(?:ACCEPT|COMMIT|F|FAIL|PRUNE|SKIP|THEN)(?::[^)]*)?`,
+    // `(*MARK:name)`, `(*:name)`
+    String.raw`\*(?:MARK)?:[^)]+`,
+].join('|');
+
+/**
+ * Matches the syntax that only the regular expressions of the AdGuard apps have: a `]` at the start of a character
+ * class, e.g. `[^])]`, special groups, and the `+` after a quantifier, e.g. `a++`. An escaped character and the rest of
+ * a character class are matched too, because they can contain the same characters. The groups of this regular
  * expression are the parts that JavaScript can read.
  */
-const APP_REGEXP_SYNTAX = /(\\Q).*?(?:\\E|$)|(\\.|\[(?:\\.|[^\]])*)|(\()[?*]|([*+?}])\+/g;
+const APP_REGEXP_SYNTAX = new RegExp([
+    String.raw`(\\.)`,
+    String.raw`(\[\^?)\]?((?:\\.|[^\]])*)`,
+    String.raw`(\()(?:${GROUP_START})`,
+    String.raw`\((?:${EMPTY_GROUP})\)`,
+    String.raw`([*+?}])\+`,
+].join('|'), 'g');
 
 /**
  * Checks the syntax of regular expressions.
@@ -61,16 +158,43 @@ export class RegExpSyntax {
 
     /**
      * Checks whether a pattern can be valid for the AdGuard apps. The syntax that only the apps have is removed before
-     * the check, e.g. `(?i)a++` is checked as `(i)a+`.
+     * the check, e.g. `(?i:a)b++` is checked as `(a)b+`.
      *
      * @param pattern Pattern without the slashes.
      *
      * @returns `false` if the pattern is not valid.
      */
     public static isValidForApps(pattern: string): boolean {
-        // `\d` can be repeated, and it can be the start or the end of a range
-        const readable = pattern.replace(CODE_IN_BRACES, String.raw`\d`).replace(APP_REGEXP_SYNTAX, '$1$2$3$4');
+        const [settings] = SETTINGS.exec(pattern) ?? [''];
+        const isUnicode = settings.includes(UNICODE_SETTING);
+
+        for (const [, base, digits = ''] of pattern.matchAll(ESCAPE_SEQUENCE)) {
+            if (base && !RegExpSyntax.isCharacterCode(Number(`0${base}${digits.trim()}`), isUnicode)) {
+                return false;
+            }
+        }
+
+        const readable = pattern
+            .slice(settings.length)
+            // `\d` can be repeated, and it can be in a character class, also as the start or the end of a range
+            .replace(ESCAPE_SEQUENCE, (text, _base, _digits, character) => (character ? text : String.raw`\d`))
+            .replace(APP_REGEXP_SYNTAX, '$1$2$3$4$5');
 
         return RegExpSyntax.isValid(readable);
+    }
+
+    /**
+     * Checks a character code in a regular expression of the AdGuard apps.
+     *
+     * @param code Character code, or `NaN` if its text is not a number.
+     * @param isUnicode Whether the regular expression has the Unicode setting.
+     *
+     * @returns `true` if the code is valid.
+     */
+    private static isCharacterCode(code: number, isUnicode: boolean): boolean {
+        const [firstSurrogate, lastSurrogate] = SURROGATES;
+
+        return code <= MAX_BYTE
+            || (isUnicode && (code < firstSurrogate || (code > lastSurrogate && code <= MAX_CODE_POINT)));
     }
 }

@@ -9,7 +9,12 @@ import { UBO_DATA_URL_PREFIX } from '../../compatibility-tables/redirect-resourc
 import { isValidResourceType } from '../../compatibility-tables/utils/resource-type-helpers';
 import { RuleConversionError } from '../../errors/rule-conversion-error';
 import { type Modifier, type ModifierList } from '../../nodes';
-import { ADG_DOMAINS_MODIFIER, SEMICOLON, SPACE } from '../../utils/constants';
+import {
+    ADG_DOMAINS_MODIFIER,
+    CSP_MODIFIER,
+    SEMICOLON,
+    SPACE,
+} from '../../utils/constants';
 import { MultiValueMap } from '../../utils/multi-value-map';
 import { isValidNoopModifier } from '../../utils/noop-modifier';
 import { isUndefined } from '../../utils/type-guards';
@@ -51,10 +56,6 @@ interface ModifierConversion {
     value?: (actual: string | undefined) => string | undefined;
 }
 
-/**
- * @see {@link https://adguard.com/kb/general/ad-filtering/create-own-filters/#csp-modifier}
- */
-const CSP_MODIFIER = 'csp';
 const CSP_SEPARATOR = SEMICOLON + SPACE;
 
 /**

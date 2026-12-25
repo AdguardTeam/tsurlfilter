@@ -12,20 +12,28 @@ import {
     NodeType,
 } from '../../nodes';
 import { clone } from '../../utils/clone';
-import { ADG_PATH_MODIFIER } from '../../utils/constants';
+import { ADG_PATH_MODIFIER, COMMA, ESCAPE_CHARACTER } from '../../utils/constants';
 import { DomainPath } from '../../utils/domain-path';
 import { RegExpSyntax } from '../../utils/regexp-syntax';
 import { SYNTAX_ADG } from '../../utils/syntax-flags';
 import { createNodeConversionResult, type NodeConversionResult } from '../base-interfaces/conversion-result';
 
 /**
- * Checks the syntax of a regular expression.
+ * Matches a `\` that the `$path` modifier would remove from a regular expression.
+ */
+const ESCAPING_BACKSLASH = /\\(?=[[\],\\])/g;
+
+/**
+ * Escapes a regular expression of the domain list for the `$path` modifier, which removes the `\` before `[`, `]`, `,`
+ * and `\`, e.g. `/\/\[a\]/` is `$path=/\/\\[a\\]/`.
  *
  * @param regex Regular expression between slashes.
  *
- * @returns Whether an AdGuard product can use it.
+ * @returns Value of the modifier.
  */
-const isValidRegex = (regex: string): boolean => RegExpSyntax.isValidForApps(regex.slice(1, -1));
+const toPathValue = (regex: string): string => RegExpSyntax.unescape(regex, COMMA)
+    .replace(ESCAPING_BACKSLASH, String.raw`\\`)
+    .replaceAll(COMMA, `${ESCAPE_CHARACTER}${COMMA}`);
 
 /**
  * Converts path-in-domain syntax to $path modifier.
@@ -134,7 +142,7 @@ export function convertPathInDomainToModifier(
         return convertedRule;
     };
 
-    // Group domains by path
+    // Group domains by the value of the `$path` modifier
     const pathGroups = new Map<string, string[]>();
     const domainsWithoutPaths: string[] = [];
 
@@ -145,16 +153,18 @@ export function convertPathInDomainToModifier(
         }
 
         const { value } = originalDomains.children[index];
+        const isRegex = DomainPath.isRegex(value);
 
-        if (DomainPath.isRegex(value) && ![domain, path].every(isValidRegex)) {
+        if (isRegex && !DomainPath.hasValidParts(value)) {
             throw new RuleConversionError(`Path of the regular expression cannot be separated: '${value}'`);
         }
 
-        const group = pathGroups.get(path);
+        const pathValue = isRegex ? toPathValue(path) : path;
+        const group = pathGroups.get(pathValue);
 
         if (!group || domain === '') {
             // A path without a domain applies to every domain
-            pathGroups.set(path, [domain]);
+            pathGroups.set(pathValue, [domain]);
         } else {
             group.push(domain);
         }

@@ -13,6 +13,7 @@ import {
     COMMA,
     EMPTY,
     ESCAPE_CHARACTER,
+    ESCAPED_SLASH,
     OPEN_SQUARE_BRACKET,
     REGEX_MARKER,
     SLASH,
@@ -45,11 +46,6 @@ const SPECIAL_MODIFIER_REGEX_CHARS = new Set([
  * `//` applies to every path.
  */
 const UNSAFE_PLAIN_PATH_REGEX = /[[\],\\*^|]|^\s|\s$|^\/\/$|^$/;
-
-/**
- * Slash in a regexp.
- */
-const ESCAPED_SLASH = ESCAPE_CHARACTER + SLASH;
 
 /**
  * Matches the flags that uBO accepts after a regexp.
