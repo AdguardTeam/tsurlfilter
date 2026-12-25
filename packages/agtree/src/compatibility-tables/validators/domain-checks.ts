@@ -82,7 +82,7 @@ export class DomainChecks {
     /**
      * Checks whether a domain is too long for AdGuard apps, which drop such a rule. The other products have no limit.
      *
-     * @param domain Domain or regular expression, as it is written in the rule. The path after it does not count.
+     * @param domain Domain without its path. A regular expression has its slashes and escapes.
      * @param platform Platform to validate against.
      *
      * @returns `true` if the platform has the limit and the domain is longer, `false` otherwise.

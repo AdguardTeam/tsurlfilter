@@ -153,6 +153,12 @@ const INVALID_DOMAIN_CHARACTERS = /[|^]/;
 const UBO_HOST = /^(?:\*|(?!\.)[^!-,:-@[-^`{-~]+(?<!\.)(?:\.\*)?)$/;
 
 /**
+ * Matches a `*` that Adblock Plus does not accept in the domain of a cosmetic rule. It can only be the TLD, as in
+ * `example.*`.
+ */
+const ABP_INVALID_WILDCARD = /\*.|(?<!\.)\*/;
+
+/**
  * Suffix of a domain that also applies the rule to its frames, e.g. `example.com>>##.ad`.
  */
 const ANCESTOR_SUFFIX = '>>';
@@ -574,7 +580,8 @@ export class RuleValidator {
         const isExtension = platform.product === ProductCode.Adg && platform.type === PlatformType.Ext;
 
         if (DomainPath.isRegex(domain)) {
-            return RegExpUtils.isRegexPattern(domain)
+            return platform.product !== ProductCode.Abp
+                && RegExpUtils.isRegexPattern(domain)
                 && RuleValidator.isOneRegexp(domain, platform)
                 && DomainChecks.isValidRegexp(host, platform)
                 && (path === undefined || DomainChecks.isValidRegexp(path, platform));
@@ -585,6 +592,10 @@ export class RuleValidator {
         }
 
         if (platform.product === ProductCode.Ubo && !RuleValidator.isUboHost(host)) {
+            return false;
+        }
+
+        if (platform.product === ProductCode.Abp && ABP_INVALID_WILDCARD.test(host)) {
             return false;
         }
 

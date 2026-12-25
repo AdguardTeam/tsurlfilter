@@ -28,11 +28,11 @@ const SETTINGS = new RegExp(String.raw`^(?:\(\*(?:${[
 ].join('|')})\))+`);
 
 /**
- * Matches the text in `\Q...\E`, a character code in braces, e.g. `\x{41}` or `\o{101}`, another escaped character, or
- * the name of a character class, e.g. `[:alpha:]`. The groups are the base of the code and its digits, and the other
- * escaped character. An unclosed code has no digits.
+ * Matches the text in `\Q...\E`, a reference in braces, e.g. `\g{1}`, a character code in braces, e.g. `\x{41}` or
+ * `\o{101}`, another escaped character, or the name of a character class, e.g. `[:alpha:]`. The groups are the base of
+ * the code and its digits, and the other escaped character. An unclosed code has no digits.
  */
-const ESCAPE_SEQUENCE = /\\(?:Q.*?(?:\\E|$)|([xo])\{(?:([^}]*)\})?|(.))|\[:\^?\w+:\]/g;
+const ESCAPE_SEQUENCE = /\\(?:Q.*?(?:\\E|$)|g\{\d+\}|([xo])\{(?:([^}]*)\})?|(.))|\[:\^?\w+:\]/g;
 
 /**
  * Matches an escaped bracket or backslash.
@@ -70,6 +70,11 @@ const OPTIONS = '(?:a[DPSTW]?|[JUimnrsx])*';
 const OPTION_LIST = String.raw`(?:${OPTIONS}(?:-${OPTIONS})?|\^${OPTIONS})`;
 
 /**
+ * Matches a callout after its `(`, e.g. `(?C)`, `(?C1)` or `(?C"text")`.
+ */
+const CALLOUT = String.raw`\?C(?:\d+|[^\w)].*?\W)?`;
+
+/**
  * Matches the start of a group after its `(`. JavaScript can read the group without this text, e.g. `(?i:a)` as `(a)`.
  */
 const GROUP_START = [
@@ -83,8 +88,10 @@ const GROUP_START = [
     String.raw`\?(?:R|[+-]?\d+|(?:&|P[>=])${NAME})(?=\))`,
     // `(?(1)a)`, `(?(R&name)a)`, `(?(<name>)a)`, `(?('name')a)`, `(?(VERSION>=10.4)a)`
     String.raw`\?\((?:[+-]?\d+|(?:R&)?${NAME}|<${NAME}>|'${NAME}'|VERSION>?=\d+(?:\.\d+)?)\)`,
-    // `(?(?=a)b)`, `(?(*pla:a)b)`
-    String.raw`\?(?=\((?:\?<?[=!]|\*))`,
+    // `(?(?=a)b)`, `(?(?C1)(?=a)b)`, `(?(*pla:a)b)`
+    String.raw`\?(?:\(${CALLOUT}\))?(?=\((?:\?<?[=!]|\*))`,
+    // `(?[[a-z] & [^b]])`
+    String.raw`\?(?=\[)`,
     // `(*atomic:a)`, `(*pla:a)`
     String.raw`\*(?:${[
         'asr|atomic|atomic_script_run|script_run|sr',
@@ -102,8 +109,7 @@ const EMPTY_GROUP = [
     String.raw`\?${OPTION_LIST}`,
     // `(?#comment)`
     String.raw`\?#[^)]*`,
-    // `(?C)`, `(?C1)`, `(?C"text")`
-    String.raw`\?C(?:\d+|\W.*?\W)?`,
+    CALLOUT,
     // `(*FAIL)`, `(*SKIP:name)`
     String.raw`\*(?:ACCEPT|COMMIT|F|FAIL|PRUNE|SKIP|THEN)(?::[^)]*)?`,
     // `(*MARK:name)`, `(*:name)`
@@ -111,10 +117,10 @@ const EMPTY_GROUP = [
 ].join('|');
 
 /**
- * Matches the syntax that only the regular expressions of the AdGuard apps have: a `]` at the start of a character
- * class, e.g. `[^])]`, special groups, and the `+` after a quantifier, e.g. `a++`. An escaped character and the rest of
- * a character class are matched too, because they can contain the same characters. The groups of this regular
- * expression are the parts that JavaScript can read.
+ * Matches the parts of a regular expression that are special in the AdGuard apps: a `]` at the start of a character
+ * class, e.g. `[^])]`, the start of a group with `(?` or `(*`, and the `+` after a quantifier, e.g. `a++`. An escaped
+ * character and the rest of a character class are matched too, because they can contain the same characters. The groups
+ * of this regular expression are the parts that JavaScript can read.
  */
 const APP_REGEXP_SYNTAX = new RegExp([
     String.raw`(\\.)`,
