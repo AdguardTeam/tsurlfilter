@@ -515,9 +515,9 @@ export class RuleValidator {
         }
 
         // The browser extension supports `*` only at the end of a domain
-        if (isExtension && host !== '' && !(
-            DomainUtils.isValidDomainOrHostname(host)
-            && (!host.includes(WILDCARD) || host.endsWith(WILDCARD))
+        if (isExtension && host !== '' && (
+            !DomainUtils.isValidDomainOrHostname(host)
+            || host.slice(0, -1).includes(WILDCARD)
         )) {
             return false;
         }

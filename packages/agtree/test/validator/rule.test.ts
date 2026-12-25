@@ -452,7 +452,7 @@ describe('domains of cosmetic rules', () => {
     it.each<[string, Platform[]]>([
         ['*', [APP, EXTENSION, UBO]],
         ['example.*', [APP, EXTENSION, UBO]],
-        ['*.example.*', [APP, EXTENSION]],
+        ['*.example.*', [APP]],
         ['*.example.org', [APP]],
         ['*example.org', [APP]],
         ['example.**', [APP]],
