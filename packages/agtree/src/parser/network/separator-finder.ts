@@ -2,6 +2,8 @@
  * @file Search for the characters of a separator in a filter list.
  */
 
+import { DOLLAR_SIGN, HASHMARK } from '../../utils/constants';
+
 /**
  * Finds the `$` and `#` characters in the lines of a filter list, from the
  * first line to the last one. It keeps the offset of the next `$` and `#`, so no
@@ -43,12 +45,12 @@ export class SeparatorFinder {
      * @returns Whether there is a `$` or a `#` in the range.
      */
     public isInRange(start: number, end: number): boolean {
-        this.nextDollar = this.findNext('$', this.nextDollar, start);
+        this.nextDollar = this.findNext(DOLLAR_SIGN, this.nextDollar, start);
         if (this.nextDollar < end) {
             return true;
         }
 
-        this.nextHash = this.findNext('#', this.nextHash, start);
+        this.nextHash = this.findNext(HASHMARK, this.nextHash, start);
         return this.nextHash < end;
     }
 

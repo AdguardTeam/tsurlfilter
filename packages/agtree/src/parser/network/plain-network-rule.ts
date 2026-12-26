@@ -57,7 +57,7 @@ export class PlainNetworkRuleFastPath {
             // A longer rule can have more tokens than the buffer. This is an error if
             // the buffer cannot grow, so the tokenizer has to read the rule.
             || end - start > ctx.types.length
-            || (separatorFinder?.isInRange(start, end) ?? PlainNetworkRuleFastPath.hasSpecialChar(source))
+            || (separatorFinder?.isInRange(start, end) ?? PlainNetworkRuleFastPath.hasSpecialChar(source, start, end))
         ) {
             return false;
         }
@@ -67,6 +67,8 @@ export class PlainNetworkRuleFastPath {
 
         initParserContext(ctx, source, null, start);
 
+        // The same header as in `NetworkRuleParser`. One function for both would make
+        // a plain rule about 3 % slower.
         const { data } = ctx;
         data[NR_FLAGS_OFFSET] = isException ? NR_FLAG_EXCEPTION : 0;
         data[NR_PATTERN_START_OFFSET] = isException ? start + 2 : start;
@@ -78,15 +80,19 @@ export class PlainNetworkRuleFastPath {
     }
 
     /**
-     * Checks whether the text of a rule has a character that a plain rule cannot
-     * have.
+     * Checks whether a rule has a character that a plain rule cannot have.
      *
-     * @param source Text of the rule.
+     * @param source Text with the rule.
+     * @param start Offset of the first character of the rule.
+     * @param end Offset after the last character of the rule.
      *
      * @returns Whether there is such a character.
      */
-    private static hasSpecialChar(source: string): boolean {
-        if (!SPECIAL_CHAR_REGEX.test(source)) {
+    private static hasSpecialChar(source: string, start: number, end: number): boolean {
+        // Most rules have no white space around them. A loop over the characters is
+        // slower than the regexp.
+        const rule = end - start === source.length ? source : source.slice(start, end);
+        if (!SPECIAL_CHAR_REGEX.test(rule)) {
             return false;
         }
 

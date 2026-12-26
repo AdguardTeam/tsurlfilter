@@ -10,12 +10,21 @@ import {
     type ParserContext,
 } from '../../../src/parser/context';
 import { isHostRuleCandidate } from '../../../src/parser/host-candidate';
-import { NR_MODIFIER_RECORDS_OFFSET } from '../../../src/parser/network/constants';
+import {
+    NR_FLAGS_OFFSET,
+    NR_MODIFIER_COUNT_OFFSET,
+    NR_PATTERN_END_OFFSET,
+    NR_PATTERN_START_OFFSET,
+    NR_SEPARATOR_INDEX_OFFSET,
+} from '../../../src/parser/network/constants';
 import { NetworkRuleDataReader } from '../../../src/parser/network/network-rule-data-reader';
 import { PlainNetworkRuleFastPath } from '../../../src/parser/network/plain-network-rule';
 import type { RuleParserOptions } from '../../../src/parser/options';
-import { RuleKind } from '../../../src/parser/rule';
+import { RuleKind, StructuralRuleParser } from '../../../src/parser/rule';
 import { filterListScannerTestAccess, poison, ruleParserTestAccess } from '../../../src/testing';
+import { uniqueFixtureLines } from '../../state/fixtures';
+
+import { createTokenizedContext } from './tokenized-context';
 
 /**
  * Structural data of a rule.
@@ -27,7 +36,8 @@ interface Parsed {
     kind: RuleKind;
 
     /**
-     * Header of the network record.
+     * Header of the network record: flags, start and end of the pattern,
+     * separator, number of modifiers.
      */
     header: number[];
 
@@ -35,6 +45,23 @@ interface Parsed {
      * Number of tokens in the context. A rule from the fast path has none.
      */
     tokenCount: number;
+}
+
+/**
+ * Reads the header of a network record.
+ *
+ * @param data Buffer with the record.
+ *
+ * @returns Flags, start and end of the pattern, separator, number of modifiers.
+ */
+function readHeader(data: Int32Array): number[] {
+    return [
+        data[NR_FLAGS_OFFSET],
+        data[NR_PATTERN_START_OFFSET],
+        data[NR_PATTERN_END_OFFSET],
+        data[NR_SEPARATOR_INDEX_OFFSET],
+        data[NR_MODIFIER_COUNT_OFFSET],
+    ];
 }
 
 /**
@@ -48,7 +75,7 @@ interface Parsed {
 function capture(kind: RuleKind, ctx: ParserContext): Parsed {
     return {
         kind,
-        header: Array.from(ctx.data.subarray(0, NR_MODIFIER_RECORDS_OFFSET)),
+        header: readHeader(ctx.data),
         tokenCount: ctx.tokenCount,
     };
 }
@@ -130,6 +157,8 @@ describe.each(PARSERS)('plain network rule %s', (_, parse) => {
         ['||example.com\\^', [0, 0, 15, -1, 0]],
         ["||a'b\"c(d]e{f^", [0, 0, 14, -1, 0]],
         ['||a\fb\u2028c^', [0, 0, 8, -1, 0]],
+        ['||example.com^\n', [0, 0, 14, -1, 0]],
+        ['\r\n||example.com^ \r', [0, 2, 16, -1, 0]],
     ])('reads %j without tokens', (source, header) => {
         expect(parse(source)).toEqual({ kind: RuleKind.Network, header, tokenCount: 0 });
     });
@@ -151,6 +180,7 @@ describe.each(PARSERS)('plain network rule %s', (_, parse) => {
     it.each([
         ['example.com##.ad^', RuleKind.Cosmetic],
         ['# comment^', RuleKind.Comment],
+        [' # comment^', RuleKind.Comment],
         ['! ||example.com^', RuleKind.Comment],
         ['!^', RuleKind.Comment],
         ['  !^', RuleKind.Comment],
@@ -172,6 +202,23 @@ describe.each(PARSERS)('plain network rule %s', (_, parse) => {
 });
 
 describe('plain network rules', () => {
+    it('have the same record as with tokens', () => {
+        const fastCtx = createParserContext();
+        const rules = uniqueFixtureLines().filter((rule) => (
+            PlainNetworkRuleFastPath.tryParse(fastCtx, rule, 0, rule.length)
+        ));
+        const different = rules.filter((rule) => {
+            poison(fastCtx.data);
+            PlainNetworkRuleFastPath.tryParse(fastCtx, rule, 0, rule.length);
+            const ctx = createTokenizedContext(rule);
+            const kind = StructuralRuleParser.parse(ctx);
+            return kind !== RuleKind.Network || String(readHeader(ctx.data)) !== String(readHeader(fastCtx.data));
+        });
+
+        expect(rules.length).toBeGreaterThan(1000);
+        expect(different).toEqual([]);
+    });
+
     it('are not host rule candidates', () => {
         const { ctx, isHostCandidate } = new RuleParserPipeline().parseStructural('||example.com^');
 
@@ -202,8 +249,9 @@ describe('plain network rules', () => {
         const parser = new RuleParserPipeline();
 
         for (const lineBreak of ['\n', '\r', '\r\n']) {
-            expect(() => parser.parse(`||example.com^${lineBreak}||example.org^`))
-                .toThrow('A rule cannot contain a line break');
+            for (const source of [`||example.com^${lineBreak}||example.org^`, ` ||example.com${lineBreak}^ `]) {
+                expect(() => parser.parse(source)).toThrow('A rule cannot contain a line break');
+            }
         }
     });
 });

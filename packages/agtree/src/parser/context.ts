@@ -407,11 +407,12 @@ export function initParserContext(
 ): void {
     ctx.source = source;
     ctx.sourceStart = sourceStart;
-    ctx.tokenCount = 0;
     if (tokens !== null) {
         ctx.types = tokens.types;
         ctx.ends = tokens.ends;
         ctx.tokenCount = tokens.tokenCount;
+    } else {
+        ctx.tokenCount = 0;
     }
     ctx.regexFinder.reset();
     ctx.status = CTX_STATUS_OK;

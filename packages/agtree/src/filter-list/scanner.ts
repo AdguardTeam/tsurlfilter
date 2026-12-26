@@ -141,11 +141,6 @@ export class FilterListScanner {
     private grow: boolean;
 
     /**
-     * Default token capacity for reset().
-     */
-    private defaultTokenCap: number;
-
-    /**
      * Default item (modifier) capacity for reset().
      */
     private defaultItemCap: number;
@@ -170,7 +165,6 @@ export class FilterListScanner {
         const itemCap = capacity?.itemCapacity ?? DEFAULT_MODIFIER_CAPACITY;
         const domainCap = capacity?.secondaryCapacity ?? DEFAULT_DOMAIN_CAPACITY;
         this.grow = capacity?.grow ?? true;
-        this.defaultTokenCap = tokenCap;
         this.defaultItemCap = itemCap;
         this.defaultDomainCap = domainCap;
         this.tokenizer = new Tokenizer(tokenCap);
@@ -338,9 +332,6 @@ export class FilterListScanner {
      */
     public reset(): void {
         this.tokenizer.reset();
-        if (this.tokenizer.types.length < this.defaultTokenCap) {
-            this.tokenizer.growCapacity(this.defaultTokenCap);
-        }
         resetCtxData(
             this.ctx,
             this.defaultItemCap,

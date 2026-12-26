@@ -206,6 +206,7 @@ export class NetworkRuleParser implements StructuralParser {
         const patternEndIdx = sepTi !== -1 ? separatorSourceIdx : ruleEndIdx;
         const isRegex = isWholeRegex || isRegexPattern(source, patternStartIdx, patternEndIdx);
 
+        // `PlainNetworkRuleFastPath` writes the same header
         d[dataOffset + NR_FLAGS_OFFSET] = isRegex ? flags | NR_FLAG_PATTERN_REGEX : flags;
         d[dataOffset + NR_PATTERN_START_OFFSET] = patternStartIdx;
         d[dataOffset + NR_PATTERN_END_OFFSET] = patternEndIdx;
