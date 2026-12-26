@@ -288,10 +288,19 @@ export class NetworkRuleParser implements StructuralParser {
                     return ti;
                 }
 
-                // Collected once, because the search would be quadratic for a rule
-                // with many `$`. The source can be a whole filter list, so read
-                // only the rule.
-                regions ??= collectRegexValueRegions(source, tokenStart(ctx, startTi), ends[endTi - 1]);
+                // Both searches run once, because they would be quadratic for a rule
+                // with many `$`
+                if (regions === null) {
+                    // A regexp value ends with a `/`, so a `$` without a `/` after
+                    // it is the separator, e.g. in `/\.js$/$script`
+                    if (types.lastIndexOf(TokenType.Slash, endTi - 1) < ti) {
+                        return ti;
+                    }
+
+                    // The source can be a whole filter list, so read only the rule
+                    regions = collectRegexValueRegions(source, tokenStart(ctx, startTi), ends[endTi - 1]);
+                }
+
                 if (findRegexValueRegion(regions, offset) === undefined) {
                     return ti;
                 }

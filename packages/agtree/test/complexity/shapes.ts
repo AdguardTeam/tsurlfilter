@@ -163,6 +163,10 @@ export const COMPLEXITY_SHAPES: readonly ComplexityShape[] = [
         generate: (n) => `||a.com^$removeparam=/${repeat('$a,', n)}z/`,
     },
     {
+        id: 'network-regex-value-with-modifier-lists-before-a-list',
+        generate: (n) => `||a.com^$removeparam=/${repeat('$a,', n)}z/,domain=${repeat('a|', n)}b`,
+    },
+    {
         id: 'network-replace-unclosed-classes',
         generate: (n) => `||a.com^$${repeat('replace=/[/a/,', n)}script`,
     },
