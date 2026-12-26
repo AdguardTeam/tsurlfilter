@@ -38,6 +38,7 @@ packages/agtree/
 ├── src/
 │   ├── index.ts                # Main public API barrel
 │   ├── version.ts              # Package version constant
+│   ├── ast/                    # Schema of the 6.0.0 AST, not built or exported yet
 │   ├── ast-utils/              # AST manipulation utilities
 │   ├── common/                 # Shared constants and types
 │   ├── compatibility-tables/   # Adblock syntax compatibility data

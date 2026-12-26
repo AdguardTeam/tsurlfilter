@@ -15,6 +15,8 @@
         "src/**/*"
     ],
     "exclude": [
+        // Data for tests until the new AST is built from it.
+        "src/ast/schema.ts",
         "src/testing/**"
     ],
 }

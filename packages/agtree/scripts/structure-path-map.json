@@ -2,6 +2,12 @@
     "format": "agtree-structure-path-map/1",
     "entries": [
         {
+            "current": "src/ast/schema.ts",
+            "target": "src/ast/schema.ts",
+            "action": "add",
+            "issue": "v6-architecture"
+        },
+        {
             "current": "src/ast-builder/capacity.ts",
             "target": "src/options/limits.ts",
             "action": "merge",

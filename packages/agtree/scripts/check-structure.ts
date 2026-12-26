@@ -29,7 +29,12 @@ const PUBLIC_ENTRIES = [
     'src/compat/index.ts',
 ];
 const RULES = ['L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'L7'];
-const ACTIONS = new Set(['keep', 'rename', 'move', 'merge', 'split', 'replace', 'remove']);
+const ACTIONS = new Set(['add', 'keep', 'rename', 'move', 'merge', 'split', 'replace', 'remove']);
+
+/**
+ * Actions of files that no entry has to reach: `add` is a new file that a later change will use.
+ */
+const UNREACHED_ACTIONS = new Set(['add', 'remove']);
 
 /**
  * Source text keyed by package-relative path.
@@ -186,7 +191,7 @@ interface OrphanReport {
     testOnly: string[];
 
     /**
-     * Files that a later issue removes.
+     * Files that a later issue removes or starts to use.
      */
     later: { file: string; issue: KnownIssue }[];
 
@@ -851,7 +856,7 @@ function scanOrphans(files: SourceFiles, references: SourceFiles, pathMap: PathM
             continue;
         }
         const mapping = pathMap.get(file);
-        if (mapping?.action === 'remove') {
+        if (mapping && UNREACHED_ACTIONS.has(mapping.action)) {
             later.push({ file, issue: mapping.issue });
         } else if (testReachable.has(file) && file.endsWith('/index.ts')) {
             testOnly.push(file);
