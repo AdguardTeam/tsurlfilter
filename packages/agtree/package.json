@@ -74,7 +74,7 @@
         "check:changelog-diff": "tsx scripts/check-changelog-diff.ts",
         "lint": "pnpm lint:code && pnpm lint:types && pnpm lint:types:mjs && pnpm lint:types:bench && pnpm lint:structure && pnpm lint:md",
         "lint:code": "eslint . --cache --ext .ts,.mjs",
-        "lint:types": "tsc",
+        "lint:types": "tsc && tsc --project tsconfig.contract.json",
         "lint:types:mjs": "tsc --project tsconfig.mjs.json",
         "lint:structure": "tsx scripts/check-structure.ts --self-test && tsx scripts/check-structure.ts && tsx scripts/check-structure.ts --orphans",
         "lint:types:bench": "tsc --project tsconfig.bench.json",
