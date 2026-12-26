@@ -294,7 +294,8 @@ export class RuleParserPipeline {
     }
 
     /**
-     * Tokenize + structural parse WITHOUT building an AST.
+     * Reads the structural data of a rule WITHOUT building an AST. A plain
+     * network rule usually has no tokens, see `PlainNetworkRuleFastPath`.
      *
      * @param source Rule source string.
      * @param options Parsing options.

@@ -16,14 +16,14 @@ export class SeparatorFinder {
     private readonly source: string;
 
     /**
-     * Offset of the next `$`, the length of the list if there is none, or `-1`
-     * before the first search.
+     * Offset of the next `$`, the length of the list if there is none, or `-1` if
+     * nothing was searched yet.
      */
     private nextDollar = -1;
 
     /**
-     * Offset of the next `#`, the length of the list if there is none, or `-1`
-     * before the first search.
+     * Offset of the next `#`, the length of the list if there is none, or `-1` if
+     * nothing was searched yet.
      */
     private nextHash = -1;
 
@@ -39,7 +39,8 @@ export class SeparatorFinder {
     /**
      * Checks whether a part of the list has a `$` or a `#`.
      *
-     * @param start Inclusive start offset. It must not be before the last one.
+     * @param start Inclusive start offset. It must not be before the start of
+     *   the last call.
      * @param end Exclusive end offset.
      *
      * @returns Whether there is a `$` or a `#` in the range.
@@ -58,7 +59,7 @@ export class SeparatorFinder {
      * Finds the next occurrence of a character.
      *
      * @param char Character to find.
-     * @param known Offset from the last search, or `-1` if this is the first one.
+     * @param known Offset from the last search, or `-1` if nothing was searched yet.
      * @param start Offset to search from.
      *
      * @returns Offset of the character, or the length of the list if there is none.

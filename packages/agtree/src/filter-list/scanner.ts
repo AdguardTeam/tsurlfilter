@@ -112,9 +112,10 @@ export type ScanErrorCallback = (
  * building AST nodes.
  *
  * Owns a `Tokenizer` and `ParserContext`, processes the source line by line,
- * and invokes a callback for each rule with `ctx.data` populated. Only the
- * tokens of the current rule are in the buffers, so a rule is read exactly as
- * if it was parsed alone.
+ * and invokes a callback for each rule with `ctx.data` populated. Every rule is
+ * tokenized separately, so it is read exactly as if it was parsed alone. Only the
+ * first `ctx.tokenCount` tokens in the buffers belong to the rule. A plain network
+ * rule usually has none, see `PlainNetworkRuleFastPath`.
  *
  * @example
  * ```typescript
@@ -176,9 +177,9 @@ export class FilterListScanner {
      * Scan all rules in a filter list source string.
      *
      * For each rule:
-     * 1. Tokenizes the line without its padding (reuses buffer). A plain network
-     *    rule needs no tokens, so its data is written directly.
-     * 2. Runs the structural parser (populates `ctx.data`)
+     * 1. Tokenizes the line without its padding (reuses buffer).
+     * 2. Runs the structural parser (populates `ctx.data`). For a plain network
+     *    rule, `PlainNetworkRuleFastPath` usually does this without the first step.
      * 3. Invokes `onRule(kind, lineStart, lineEnd, ctx)` — caller reads `ctx.data` NOW.
      * 4. `ctx.data` is overwritten on the next rule.
      *

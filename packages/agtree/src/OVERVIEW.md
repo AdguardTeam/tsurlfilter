@@ -123,10 +123,11 @@ start is always derivable.
 The same `Tokenizer` instance is reused across calls — both typed arrays are
 overwritten in-place each time.
 
-A plain network rule, e.g. `||example.com^`, skips this stage and the next one:
-it ends with a `^`, has no modifiers and is not longer than the token buffer.
+A plain network rule, e.g. `||example.com^`, usually skips this stage and the next
+one. Such a rule ends with a `^` and has no `$`, `#` or line break.
 `PlainNetworkRuleFastPath` writes the same `ctx.data` directly from the text, and
-`ctx.tokenCount` is `0`.
+`ctx.tokenCount` is `0`. The rule still has its tokens if it is longer than the
+token buffer, with the `ignoreNetwork` option, and in `parseRange()`.
 
 ---
 
@@ -157,9 +158,11 @@ ParserContext {
 ```
 
 A single `ParserContext` is created once and reused. `initParserContext`
-rebinds the tokenizer arrays and resets `status`, but it does **not** clear
-`data`: the buffer contents are undefined on entry, and every slot a parser
-reads must be written by that parse.
+rebinds the tokenizer arrays and resets `status`. For a rule without tokens it
+gets `null` instead of the tokenizer and only sets `tokenCount` to `0`, so `types`
+and `ends` still have the tokens of an older rule. It does **not** clear `data`:
+the buffer contents are undefined on entry, and every slot a parser reads must be
+written by that parse.
 
 ### ctx.data layout (example: preprocessor comment)
 
@@ -184,10 +187,10 @@ same offset (they are mutually exclusive, so they share the region).
 The single consumer-facing pipeline (`RuleParserPipeline`) exposes three
 consumer entry points:
 
-- **`parse(source, options?)`** — the common case. Tokenizes `source` and runs
-  the full pipeline internally, returning an AST node.
-- **`parseStructural(source, options?)`** — tokenizes and classifies `source`
-  without building an AST. It returns a `StructuralParseResult` (`kind`,
+- **`parse(source, options?)`** — the common case. Runs the full pipeline on
+  `source` internally, returning an AST node.
+- **`parseStructural(source, options?)`** — classifies `source` and fills
+  `ctx.data` without building an AST. It returns a `StructuralParseResult` (`kind`,
   `isHostCandidate`, and the populated shared `ctx`), which callers can feed to
   `parseFromCurrentCtx` to build the AST without re-tokenizing/re-parsing.
   This is the two-phase path used for AST-free (reduced-allocation)
@@ -241,6 +244,8 @@ StructuralRuleParser.parse(ctx, startTi?, endTi?, dataOffset?)
                     └── ModifierParser  (×N)
 ```
 
+For a plain network rule, `PlainNetworkRuleFastPath` usually replaces this chain.
+
 Each structural parser reads tokens and writes integer offsets. Some of them also
 create helper values, see the first of the [design rules](#design-rules).
 
@@ -291,7 +296,7 @@ import { RuleParserPipeline } from '@adguard/agtree';
 const parser = new RuleParserPipeline({ tokenCapacity: 1024, itemCapacity: 64 });
 
 // Per rule (hot path — few allocations until stage 3)
-const ast = parser.parse(source, options);   // all three stages run inside
+const ast = parser.parse(source, options);   // all stages run inside
 ```
 
 For advanced callers that need manual control over the pipeline:
@@ -316,7 +321,8 @@ if (kind === RuleKind.Comment) {
 ```
 
 The `RuleParserPipeline` class wraps this loop and owns the reusable buffers, so
-callers only see a single `parse(source)` method.
+callers only see a single `parse(source)` method. It also tries
+`PlainNetworkRuleFastPath` before the first stage.
 
 ---
 

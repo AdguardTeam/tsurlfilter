@@ -1,7 +1,7 @@
 /**
- * @file Fast path for plain network rules, i.e. rules without modifiers that end
- * with a `^`, e.g. `||example.com^`. More than a third of the rules in the
- * AdGuard Base filter are like this.
+ * @file Fast path for plain network rules, i.e. rules that end with a `^` and have
+ * no `$`, `#` or line break, e.g. `||example.com^`. More than a third of the rules
+ * in the AdGuard Base filter are like this.
  */
 
 import { CHAR_AT_SIGN, CHAR_CARET, CHAR_EXCLAMATION_MARK } from '../../tokenizer/char-codes';
@@ -20,8 +20,9 @@ import {
 import type { SeparatorFinder } from './separator-finder';
 
 /**
- * Matches the characters that a plain rule cannot have: the ones that start a
- * modifier list or a cosmetic separator, and the line breaks.
+ * Matches the characters that a plain rule cannot have: a `$`, which can start a
+ * modifier list, a `#`, which can start a cosmetic separator or the comment of a
+ * host rule, and the line breaks.
  */
 const SPECIAL_CHAR_REGEX = /[$#\r\n]/;
 
@@ -32,7 +33,9 @@ const SPECIAL_CHAR_REGEX = /[$#\r\n]/;
 export class PlainNetworkRuleFastPath {
     /**
      * Reads a rule, if it is plain. A rule with a `^` at the end cannot be an agent
-     * comment, a regexp or a host rule, so only a few checks are needed.
+     * comment or a regexp. It is a host rule only if the `^` is in the comment, e.g.
+     * `127.0.0.1 example.com # note^`, so it has a `#`. For this reason only a few
+     * checks are needed.
      *
      * @param ctx Parser context. It does not change if the rule is not plain.
      * @param source Text of the rule with the white space around it, or a whole
