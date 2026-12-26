@@ -75,6 +75,7 @@ import {
     CR_SEP_KIND_SHIFT,
     CR_SEP_KIND_UBO_HTML_FILTERING,
 } from '../../src/parser/cosmetic/constants';
+import { CssAtRuleParser } from '../../src/parser/css/atrule';
 import { DEFAULT_MAX_DECLARATIONS } from '../../src/parser/css/declaration-list/constants';
 import { DeclarationListParser } from '../../src/parser/css/declaration-list/declaration-list';
 import { CssRuleParser } from '../../src/parser/css/rule';
@@ -862,6 +863,19 @@ export function parseCssRuleFragment(input: string, options: CssRuleParseOptions
     ctx.data = new Int32Array(CssRuleParser.MIN_DATA_SLOTS);
     CssRuleParser.parse(ctx, 0, ctx.tokenCount, 0);
     return CssRuleAstBuilder.parse(ctx, input, ctx.data, 0, baseOffset, baseOffset + input.length, options);
+}
+
+/**
+ * Reads a complete source as one CSS at-rule. No rule has such a node, so it builds none.
+ *
+ * @param input CSS at-rule source.
+ *
+ * @throws {AdblockSyntaxError} If the source is no at-rule.
+ */
+export function checkCssAtRuleFragment(input: string): void {
+    const ctx = createCssComponentContext(input);
+    ctx.data = new Int32Array(CssAtRuleParser.MIN_DATA_SLOTS);
+    CssAtRuleParser.parse(ctx, 0, ctx.tokenCount, 0);
 }
 
 /**
