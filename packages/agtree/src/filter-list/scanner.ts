@@ -2,8 +2,8 @@
  * @file FilterListScanner — structural scanning of filter lists.
  *
  * Splits the source into lines, then tokenizes the rule of every line and runs
- * the structural parser for it. Invokes a callback with the populated
- * `ParserContext`.
+ * the structural parser for it. Only plain network rules, e.g. `||example.com^`,
+ * are read without tokens. Invokes a callback with the populated `ParserContext`.
  *
  * The buffers are reused for every rule, so scanning allocates little. Some rules
  * need helper values, e.g. `collectRegexValueRegions()` creates an array for
@@ -37,9 +37,10 @@ import {
 } from '../parser/context';
 import type { ParserContext } from '../parser/context';
 import { DEFAULT_DOMAIN_CAPACITY, DEFAULT_MODIFIER_CAPACITY } from '../parser/cosmetic/constants';
+import { PlainNetworkRuleFastPath } from '../parser/network/plain-network-rule';
+import { SeparatorFinder } from '../parser/network/separator-finder';
 import type { RuleParserOptions } from '../parser/options';
-import type { RuleKind } from '../parser/rule';
-import { StructuralRuleParser } from '../parser/rule';
+import { RuleKind, StructuralRuleParser } from '../parser/rule';
 import { Tokenizer } from '../tokenizer/tokenizer';
 import { findLineEnd } from '../utils/lines/find-line-end';
 import { firstLineStart } from '../utils/lines/first-line-start';
@@ -181,7 +182,8 @@ export class FilterListScanner {
      * Scan all rules in a filter list source string.
      *
      * For each rule:
-     * 1. Tokenizes the line without its padding (reuses buffer)
+     * 1. Tokenizes the line without its padding (reuses buffer). A plain network
+     *    rule needs no tokens, so its data is written directly.
      * 2. Runs the structural parser (populates `ctx.data`)
      * 3. Invokes `onRule(kind, lineStart, lineEnd, ctx)` — caller reads `ctx.data` NOW.
      * 4. `ctx.data` is overwritten on the next rule.
@@ -209,12 +211,14 @@ export class FilterListScanner {
         options?: RuleParserOptions,
     ): void {
         const { length } = source;
+        // Not shared between the scans, because a callback can start another one
+        const separatorFinder = new SeparatorFinder(source);
 
         let lineStart = firstLineStart(source);
 
         while (lineStart < length) {
             const lineEnd = findLineEnd(source, lineStart);
-            this.scanLine(source, lineStart, lineEnd, onRule, onEmptyLine, onRuleError, options);
+            this.scanLine(source, lineStart, lineEnd, separatorFinder, onRule, onEmptyLine, onRuleError, options);
             lineStart = skipLineBreak(source, lineEnd);
         }
     }
@@ -225,6 +229,7 @@ export class FilterListScanner {
      * @param source Full filter list source string.
      * @param lineStart Inclusive start offset of the line.
      * @param lineEnd Offset of the line break, or the source length.
+     * @param separatorFinder Finder for the source.
      * @param onRule Callback for a non-empty rule.
      * @param onEmptyLine Callback for an empty line.
      * @param onRuleError Optional callback for errors.
@@ -234,6 +239,7 @@ export class FilterListScanner {
         source: string,
         lineStart: number,
         lineEnd: number,
+        separatorFinder: SeparatorFinder,
         onRule: ScanCallback,
         onEmptyLine: EmptyLineCallback,
         onRuleError?: ScanErrorCallback,
@@ -249,6 +255,14 @@ export class FilterListScanner {
         const { tokenizer, ctx } = this;
 
         try {
+            if (
+                !options?.ignoreNetwork
+                && PlainNetworkRuleFastPath.tryParse(ctx, source, start, end, separatorFinder)
+            ) {
+                onRule(RuleKind.Network, lineStart, lineEnd, ctx);
+                return;
+            }
+
             const tokenCount = tokenizer.tokenizeRange(source, start, end, this.grow, lineStart);
             initParserContext(ctx, source, tokenizer, start);
 

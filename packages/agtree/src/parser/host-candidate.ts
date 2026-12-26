@@ -79,6 +79,10 @@ const HOST_LEGAL_TOKEN = ((): Uint8Array => {
 export function isHostRuleCandidate(ctx: ParserContext, startTi = 0, endTi = ctx.tokenCount): boolean {
     const { types } = ctx;
 
+    if (startTi >= endTi) {
+        return false;
+    }
+
     for (let i = startTi; i < endTi; i += 1) {
         const type = types[i];
         // The rest of the line is a `#comment` — host-legal; stop scanning.

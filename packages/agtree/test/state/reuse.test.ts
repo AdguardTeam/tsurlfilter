@@ -5,6 +5,7 @@ import { RuleParser } from '../../src/compat/rule-parser';
 import { RawRuleConverter } from '../../src/converter/raw-rule';
 import { FilterListPipeline } from '../../src/filter-list/pipeline';
 import { FilterListScanner } from '../../src/filter-list/scanner';
+import { RuleKind } from '../../src/parser/rule';
 import { poison, ruleParserTestAccess } from '../../src/testing';
 import { TokenType } from '../../src/tokenizer/token-types';
 
@@ -138,6 +139,17 @@ describe('re-entrant entry points', () => {
             inner: new FilterListPipeline().parse(innerSource, { tolerant: true }),
             outer: new FilterListPipeline().parse(list, { tolerant: true }),
         });
+    });
+
+    it('finds the separators of the outer list after a nested scan', () => {
+        const scanner = new FilterListScanner();
+        const kinds: RuleKind[] = [];
+        scanner.scan('||first.example^\n##.second^', (kind) => {
+            kinds.push(kind);
+            scanner.scan('||inner.example^\n'.repeat(10), () => {}, () => {});
+        }, () => {}, () => {});
+
+        expect(kinds).toEqual([RuleKind.Network, RuleKind.Cosmetic]);
     });
 
     it('preserves exact outer and inner results for one-shot calls in a scanner loop', () => {

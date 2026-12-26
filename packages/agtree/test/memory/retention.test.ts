@@ -96,6 +96,22 @@ function runRuleScenario(): RetentionScenario {
 }
 
 /**
+ * Parses a rule that ends like a plain network rule, but is a cosmetic rule.
+ *
+ * @returns Retention observations.
+ */
+function runAlmostPlainRuleScenario(): RetentionScenario {
+    const parts = markerParts('almost-plain');
+    const parser = new RuleParserPipeline();
+    parser.parseStructural(`##.${parts.join('')}^${' '.repeat(SOURCE_SIZE)}`);
+    return {
+        name: 'almost plain rule',
+        markerParts: parts,
+        references: [new WeakRef(parser)],
+    };
+}
+
+/**
  * Runs a list scan and drops its AST results immediately.
  *
  * @returns Retention observations.
@@ -268,6 +284,7 @@ beforeAll(async () => {
     scenarios = [];
     for (const runScenario of [
         runRuleScenario,
+        runAlmostPlainRuleScenario,
         runScannerScenario,
         runDomainListScenario,
         runDomainListThrowScenario,

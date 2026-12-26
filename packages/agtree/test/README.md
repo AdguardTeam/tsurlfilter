@@ -318,6 +318,7 @@ fixes or reintroduces its defect.
 | `memory/retention.test.ts` | Weak references and independent heap snapshots of retained text. |
 | `equivalence/structural.test.ts` | Complete cosmetic cursor and materialization checks. |
 | `equivalence/list.test.ts` | A list against its lines parsed alone, with every line break and a byte order mark. |
+| `equivalence/plain-network.test.ts` | Rules and lists with and without the fast path of plain network rules. |
 | `converter/consistency.test.ts` | Converter: target, invariant, idempotence, adapter, list, and no-op checks. |
 | `api/` | `tsd` types, misuse cases and error-code inputs. |
 

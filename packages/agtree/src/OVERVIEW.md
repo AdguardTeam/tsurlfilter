@@ -123,6 +123,10 @@ start is always derivable.
 The same `Tokenizer` instance is reused across calls — both typed arrays are
 overwritten in-place each time.
 
+Plain network rules that end with a `^`, e.g. `||example.com^`, skip this stage
+and the next one. `PlainNetworkRuleFastPath` writes the same `ctx.data` directly
+from the text, and `ctx.tokenCount` is `0`.
+
 ---
 
 ## 2. Structural Parser
@@ -143,7 +147,7 @@ ParserContext {
   source:     string       — original source string (read-only)
   types:      Uint8Array   — token types (from tokenizer)
   ends:       Uint32Array  — token ends  (from tokenizer)
-  tokenCount: number
+  tokenCount: number       — 0 if the rule was read without tokens
   data:       Int32Array   — output: structural indices
   status:     0 | 1 | 2    — 0 = success, 1 = capacity overflow (grow:false), 2 = hard-cap overflow
   maxDomains: number       — domain records that fit in `data`

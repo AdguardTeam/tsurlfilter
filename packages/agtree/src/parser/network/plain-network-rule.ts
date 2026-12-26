@@ -1,0 +1,97 @@
+/**
+ * @file Fast path for plain network rules, i.e. rules without modifiers that end
+ * with a `^`, e.g. `||example.com^`. More than a third of the rules in the
+ * AdGuard Base filter are like this.
+ */
+
+import { CHAR_AT_SIGN, CHAR_CARET, CHAR_EXCLAMATION_MARK } from '../../tokenizer/char-codes';
+import type { ParserContext } from '../context';
+import { initParserContext } from '../context';
+
+import {
+    NO_VALUE,
+    NR_FLAG_EXCEPTION,
+    NR_FLAGS_OFFSET,
+    NR_MODIFIER_COUNT_OFFSET,
+    NR_PATTERN_END_OFFSET,
+    NR_PATTERN_START_OFFSET,
+    NR_SEPARATOR_INDEX_OFFSET,
+} from './constants';
+import type { SeparatorFinder } from './separator-finder';
+
+/**
+ * Matches the characters that a plain rule cannot have: the ones that start a
+ * modifier list or a cosmetic separator, and the line breaks.
+ */
+const SPECIAL_CHAR_REGEX = /[$#\r\n]/;
+
+/**
+ * Reads plain network rules without their tokens. The data is the same as the
+ * one from `StructuralRuleParser`, but the context has no tokens.
+ */
+export class PlainNetworkRuleFastPath {
+    /**
+     * Reads a rule, if it is plain. A rule with a `^` at the end cannot be an agent
+     * comment, a regexp or a host rule, so only a few checks are needed.
+     *
+     * @param ctx Parser context. It does not change if the rule is not plain.
+     * @param source Text of the rule with the white space around it, or a whole
+     *   filter list.
+     * @param start Offset of the first character of the rule.
+     * @param end Offset after the last character of the rule.
+     * @param separatorFinder Finder for the filter list, if `source` is one.
+     *
+     * @returns Whether the rule is plain and the context has its data.
+     */
+    public static tryParse(
+        ctx: ParserContext,
+        source: string,
+        start: number,
+        end: number,
+        separatorFinder?: SeparatorFinder,
+    ): boolean {
+        if (
+            // Almost every other rule ends with another character, so this is first
+            source.charCodeAt(end - 1) !== CHAR_CARET
+            || source.charCodeAt(start) === CHAR_EXCLAMATION_MARK
+            // A longer rule can have too many tokens, which is an error
+            || end - start > ctx.types.length
+            || (separatorFinder?.isInRange(start, end) ?? PlainNetworkRuleFastPath.hasSpecialChar(source))
+        ) {
+            return false;
+        }
+
+        const isException = source.charCodeAt(start) === CHAR_AT_SIGN
+            && source.charCodeAt(start + 1) === CHAR_AT_SIGN;
+
+        initParserContext(ctx, source, null, start);
+
+        const { data } = ctx;
+        data[NR_FLAGS_OFFSET] = isException ? NR_FLAG_EXCEPTION : 0;
+        data[NR_PATTERN_START_OFFSET] = isException ? start + 2 : start;
+        data[NR_PATTERN_END_OFFSET] = end;
+        data[NR_SEPARATOR_INDEX_OFFSET] = NO_VALUE;
+        data[NR_MODIFIER_COUNT_OFFSET] = 0;
+
+        return true;
+    }
+
+    /**
+     * Checks whether the text of a rule has a character that a plain rule cannot
+     * have.
+     *
+     * @param source Text of the rule.
+     *
+     * @returns Whether there is such a character.
+     */
+    private static hasSpecialChar(source: string): boolean {
+        if (!SPECIAL_CHAR_REGEX.test(source)) {
+            return false;
+        }
+
+        // The engine keeps the last matched string in memory, and a rule can be a
+        // slice of a whole filter list, so match something else
+        SPECIAL_CHAR_REGEX.test('#');
+        return true;
+    }
+}
