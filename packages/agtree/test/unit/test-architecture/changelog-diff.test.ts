@@ -180,6 +180,18 @@ describe('changelog diff guard', () => {
         )).toEqual(['net-basic-001']);
     });
 
+    it('compares the helper and its result in expectations', () => {
+        const withHelper = (helper: string, at: string): string => baseSource.replace(
+            "spec: ['NET-1'],",
+            `spec: ['NET-1'], dialects: DialectSets.${helper}({ error: { code: 'DialectNotAccepted', at: '${at}' } }),`,
+        );
+        const source = withHelper('withoutUbo', '^');
+
+        expect(compareCaseSources(source, source)).toEqual([]);
+        expect(compareCaseSources(source, withHelper('withoutAbp', '^'))).toEqual(['net-basic-001']);
+        expect(compareCaseSources(source, withHelper('withoutUbo', '|'))).toEqual(['net-basic-001']);
+    });
+
     it('treats spec-only reference remaps as metadata without hiding expectation changes', () => {
         const remapped = baseSource.replace("spec: ['NET-1']", "spec: ['NET-2']");
         expect(compareCaseSources(baseSource, remapped)).toEqual([]);

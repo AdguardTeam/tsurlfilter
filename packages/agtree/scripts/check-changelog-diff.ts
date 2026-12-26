@@ -91,6 +91,10 @@ function readLiteral(expression: ts.Expression): Literal {
     if (ts.isPropertyAccessExpression(value) && ts.isIdentifier(value.expression)) {
         return value.getText();
     }
+    // A helper such as `DialectSets.withoutUbo(result)` is compared by its name and its arguments.
+    if (ts.isCallExpression(value)) {
+        return [readLiteral(value.expression), ...value.arguments.map(readLiteral)];
+    }
     if (ts.isPrefixUnaryExpression(value) && value.operator === ts.SyntaxKind.MinusToken) {
         return -Number(readLiteral(value.operand));
     }
