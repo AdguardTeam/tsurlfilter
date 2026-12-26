@@ -213,6 +213,8 @@ function computeDataLength(maxMods: number, maxDomains: number, maxScriptletBody
  * @param domainCapacity Initial number of domains.
  * @param scriptletBodyCapacity Initial number of scriptlet body Int32 slots.
  * @param grow Whether buffers may grow dynamically on overflow.
+ * @param tokenizer Tokenizer that feeds the context. The context uses its token
+ *   arrays. Without it, the context creates its own ones.
  *
  * @returns A new ParserContext ready for use.
  */
@@ -222,12 +224,13 @@ export function createParserContext(
     domainCapacity = DEFAULT_DOMAIN_CAPACITY,
     scriptletBodyCapacity = SCRIPTLET_BODY_DATA_CAPACITY,
     grow = true,
+    tokenizer?: Tokenizer,
 ): ParserContext {
     return {
         source: '',
         sourceStart: 0,
-        types: new Uint8Array(tokenCapacity),
-        ends: new Uint32Array(tokenCapacity),
+        types: tokenizer?.types ?? new Uint8Array(tokenCapacity),
+        ends: tokenizer?.ends ?? new Uint32Array(tokenCapacity),
         tokenCount: 0,
         data: new Int32Array(computeDataLength(modifierCapacity, domainCapacity, scriptletBodyCapacity)),
         maxMods: modifierCapacity,

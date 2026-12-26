@@ -241,7 +241,7 @@ export class RuleParserPipeline {
         this.defaultDomainCap = domainCap;
         this.tokenizer = new Tokenizer(tokenCap);
         const scriptletCap = undefined; // use default (SCRIPTLET_BODY_DATA_CAPACITY)
-        this.ctx = createParserContext(tokenCap, itemCap, domainCap, scriptletCap, this.grow);
+        this.ctx = createParserContext(tokenCap, itemCap, domainCap, scriptletCap, this.grow, this.tokenizer);
         this.defaultScriptletCap = this.ctx.maxScriptletBody;
     }
 
@@ -286,6 +286,7 @@ export class RuleParserPipeline {
     public parse(source: string, options?: ParseOptions): AnyRule {
         const start = findRuleStart(source, 0, source.length);
         if (start === source.length) {
+            this.loadBlank(source);
             return RuleParserPipeline.createEmptyRule(source, options);
         }
 
@@ -309,11 +310,10 @@ export class RuleParserPipeline {
         const start = findRuleStart(source, 0, source.length);
         if (start === source.length) {
             // Empty lines surface as Comment so callers skip them
-            // (RuleFactory maps Comment → null). Reset the shared context so the
-            // previous rule's source and structural data are not exposed through
-            // the returned `ctx`. `parseFromCurrentCtx` on this result produces an
-            // `EmptyRule`, matching `parse` (see its empty-input guard).
-            initParserContext(this.ctx, source, null);
+            // (RuleFactory maps Comment → null). `parseFromCurrentCtx` on this
+            // result produces an `EmptyRule`, matching `parse` (see its empty-input
+            // guard).
+            this.loadBlank(source);
             return { kind: RuleKind.Comment, isHostCandidate: false, ctx: this.ctx };
         }
 
@@ -376,6 +376,18 @@ export class RuleParserPipeline {
     }
 
     /**
+     * Loads a blank text into the context. After this, the parser does not hold the
+     * text of the last rule, and the readers of this rule are stale. `ctx.data`
+     * still has the record of the rule.
+     *
+     * @param source Blank text.
+     */
+    private loadBlank(source: string): void {
+        initParserContext(this.ctx, source, null);
+        this.tokenizer.source = '';
+    }
+
+    /**
      * Loads the structural data of the rule in `source` into the context.
      *
      * @param source Rule source string. It must not be blank.
@@ -392,6 +404,8 @@ export class RuleParserPipeline {
         const end = findRuleEnd(source, start, source.length);
 
         if (!options?.ignoreNetwork && PlainNetworkRuleFastPath.tryParse(this.ctx, source, start, end)) {
+            // The tokenizer did not get this rule, so it still has the last text
+            this.tokenizer.source = '';
             return RuleKind.Network;
         }
 

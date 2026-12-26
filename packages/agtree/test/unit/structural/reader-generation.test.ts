@@ -63,11 +63,11 @@ describe('reader generation guard', () => {
         expect(() => reader.getPattern()).toThrow(STALE_MESSAGE);
     });
 
-    test('a blank rule also invalidates a reader', () => {
+    test.each(['parse', 'parseStructural'] as const)('%s() with a blank text also invalidates a reader', (method) => {
         const parser = new RuleParserPipeline();
         const reader = new NetworkRuleDataReader(parser.parseStructural('||example.com^$third-party').ctx);
 
-        parser.parseStructural(' ');
+        parser[method](' ');
 
         expect(() => reader.getPattern()).toThrow(STALE_MESSAGE);
     });

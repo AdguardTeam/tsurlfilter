@@ -635,6 +635,7 @@
                 ],
                 "instance": [
                     "buildAst",
+                    "loadBlank",
                     "loadRule",
                     "parse",
                     "parseFromCurrentCtx",

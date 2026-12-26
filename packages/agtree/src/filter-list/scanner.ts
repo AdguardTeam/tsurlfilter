@@ -174,7 +174,7 @@ export class FilterListScanner {
         this.defaultItemCap = itemCap;
         this.defaultDomainCap = domainCap;
         this.tokenizer = new Tokenizer(tokenCap);
-        this.ctx = createParserContext(tokenCap, itemCap, domainCap, undefined, this.grow);
+        this.ctx = createParserContext(tokenCap, itemCap, domainCap, undefined, this.grow, this.tokenizer);
         this.defaultScriptletCap = this.ctx.maxScriptletBody;
     }
 
@@ -259,6 +259,8 @@ export class FilterListScanner {
                 !options?.ignoreNetwork
                 && PlainNetworkRuleFastPath.tryParse(ctx, source, start, end, separatorFinder)
             ) {
+                // The tokenizer did not get this rule, so it can still have the last list
+                tokenizer.source = '';
                 onRule(RuleKind.Network, lineStart, lineEnd, ctx);
                 return;
             }

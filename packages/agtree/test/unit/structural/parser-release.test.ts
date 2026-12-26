@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import { RuleParserPipeline } from '../../../src/ast-builder/rule-parser';
 import { REGION_MODIFIERS } from '../../../src/errors/capacity-overflow-error';
+import { FilterListScanner } from '../../../src/filter-list/scanner';
 import { createParserContext, initParserContext, resetCtxData } from '../../../src/parser/context';
-import { ruleParserTestAccess } from '../../../src/testing';
+import { filterListScannerTestAccess, ruleParserTestAccess } from '../../../src/testing';
 import { Tokenizer } from '../../../src/tokenizer/tokenizer';
 
 describe('parser context release', () => {
@@ -21,6 +22,23 @@ describe('parser context release', () => {
         expect(ctx.sourceStart).toBe(0);
         expect(ctx.overflowRegion).toBeUndefined();
         expect(ctx.tokenCount).toBe(0);
+    });
+
+    it.each([
+        ['parser', () => {
+            const parser = new RuleParserPipeline();
+            return [ruleParserTestAccess.getContext(parser), ruleParserTestAccess.getTokenizer(parser)] as const;
+        }],
+        ['scanner', () => {
+            const scanner = new FilterListScanner();
+            const { getContext, getTokenizer } = filterListScannerTestAccess;
+            return [getContext(scanner), getTokenizer(scanner)] as const;
+        }],
+    ])('has the token arrays only once in a new %s', (_, create) => {
+        const [ctx, tokenizer] = create();
+
+        expect(ctx.types).toBe(tokenizer.types);
+        expect(ctx.ends).toBe(tokenizer.ends);
     });
 
     it('drops the last rule and the grown token buffers on a parser reset', () => {
