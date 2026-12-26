@@ -8,6 +8,7 @@ import {
 import { defaultParserOptions, RuleParser } from '../../src/compat/rule-parser';
 import { FilterListPipeline } from '../../src/filter-list';
 import {
+    CommentRuleType,
     type HtmlFilteringRule,
     type InvalidRule,
     NodeType,
@@ -46,6 +47,24 @@ describe('RuleParser compat shim', () => {
         const located = RuleParser.parse('||example.org^', defaultParserOptions, baseOffset);
         expect(located?.start).toBe(baseOffset);
         expect(located?.end).toBe(baseOffset + '||example.org^'.length);
+    });
+
+    test('an AGLint configuration comment has absolute locations with a base offset and in a list', () => {
+        const raw = '! aglint "invalid-modifiers":"off"';
+        const listStart = '||example.org^\n';
+
+        const expected = (baseOffset: number) => ({
+            type: CommentRuleType.CommentRule,
+            start: baseOffset,
+            end: baseOffset + raw.length,
+            marker: { value: '!', start: baseOffset, end: baseOffset + 1 },
+            text: { value: raw.slice(2), start: baseOffset + 2, end: baseOffset + raw.length },
+        });
+
+        expect(RuleParser.parse(raw, defaultParserOptions, 17106)).toMatchObject(expected(17106));
+
+        const list = new FilterListPipeline().parse(`${listStart}${raw}`, { isLocIncluded: true });
+        expect(list.children[1]).toMatchObject(expected(listStart.length));
     });
 
     test('forwards parseHtmlFilteringRuleBodies to the v5 pipeline', () => {

@@ -5,7 +5,7 @@ This guide covers the development workflow for `@adguard/api-mv3`.
 ## Prerequisites
 
 - **Node.js**: see the root `engines.node`
-- **pnpm**: v10 (managed via the monorepo root)
+- **pnpm**: v12.26.0 (managed via the monorepo root)
 - **Browser**: Chromium-based (MV3 extensions require Chromium)
 
 ## Getting Started

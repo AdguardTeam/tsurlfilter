@@ -1,42 +1,45 @@
 name: Publish stable DNR rulesets line
 
-# Builds @adguard/dnr-rulesets from one stable/dnr-rulesets-<line> branch and
-# publishes the tarball under the given dist-tag. Called once per line by
+# Builds @adguard/dnr-rulesets from one stable/dnr-rulesets-<line> branch (line
+# 7.0, branch stable/dnr-rulesets-7.0) and publishes the tarball. Called by
 # publish-stable-dnr-rulesets.yml, which owns the schedule, the list of lines,
-# the dist-tag of each line, the npm publish flag, the concurrency group and
-# the Slack alert.
+# the AK dist-tag of the line (stable-7.0), the npm publish flag, the
+# concurrency group and the notify job.
 #
-# Each line gets its own artifact (dnr-rulesets-<line>) and BuildKit cache
+# The line gets its own artifact (dnr-rulesets-<line>) and BuildKit cache
 # suffix (-<line>), and its jobs gate only on its own build, so a broken line
 # fails alone.
 #
+# The caller passes the Artifact Keeper dist-tag in `tag` (`stable-7.0`); the
+# npm leg always publishes under `latest`.
+#
 # npm leg — WEEKLY, `latest` line only (AG-59859). npm lifted the registry-side
-# throttle on 2026-11-19 and asked us to publish less often, so the caller
-# sets publish_npm=true only on the Monday round of the line that owns
-# `latest`; every other line stays Artifact-Keeper-only (its npm tag never
-# existed, so nothing can depend on it). The cadence is a metadata budget, not
-# a freshness knob: the packument is ~79 MB of the registry's 100 MB limit
-# (22 000+ versions at ~4 KB each) and only grows, while the extension
-# auto-build reads AK daily anyway. There is no automatic retry — a retry
-# spends more of the throttle window and re-uploads a ~70 MB tarball, so a
-# failed publish waits for the next weekly round. scripts/ci/check-npm-version.sh
-# fails closed: a 429/5xx/timeout on the idempotency check skips the publish
-# instead of pushing blindly. History: AG-58865/AG-58867 (429, leg disabled),
-# AG-60418 (re-enable attempt with the retry pass).
+# throttle on 2026-11-19 and asked us to publish less often, so the caller sets
+# publish_npm=true only on the Monday round of the line that owns `latest`
+# (line 7.0) or on an explicit dispatch with publish_npm=true for that line. The
+# cadence is a metadata budget, not a freshness knob: the packument is ~79 MB of
+# the registry's 100 MB limit (22 000+ versions at ~4 KB each) and only grows,
+# while the extension auto-build reads AK daily anyway. There is no automatic
+# retry — a retry spends more of the throttle window and re-uploads a ~70 MB
+# tarball, so a failed publish waits for the next weekly round.
+# scripts/ci/check-npm-version.sh fails closed: a 429/5xx/timeout on the
+# idempotency check skips the publish instead of pushing blindly. History:
+# AG-58865/AG-58867 (429, leg disabled), AG-60418 (re-enable attempt with the
+# retry pass).
 
 on:
   workflow_call:
     inputs:
       line:
-        description: 'Stable line (e.g. 6.0): builds stable/dnr-rulesets-<line> and stamps <line>.<UTC timestamp>'
+        description: 'Stable line (e.g. 7.0): builds stable/dnr-rulesets-<line> and stamps <line>.<UTC timestamp>'
         type: string
         required: true
       tag:
-        description: 'Dist-tag to publish under (e.g. latest, stable-6.0)'
+        description: 'AK dist-tag to publish under (e.g. stable-7.0); the npm leg always publishes under latest'
         type: string
         required: true
       publish_npm:
-        description: 'Publish this build to the public npm registry under `tag`. The caller sets it for the weekly round of the `latest` line only.'
+        description: 'Publish this build to the public npm registry under `latest`. The caller sets it on the Monday round or an explicit dispatch, for the `latest` line only.'
         type: boolean
         required: false
         default: false
@@ -61,6 +64,7 @@ jobs:
           fetch-depth: 1
 
       - name: Stamp stable version
+        id: stamp
         shell: bash
         env:
           LINE: ${{ inputs.line }}
@@ -72,6 +76,7 @@ jobs:
           node scripts/inject-package-versions.mjs \
             --package dnr-rulesets \
             --version "${STABLE_VERSION}"
+          echo "version=${STABLE_VERSION}" >> "$GITHUB_OUTPUT"
 
       - name: Build package
         uses: ./.github/actions/docker-build
@@ -91,6 +96,58 @@ jobs:
           # Escape the dot so a tampered "6x0.20261002120000" can't match.
           LINE_RE="${LINE//./\\.}"
           [[ "$PACKED_VERSION" =~ ^${LINE_RE}\.[0-9]{14}$ ]] || { echo "::error::$TGZ has unexpected stable version $PACKED_VERSION"; exit 1; }
+
+      # Prepare the preview inputs that need a shell: the commit the stable
+      # branch checkout points at (a stamped version creates no git tag, so
+      # the preview's changelog link uses this commit) and the line's Artifact
+      # Keeper dist-tag, which the caller's resolve-lines computes and passes
+      # in `inputs.tag` (npm publishes under `latest` only when `publish_npm`
+      # is set). Keeping both here lets the action call stay one readable
+      # step.
+      - name: Resolve release preview
+        id: preview
+        shell: bash
+        env:
+          AK_DIST_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          commit="$(git rev-parse --verify -q HEAD || true)"
+          commit="${commit:-${GITHUB_SHA}}"
+          {
+            echo "commit=${commit}"
+            echo "ak-dist-tag=${AK_DIST_TAG}"
+          } >> "$GITHUB_OUTPUT"
+
+      # Show the reviewer what this release contains before the tarball is
+      # uploaded and either publish job starts. The shared action emits the
+      # Release contents and Changelog annotations and the "### Release
+      # contents" job summary from already prepared values; it never reads
+      # CHANGELOG.md. This line stamps a `<line>.<timestamp>` version and
+      # creates no git tag, so `tag` is not passed. Artifact Keeper and npm use
+      # different dist-tags (`stable-<line>` and `latest`), so the action's
+      # npm-only `dist-tag` input is not passed; the registry-labeled rows
+      # below show both. The built commit is the changelog ref because no tag
+      # exists. The stable line parses no changelog section and passes no
+      # `notes` (a timestamp version has no released section in the branch
+      # changelog): with empty notes the action warns, the summary says there
+      # are no entries, and no Release notes annotation is emitted; the step
+      # still succeeds. A real failure stops the release on purpose: nothing
+      # may be published without the preview.
+      - name: Show release contents
+        uses: AdGuardSoftwareLimited/ext-shared-actions/.github/actions/show-release-contents@master
+        with:
+          version: ${{ steps.stamp.outputs.version }}
+          files: |
+            build-output/artifacts/dnr-rulesets.tgz
+          changelog-path: packages/dnr-rulesets/CHANGELOG.md
+          changelog-ref: ${{ steps.preview.outputs.commit }}
+          product: '@adguard/dnr-rulesets'
+          extra-summary-rows: |
+            | Artifact Keeper dist-tag | `${{ steps.preview.outputs.ak-dist-tag }}` |
+            | npm dist-tag | `latest` when `publish_npm` is set; npm is not published on other runs |
+            | Approval | none — unattended pipeline with no required-reviewer environment: `publish-ak` has no environment, and `publish-npm` uses `npm-stable-dnr-rulesets`, which only restricts the workflow ref to `master` |
+            | Not gated | `resolve-lines`, `build`, `publish-ak`, `check-npm` and `publish-npm` run without a human approval; the preview fails closed, so a failed preview stops `build` before the artifact upload and no publish job starts |
+            | Coverage | this job only: the packed `dnr-rulesets.tgz` verified here and published by `publish-ak`, and by `publish-npm` when `publish_npm` is set, from the uploaded artifact |
 
       - name: Upload npm package
         uses: actions/upload-artifact@v7
@@ -163,7 +220,7 @@ jobs:
     with:
       artifact-name: dnr-rulesets-${{ inputs.line }}
       package-file: dnr-rulesets.tgz
-      tag: ${{ inputs.tag }}
+      tag: latest
       # Unattended: this environment has no required reviewers, only a
       # deployment-branch restriction to master. Without it npm accepts a
       # publish from any branch, so a dispatch from a branch could put that

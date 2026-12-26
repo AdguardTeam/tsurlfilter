@@ -252,7 +252,8 @@ function assertNoTestingCode(directory: string, label: string): void {
  * @param tarball Tarball destination.
  */
 function packDependency(name: string, tarball: string): void {
-    run('pnpm', ['pack', '--out', tarball], join(packageDirectory, 'node_modules', name));
+    // TypeScript declares npm as its package manager, and pnpm would refuse to pack it.
+    run('pnpm', ['pack', '--pm-on-fail=ignore', '--out', tarball], join(packageDirectory, 'node_modules', name));
 }
 
 /**
