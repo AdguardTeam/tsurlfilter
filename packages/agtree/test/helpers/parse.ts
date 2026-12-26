@@ -110,6 +110,11 @@ export type CaseParseOptions = CaseOptions & {
 };
 
 /**
+ * Options that parse the CSS and HTML parts of a rule.
+ */
+export const ALL_BODIES = { selectors: true, declarations: true, html: true } as const;
+
+/**
  * Maps planned case options and a dialect set to the current parser API.
  *
  * @param options Planned case options.
