@@ -69,6 +69,8 @@ describe('regexps and separators of a rule', () => {
         ['||a^$replace=/|//##/g,domain=/a/', { type: 'ElementHidingRule', domains: ['||a^$replace=/|//'], body: { selectorList: '/g,domain=/a/' } }],
         ['||a^$~replace=/a\\/,/b/', { type: 'NetworkRule', pattern: '||a^', modifiers: ['~replace=/a\\/,/b/'] }],
         ['/.\\/$hls=~/', { type: 'NetworkRule', pattern: '/.\\/$hls=~/' }],
+        ['/a$/$domain=/a/|/b/', { type: 'NetworkRule', pattern: '/a$/', modifiers: ['domain=/a/|/b/ (DomainList)'] }],
+        ['/a/b$,c/', { type: 'NetworkRule', pattern: '/a/b$,c/' }],
         ['||a^ $a', 'White space is not allowed next to a separator of the modifier list'],
         ['/a/ $script', 'White space is not allowed next to a separator of the modifier list'],
         ['||a^$a=/b/c|/d/', { type: 'NetworkRule', pattern: '||a^', modifiers: ['a=/b/c|/d/'] }],

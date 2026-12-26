@@ -4,9 +4,8 @@
  * @file Scriptlet body parser.
  *
  * Pre-computes parameter boundaries for ADG, UBO, and ABP scriptlet bodies.
- * All scanning uses token-type checks on the tokenizer output — zero heap
- * allocations. The output is written to ctx.data starting at a computed
- * offset after domain records.
+ * Most of the scanning uses token-type checks on the tokenizer output. The output
+ * is written to ctx.data starting at a computed offset after domain records.
  *
  * Data Layout (written at scriptletBodyDataOffset):
  *
@@ -127,9 +126,9 @@ const UBO_ERRORS = {
 /**
  * Scriptlet body parser.
  *
- * Pre-computes parameter boundaries for ADG, UBO, and ABP scriptlet bodies
- * using token-type checks on the tokenizer output. Writes results to ctx.data
- * at the scriptlet body data offset (after domain records).
+ * Pre-computes parameter boundaries for ADG, UBO, and ABP scriptlet bodies.
+ * Writes results to ctx.data at the scriptlet body data offset (after domain
+ * records).
  */
 export class ScriptletBodyParser implements CosmeticBodyParser {
     /**

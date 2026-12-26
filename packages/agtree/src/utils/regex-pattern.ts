@@ -200,14 +200,14 @@ export class RegexLiteralFinder {
     private checkedClosing = -1;
 
     /**
-     * Whether the last checked regexp was a step.
+     * Offset after the flags of the last checked regexp.
      */
-    private isCheckedStep = false;
+    private flagsEnd = -1;
 
     /**
-     * Result of the last check.
+     * Whether the last checked regexp ends a value, as in {@link isRegexValueEnd}.
      */
-    private checkedEnd = -1;
+    private isValueEnd = false;
 
     /**
      * Forgets the previous text.
@@ -254,7 +254,8 @@ export class RegexLiteralFinder {
      * Skips the flags after a regexp literal and checks that the value, or its
      * item, ends after them.
      *
-     * Many literals can share the same closing `/`, so the last result is kept.
+     * Many literals can share the same closing `/`, also in values of a different
+     * form, so the long searches after it are done once.
      *
      * @param source Source text.
      * @param closing Offset of the closing `/`, found by {@link findClosingSlash}.
@@ -265,15 +266,15 @@ export class RegexLiteralFinder {
      * the text only looks like a regexp.
      */
     public findLiteralEnd(source: string, closing: number, end: number, isStep: boolean): number {
-        if (closing !== this.checkedClosing || isStep !== this.isCheckedStep) {
-            const flagsEnd = skipRegexFlags(source, closing + 1, end);
-            const isEnd = isStep ? isStepEnd(source, flagsEnd, end) : isRegexValueEnd(source, flagsEnd, end);
+        if (closing !== this.checkedClosing) {
             this.checkedClosing = closing;
-            this.isCheckedStep = isStep;
-            this.checkedEnd = isEnd ? flagsEnd : -1;
+            this.flagsEnd = skipRegexFlags(source, closing + 1, end);
+            this.isValueEnd = isRegexValueEnd(source, this.flagsEnd, end);
         }
 
-        return this.checkedEnd;
+        const isEnd = isStep ? isStepEnd(source, this.flagsEnd, end) : this.isValueEnd;
+
+        return isEnd ? this.flagsEnd : -1;
     }
 
     /**

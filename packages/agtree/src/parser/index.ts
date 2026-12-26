@@ -1,7 +1,7 @@
 /**
  * @file Public composition surface of the structural parser.
  *
- * Advanced, zero-allocation API for callers that reuse a ParserContext.
+ * Advanced API without an AST, for callers that reuse a ParserContext.
  * Internal buffer-layout constants (offsets/strides/bit flags) are
  * intentionally NOT exported — they are implementation details of ctx.data.
  */

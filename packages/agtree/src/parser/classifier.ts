@@ -4,7 +4,7 @@
  * @file Rule classifier.
  *
  * Classifies a tokenized rule into one of three kinds — Comment, Cosmetic, or
- * Network — without allocating any strings.
+ * Network — without building an AST.
  *
  * Classification order (first match wins):
  *   1. Leading `!`                         → Comment
@@ -51,7 +51,7 @@ const SEP_IDX_MASK = 0x00ff_ffff;
 const HASH_COMMENT_LENGTH = 4;
 
 /**
- * Zero-allocation rule type classifier.
+ * Rule type classifier.
  *
  * Call `classify` on an initialized {@link ParserContext} to get a
  * packed result number. Use the static unpack helpers to read back the fields.

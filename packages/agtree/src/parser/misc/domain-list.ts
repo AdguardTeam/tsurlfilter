@@ -6,7 +6,8 @@
  * Handles both comma-separated (cosmetic rules) and pipe-separated (network
  * modifier values) domain lists. Supports regex domains with embedded separators.
  *
- * Zero allocations: only writes integer offsets into ctx.data.
+ * Writes the offsets and the flags of every domain, and the number of domains, to
+ * ctx.data.
  */
 
 import { AdblockSyntaxError } from '../../errors/adblock-syntax-error';

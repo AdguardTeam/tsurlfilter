@@ -17,10 +17,20 @@ import {
     growCtxRegion,
     tokenStart,
 } from '../context';
-import { MODIFIER_RECORD_STRIDE, NR_MODIFIER_COUNT_OFFSET, NR_MODIFIER_RECORDS_OFFSET } from '../network/constants';
+import { NR_MIN_DATA_SLOTS, NR_MODIFIER_COUNT_OFFSET } from '../network/constants';
 import type { StructuralParser } from '../types';
 
 import { ModifierParser } from './modifier';
+
+/**
+ * Error message for a modifier list without modifiers.
+ */
+export const EMPTY_MODIFIER_LIST_ERROR = 'Empty modifiers are not allowed';
+
+/**
+ * Error message for a modifier without a name.
+ */
+export const EMPTY_MODIFIER_NAME_ERROR = 'Modifier name cannot be empty';
 
 /**
  * Parser for a comma-separated modifier list.
@@ -31,7 +41,7 @@ export class ModifierListParser implements StructuralParser {
     /**
      * Minimum number of `ctx.data` slots for a modifier list with default capacity (64 modifiers).
      */
-    public static readonly MIN_DATA_SLOTS = NR_MODIFIER_RECORDS_OFFSET + 64 * MODIFIER_RECORD_STRIDE;
+    public static readonly MIN_DATA_SLOTS = NR_MIN_DATA_SLOTS;
 
     /**
      * Returns the number of modifiers in the parsed rule.
@@ -106,7 +116,7 @@ export class ModifierListParser implements StructuralParser {
         // `||example.com^$` into a rule with an empty modifier list.
         if (currentTi >= tokenCount) {
             throw new AdblockSyntaxError(
-                'Empty modifiers are not allowed',
+                EMPTY_MODIFIER_LIST_ERROR,
                 tokenStart(ctx, Math.max(0, tokenCount - 1)),
                 ctx.ends[Math.max(0, tokenCount - 1)],
             );
@@ -125,9 +135,8 @@ export class ModifierListParser implements StructuralParser {
                     break;
                 }
                 maxMods = ctx.maxMods;
-                // recordsOffset is passed as a parameter and equals NR_MODIFIER_RECORDS_OFFSET
-                // (a fixed constant). Growing modifiers does NOT shift the modifier record start
-                // offset, so recordsOffset remains valid.
+                // Growing does not move the start of the modifier records, so
+                // recordsOffset is still valid.
             }
 
             const nextTi = ModifierParser.parse(ctx, currentTi, modCount, recordsOffset, tokenCount);
@@ -138,11 +147,10 @@ export class ModifierListParser implements StructuralParser {
             // rejects; silently stopping there used to drop every later
             // modifier, e.g. an unrestricted rule for `$script,,domain=x.com`.
             if (nextTi === -1) {
-                const at = currentTi < tokenCount ? currentTi : Math.max(0, currentTi - 1);
                 throw new AdblockSyntaxError(
-                    'Modifier name cannot be empty',
-                    tokenStart(ctx, at),
-                    ctx.ends[at],
+                    EMPTY_MODIFIER_NAME_ERROR,
+                    tokenStart(ctx, currentTi),
+                    ctx.ends[currentTi],
                 );
             }
 
@@ -155,7 +163,7 @@ export class ModifierListParser implements StructuralParser {
                 currentTi += 1;
                 if (currentTi >= tokenCount) {
                     throw new AdblockSyntaxError(
-                        'Modifier name cannot be empty',
+                        EMPTY_MODIFIER_NAME_ERROR,
                         tokenStart(ctx, currentTi - 1),
                         ctx.ends[currentTi - 1],
                     );

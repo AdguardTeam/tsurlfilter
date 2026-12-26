@@ -15,8 +15,8 @@ and a rule converter for translating rules between syntaxes.
 - **Primary Dependencies**: `zod` (schema validation), `tldts` (domain
   parsing), `is-ip`, `sprintf-js`, `camelcase-keys`, `clone-deep`,
   `glob-to-regexp`. `@adguard/css-tokenizer` is a devDependency only: the
-  package ships its own zero-allocation CSS tokenizer, and the external one is
-  used by the differential tests in the planning tooling.
+  package ships its own CSS tokenizer, and the external one is only used by a
+  unit test.
 - **Build Toolchain**: Rollup (with `@rollup/plugin-swc`), `tsc` + custom
   `transform-dts.ts` script for type declarations
 - **Testing**: Vitest (with `@vitest/coverage-istanbul`)

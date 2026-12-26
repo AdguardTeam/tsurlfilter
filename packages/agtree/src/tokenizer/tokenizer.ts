@@ -5,11 +5,12 @@
  * parallel typed arrays ({@link Tokenizer.types} and {@link Tokenizer.ends}).
  * It is designed for performance-critical parsing pipelines:
  *
- * - **Allocation-free after construction** — typed arrays are pre-allocated
- *   once using the caller-supplied `capacity`.
+ * - **Pre-allocated buffers** — the constructor creates the typed arrays with the
+ *   caller-supplied `capacity`. Only {@link Tokenizer.tokenizeRange} and
+ *   {@link Tokenizer.growCapacity} make them larger.
  * - **Reusable** — call {@link Tokenizer.setSource} (or assign `source` /
- *   `offset` directly) and invoke {@link Tokenizer.tokenize} again without
- *   allocating new objects.
+ *   `offset` directly) and invoke {@link Tokenizer.tokenize} again. It writes
+ *   into the same arrays.
  * - **Not line-based** — it never stops at newlines; it emits
  *   {@link TokenType.LineBreak} tokens and continues. Parsers of rules pass the
  *   range of one rule to {@link Tokenizer.tokenizeRange}.

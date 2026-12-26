@@ -34,8 +34,8 @@ export class AgentCommentAstBuilder {
     /**
      * Parses the agent span `source[start..end]` into an {@link Agent} node.
      *
-     * Works directly on the source string without allocating the agent
-     * substring. Only the name string is sliced for {@link getAdblockSyntax}.
+     * Works directly on the source string, so there is no substring for the
+     * whole agent, only for its name and version.
      *
      * @param source Full source string.
      * @param start Start offset of the agent span (inclusive).
@@ -90,7 +90,7 @@ export class AgentCommentAstBuilder {
 
         const isLoc = options.isLocIncluded ?? false;
         const name = ValueAstBuilder.parse(source, nameStart, nameEnd, isLoc);
-        const syntax = getAdblockSyntax(source.slice(nameStart, nameEnd));
+        const syntax = getAdblockSyntax(name.value);
 
         const result: Agent = { type: NodeType.Agent, adblock: name, syntax };
 

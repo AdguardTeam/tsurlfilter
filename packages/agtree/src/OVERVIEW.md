@@ -19,10 +19,10 @@ source string
 ```
 
 All three stages share the same pre-allocated buffers that are reused across
-calls. The only heap allocations that happen are in the final AST builder
-stage, when AST objects and their `value` strings are created. A few structural
-parsers also create small helper values that do not become a part of the AST,
-e.g. a view of the buffer or a short array.
+calls. Most heap allocations happen in the final AST builder stage, when AST
+objects and their `value` strings are created. Some structural parsers also create
+helper values that do not become a part of the AST, e.g. a view of the buffer or a
+short array.
 
 > The v5 pipeline API is documented in the [package README](../README.md#quick-start).
 
@@ -43,35 +43,35 @@ source → Tokenizer → AST Parser → AST node
 **Problems:**
 
 - **Wasteful allocations**: Every parse created strings and objects, even for rules you might filter out
-- **No zero-copy classification**: Couldn't determine rule type without building the full AST
+- **No classification without an AST**: Couldn't determine rule type without building the full AST
 - **Memory pressure**: Parsing 100,000+ filter rules allocated millions of temporary objects
 - **No structural validation**: Syntax errors only discovered during AST construction
 - **Poor cache locality**: Scattered object allocations across heap
 
 ### Why the Structural Parser Layer?
 
-The structural parser solves these problems by inserting a **near-zero-allocation structural analysis** stage
-between tokenization and AST building:
+The structural parser solves these problems by inserting a **structural analysis**
+stage, which allocates little, between tokenization and AST building:
 
 ```text
 source → Tokenizer → Parser → AST builder → AST node
                      ↑          ↑
-                     no alloc   only here
+                     offsets    AST objects
 ```
 
 **Key Benefits:**
 
-1. **Zero-copy rule classification**
-   - Know rule type (Comment/Network/Cosmetic) without allocating
+1. **Rule classification without an AST**
+   - Know rule type (Comment/Network/Cosmetic) before any AST node is created
    - Can filter/skip rules before building AST
    - Essential for processing large filter lists efficiently
 
 2. **Memory efficiency**
    - Stages 1-2 reuse the same buffers across all rules
-   - Only allocate in stage 3, and only for rules you actually need
-   - Reduces GC pressure by 10-100x for large filter lists
+   - Few allocations before stage 3, which runs only for rules you actually need
+   - Reduces GC pressure for large filter lists
 
-3. **Structural validation without allocation**
+3. **Structural validation before the AST**
    - Catch syntax errors during parse (cheap)
    - Avoid building invalid ASTs (expensive)
    - Better error messages with source offsets ready
@@ -131,7 +131,7 @@ overwritten in-place each time.
 
 Walks the token stream and identifies the structural boundaries of a rule —
 where the directive name starts, where parameters end, etc. — **without**
-allocating strings or AST nodes.
+building AST nodes.
 
 Results are written into a flat `Int32Array` called `ctx.data`, using fixed
 slot offsets that are defined per rule type as named constants.
@@ -236,8 +236,8 @@ StructuralRuleParser.parse(ctx, startTi?, endTi?, dataOffset?)
                     └── ModifierParser  (×N)
 ```
 
-Each structural parser only reads tokens and writes integer offsets — no string
-manipulation, no objects created.
+Each structural parser reads tokens and writes integer offsets. Some of them also
+create helper values, see the first of the [design rules](#design-rules).
 
 ---
 
@@ -246,14 +246,14 @@ manipulation, no objects created.
 **Files:** `ast-builder/`
 
 Reads `ctx.data` (the pre-filled offset map) together with the original
-source string and creates the final AST nodes. **This is the only stage where
-string `slice()` is called** and new objects are heap-allocated.
+source string and creates the final AST nodes. **This is the stage that creates
+the objects and the strings of the AST.**
 
 ```typescript
 // Example — building a Value node from a parser slot:
 const value: Value = {
     type: 'Value',
-    value: source.slice(start, end),   // ← single allocation here
+    value: source.slice(start, end),   // ← the string is created here
 };
 ```
 
@@ -285,7 +285,7 @@ import { RuleParserPipeline } from '@adguard/agtree';
 
 const parser = new RuleParserPipeline({ tokenCapacity: 1024, itemCapacity: 64 });
 
-// Per rule (hot path — no allocations until stage 3)
+// Per rule (hot path — few allocations until stage 3)
 const ast = parser.parse(source, options);   // all three stages run inside
 ```
 
@@ -321,11 +321,13 @@ These invariants apply to every parser in this package. AI agents and new
 contributors **must** follow all of them when adding or modifying parsers.
 
 1. **No copies of the text in stages 1 and 2.**
-   The tokenizer and structural parser stages MUST NOT copy text or allocate for
-   every token. All output goes into the pre-allocated `ctx.data` buffer. A few
-   functions create a small helper value for a rule, e.g. the scanner of a CSS
-   block, or the array of `collectRegexValueRegions()` for a network rule with a
-   `=/…/` value.
+   The tokenizer and structural parser stages MUST NOT copy the text of a rule or
+   allocate for every token, and SHOULD NOT create objects for a usual rule. The
+   offsets go into the pre-allocated `ctx.data` buffer. Some rules need helper
+   values. For example, there is a scanner for a CSS block, and
+   `collectRegexValueRegions()` creates an array for some rules with a regexp
+   value. There are more examples in
+   [`parser/README.md`](parser/README.md#heap-allocations).
 
 2. **Buffers grow on demand up to a hard cap.**
    Buffers are allocated at construction with a caller-chosen capacity. If a
@@ -379,7 +381,7 @@ The three-stage pipeline has two consumer-facing tiers:
 | Location | `src/ast-builder/rule-parser.ts`, `src/filter-list/pipeline.ts` | `src/ast-builder/*/` (non-parser files) |
 | Owns buffers | ✅ yes — `Tokenizer` + `ParserContext` | ❌ no — reads caller-provided buffers |
 | Entry point | `parse(source, options?)` | static methods: `parse(source, data, ...)` |
-| Allocates | Yes — stage 3 only (AST nodes, strings) | Yes — AST nodes, strings |
+| Allocates | Yes — mostly in stage 3 (AST nodes, strings) | Yes — AST nodes, strings |
 | Also exposes | `parseRange(ctx, startTi, endTi, dataOffset, options?)` | — |
 | Example | `RuleParserPipeline`, `FilterListPipeline` | `NetworkRuleAstBuilder`, `CommentAstBuilder` |
 
@@ -604,7 +606,7 @@ export class FooParser {
         endTi = ctx.tokenCount,
         dataOffset = 0,
     ): void {
-        // Write to ctx.data[dataOffset + FOO_*] — zero allocations
+        // Write offsets to ctx.data[dataOffset + FOO_*], do not build AST nodes
     }
 }
 ```

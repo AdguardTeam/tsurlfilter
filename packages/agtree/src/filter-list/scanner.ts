@@ -5,9 +5,9 @@
  * the structural parser for it. Invokes a callback with the populated
  * `ParserContext`.
  *
- * Scanning does not allocate on the common path. The callback may allocate,
- * and `collectRegexValueRegions()` allocates a small region array while
- * structurally parsing a network rule that carries a `=/…/` regex value.
+ * The buffers are reused for every rule, so scanning allocates little. Some rules
+ * need helper values, e.g. `collectRegexValueRegions()` creates an array for
+ * some rules with a regexp value. The callback may allocate too.
  */
 
 /* eslint-disable no-bitwise */

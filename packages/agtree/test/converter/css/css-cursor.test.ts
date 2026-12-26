@@ -209,7 +209,7 @@ describe('CssCursor', () => {
     });
 
     describe('reuse', () => {
-        test('reset allows reuse without allocation', () => {
+        test('reset allows reuse', () => {
             cursor.reset('first');
             expect(cursor.value).toBe('first');
             cursor.reset('second');

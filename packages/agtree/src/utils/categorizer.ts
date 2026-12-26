@@ -87,7 +87,7 @@ export class RuleCategorizer {
         // Initialize context from tokenizer output
         initParserContext(this.ctx, rule, this.tokenizer, start);
 
-        // Classify using the zero-allocation classifier
+        // Classify by the tokens, without an AST
         const packed = RuleClassifier.classify(this.ctx, 0, tokenCount);
         const kind = RuleClassifier.ruleKind(packed);
         return KIND_TO_CATEGORY[kind];

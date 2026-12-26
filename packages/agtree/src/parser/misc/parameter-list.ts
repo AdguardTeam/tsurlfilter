@@ -4,7 +4,7 @@
  * @file Parameter list parser.
  *
  * Parses a parenthesised, comma-separated value list into a flat
- * `Int32Array` buffer for zero-allocation downstream consumption.
+ * `Int32Array` buffer.
  */
 
 import { AdblockSyntaxError } from '../../errors/adblock-syntax-error';
@@ -329,7 +329,7 @@ export class ParameterListParser implements BufferedParser {
     ): boolean {
         const { types } = ctx;
 
-        // Map separator token type to its char code (zero allocation)
+        // Map separator token type to its char code
         let sepCode = 0x2C; // ','
         if (separator === TokenType.Semicolon) {
             sepCode = 0x3B; // ';'

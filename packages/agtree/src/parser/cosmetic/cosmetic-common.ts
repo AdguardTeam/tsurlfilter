@@ -3,8 +3,7 @@
 /**
  * @file Shared cosmetic rule parser logic.
  *
- * Extracts common header-writing logic used by element-hiding, scriptlet,
- * and JS injection parsers. Zero heap allocations.
+ * Extracts common header-writing logic used by all parsers of cosmetic rules.
  */
 
 import { AdblockSyntaxError } from '../../errors/adblock-syntax-error';

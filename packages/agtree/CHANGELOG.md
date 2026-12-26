@@ -232,8 +232,7 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   `AdblockSyntax`. Consumers that compare `rule.syntax` with the string enum
   (e.g. `@adguard/scriptlets` 2.x predicates) need a v6-compatible release.
 - `@adguard/css-tokenizer` is no longer a runtime dependency: the package uses
-  its own zero-allocation CSS tokenizer. It stays a devDependency for the
-  differential tests.
+  its own CSS tokenizer.
 - `RawRuleConverter` reuses a shared `RuleParserPipeline`; both raw converters
   parse at a fixed converter detail level (CSS selector/declaration and HTML
   filtering bodies enabled), so conversions no longer silently under-parse.
@@ -320,6 +319,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - White space around a rule never changes how the rule is parsed. This includes
   a trailing `\r`, a byte order mark and a no-break space. The generated rule
   has no such padding.
+- Network rules with several modifiers or with a regular expression as a
+  modifier value are parsed faster.
 
 ### Deprecated
 
@@ -557,8 +558,6 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   generate their input text again.
 - Non-ASCII selectors are tokenized per CSS Syntax §4.2: a non-ASCII code
   point starts an identifier, so `.класс` or `.😀` is one `Ident` token.
-  The differential against `@adguard/css-tokenizer` over the A04–C11 corpus
-  reaches zero differences.
 - The domain-list pre-validator treats a complete `/…/` (and `~/…/`) item as
   opaque, so a regexp item containing the list separator no longer fails with
   `Empty value specified in the list`. Unterminated literals still report the

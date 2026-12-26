@@ -8,7 +8,7 @@
 
 import { TokenType } from '../tokenizer/token-types';
 import { isRegexValueEnd, isStepEnd, skipRegexFlags } from '../utils/regex-pattern';
-import { collectRegexValueRegions, type RegexValueRegion } from '../utils/regex-value-regions';
+import { collectRegexValueRegions, findRegexValueRegion, type RegexValueRegion } from '../utils/regex-value-regions';
 
 import type { ParserContext } from './context';
 import { endsRegexDomain, skipWs, tokenStart } from './context';
@@ -36,7 +36,7 @@ interface DomainListPosition {
 }
 
 /**
- * Reused for every rule, so the search does not allocate.
+ * Reused, so there is no new object for each rule.
  */
 const position: DomainListPosition = { ti: 0, isDomainStart: true, hasClasses: true };
 
@@ -125,16 +125,16 @@ function skipRegexDomain(
 }
 
 /**
- * Finds the regexp value of a network rule modifier that contains a separator,
- * e.g. the one in `||example.com^$removeparam=/a##b/`.
+ * Finds the token after the closing `/` of a regexp value that contains a
+ * separator, e.g. of the one in `||example.com^$removeparam=/a##b/`.
  *
  * @param ctx Parser context.
- * @param region First regexp value that ends after the separator, if any.
+ * @param region Regexp value that contains the separator, if any.
  * @param sepTi Token index of the separator.
  * @param endTi Exclusive end of the rule.
  *
- * @returns Token index after the regexp value, or `-1` if the separator is not
- * inside of one.
+ * @returns Token index after the closing `/` of the regexp value, or `-1` if there
+ * is no region or the value does not end after it.
  */
 function skipRegexValue(
     ctx: ParserContext,
@@ -143,7 +143,7 @@ function skipRegexValue(
     endTi: number,
 ): number {
     const { source, ends } = ctx;
-    if (region === undefined || region[0] >= tokenStart(ctx, sepTi)) {
+    if (region === undefined) {
         return -1;
     }
 
@@ -185,7 +185,6 @@ export function findRuleSeparator(ctx: ParserContext, startTi: number, endTi: nu
     position.isDomainStart = true;
     position.hasClasses = true;
     let regions: readonly RegexValueRegion[] | null = null;
-    let regionIndex = 0;
 
     // A separator can belong to a regexp only if a `/` stands before it.
     while (sep !== -1) {
@@ -199,10 +198,7 @@ export function findRuleSeparator(ctx: ParserContext, startTi: number, endTi: nu
             domainsTi = nextTi;
         } else {
             regions ??= collectRegexValueRegions(ctx.source, tokenStart(ctx, startTi), ctx.ends[endTi - 1]);
-            while (regionIndex < regions.length && regions[regionIndex][1] <= tokenStart(ctx, sepTi)) {
-                regionIndex += 1;
-            }
-            nextTi = skipRegexValue(ctx, regions[regionIndex], sepTi, endTi);
+            nextTi = skipRegexValue(ctx, findRegexValueRegion(regions, tokenStart(ctx, sepTi)), sepTi, endTi);
             if (nextTi === -1) {
                 return sep;
             }

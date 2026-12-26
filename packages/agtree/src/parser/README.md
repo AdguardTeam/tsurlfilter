@@ -1,7 +1,7 @@
 # `src/parser/` — Structural Parser Pipeline
 
 This folder contains the **new pipeline parser** for adblock filter rules.
-It is a token-driven parser that allocates almost nothing on the heap. It
+It is a token-driven parser that allocates little on the heap. It
 produces a compact `Int32Array` data layout consumed by the AST builders in
 [`../ast-builder/`](../ast-builder/).
 
@@ -47,11 +47,10 @@ The contracts are:
 
 ## Options resolution (`options.ts`)
 
-All public entry points accept an optional `RuleParserOptions` object.
-The `resolveRuleParserOptions(options?)` helper merges user-supplied
-options with `DEFAULT_RULE_PARSER_OPTIONS`. Internal parsers receive
-already-resolved options to avoid scattering default values across the
-codebase.
+`StructuralRuleParser.parse()` accepts an optional `RuleParserOptions` object.
+The `resolveRuleParserOptions(options?)` helper merges it with
+`DEFAULT_RULE_PARSER_OPTIONS`, so the default values of the dispatcher are in one
+place.
 
 ## Status semantics (`context.ts`)
 
@@ -84,18 +83,27 @@ fixed-size list whose buffer cannot grow at all: `ParameterListParser` throws
 an `AdblockSyntaxError` with the list range when a list exceeds
 `PL_MAX_PARAMS`.
 
-## Zero-heap-allocation invariant
+## Heap allocations
 
-Apart from a handful of well-defined hot-path locals, parsers MUST NOT
-allocate during the structural parse:
+Parsers MUST NOT copy the text of a rule or allocate for every token during the
+structural parse, and SHOULD NOT create objects for a usual rule:
 
-- All record state lives in `ctx.data` (an `Int32Array`).
-- Identifier matching uses `regionEquals` / `regionEqualsCI` to avoid
-  building temporary strings.
+- The records live in `ctx.data` (an `Int32Array`).
+- `regionEquals` / `regionEqualsCI` compare a name without a temporary string.
 - AST allocation is deferred to `src/ast-builder/`.
-- There are two exceptions, both for regular expressions:
-    - `collectRegexValueRegions()` allocates a small region array for a network
-      rule that carries a `=/…/` regex value.
+- There are exceptions, for example:
+    - `resolveRuleParserOptions()` creates an object for every rule if the caller
+      passes options.
+    - `splitHostRule()` copies the words of a line that can be a host rule with a
+      comment. Only the `parseHostRules` option needs it.
+    - `collectRegexValueRegions()` creates a small array for some rules with a
+      regexp value.
+    - `isRegexValue()` creates a `RegexLiteralFinder` for a value such as the one
+      in `$removeparam=/abc/`.
+    - The parsers of CSS injection rules and declaration lists create a
+      `CssScanner`.
+    - The preprocessor parser creates a view of `ctx.data` for `!#if` and
+      `!#safari_cb_affinity`.
     - `findRegexpLiteralEnd()` stores scan positions and results for a cosmetic
       rule that carries a regular expression in a raw Extended CSS argument, for
       example `:contains(/ads/)`. They keep the scan linear.

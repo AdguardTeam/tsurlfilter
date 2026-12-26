@@ -51,6 +51,7 @@ const RULES = [
     '||a^$urlskip=/[ab/|x',
     '||a^$removeparam=/a##b/',
     '||a^$removeparam=/a##b/i',
+    'a,b=/c$d=e$f=/',
     '##+js',
     '##+js(a',
     '##+js(a)',

@@ -7,7 +7,7 @@
  * boundaries of a CSS qualified rule: the selector list (prelude), the
  * opening `{`, the declaration list (block body), and the closing `}`.
  *
- * All output is written to `ctx.data` (Int32Array) with zero heap allocations.
+ * All output is written to `ctx.data` (Int32Array).
  *
  * Uses a **backward scanning** strategy: scans from the end of the token range
  * to find `}`, then scans backward from `}` to find the matching `{`. This
@@ -51,7 +51,7 @@ import {
  * tokens. Selector tokens are only analyzed once by the downstream
  * `SelectorListParser`.
  *
- * Writes all output to `ctx.data` with zero heap allocations.
+ * Writes all output to `ctx.data`.
  */
 export class CssRuleParser implements StructuralParser {
     /**

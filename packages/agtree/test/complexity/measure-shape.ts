@@ -9,10 +9,11 @@ import { FilterListPipeline } from '../../src/filter-list/pipeline';
 import { RuleGenerator } from '../../src/generator';
 import { CosmeticRuleType } from '../../src/nodes';
 import { getCssInjectionMarkers } from '../../src/utils/css-injection-markers';
+import { findNetworkRuleSeparatorIndex } from '../../src/utils/regex-value-regions';
 import { RuleValidator } from '../../src/validator';
 import { growthExponents, measureNativeSearches, measureOperations } from '../setup/measure-operations';
 
-import { COMPLEXITY_SHAPES, type ComplexityShape } from './shapes';
+import type { ComplexityShape } from './shapes';
 
 const SIZES = [3_000, 6_000, 12_000] as const;
 const MAX_EXPONENT = 1.3;
@@ -25,6 +26,7 @@ export enum ParserEntry {
     List = 'list',
     Validator = 'validator',
     Consumers = 'consumers',
+    Separator = 'separator',
 }
 
 /**
@@ -56,6 +58,9 @@ export function runShape(shape: ComplexityShape, n: number, entry: ParserEntry):
     } else if (entry === ParserEntry.Validator) {
         const rule = new RuleParserPipeline().parse(input, { parseHtmlFilteringRuleBodies: true });
         RuleValidator.validate(rule, Platform.AdgOsWindows, new ValidationContext());
+    } else if (entry === ParserEntry.Separator) {
+        // TSUrlFilter calls it without a parser
+        findNetworkRuleSeparatorIndex(input);
     } else if (entry === ParserEntry.Consumers) {
         for (const isParsed of [false, true]) {
             const rule = new RuleParserPipeline().parse(input, {
@@ -167,19 +172,4 @@ export function expectLinear(shape: ComplexityShape, entry: ParserEntry): ShapeM
         ],
     });
     return measurement;
-}
-
-/**
- * Returns one shape by its stable identifier.
- *
- * @param id Stable shape identifier.
- *
- * @returns Registered shape.
- */
-export function requireComplexityShape(id: string): ComplexityShape {
-    const shape = COMPLEXITY_SHAPES.find((candidate) => candidate.id === id);
-    if (!shape) {
-        throw new Error(`Unknown complexity shape: ${id}`);
-    }
-    return shape;
 }

@@ -24,13 +24,13 @@ import { TokenType } from '../../tokenizer/token-types';
 import { getModifierValueForm, ModifierValueForm } from '../../utils/modifier-value-form';
 import { RegexLiteralFinder, skipRegexFlags } from '../../utils/regex-pattern';
 import type { ParserContext } from '../context';
-import { endsRegexDomain, skipWs, tokenStart } from '../context';
+import {
+    endsRegexDomain,
+    regionEquals,
+    skipWs,
+    tokenStart,
+} from '../context';
 import { isSeparatorStart } from '../cosmetic-separator';
-
-/**
- * Modifiers whose value can be a plain path, e.g. `$path=/page`.
- */
-const PATH_MODIFIERS = ['path', 'url'];
 
 /**
  * Characters that can follow a regexp value and its flags.
@@ -64,7 +64,7 @@ enum ListEnd {
 }
 
 /**
- * Finds the end of a regexp. Reused, so the search does not allocate.
+ * Finds the end of a regexp. Reused, so there is no new finder for each rule.
  */
 const finder = new RegexLiteralFinder();
 
@@ -293,7 +293,8 @@ export function findAdgModifierListEnd(ctx: ParserContext, startTi: number, endT
             // White space around the name is an error, whatever the end is
             const nameStart = tokenStart(ctx, types[nameTi] === TokenType.Tilde ? nameTi + 1 : nameTi);
             const nameEnd = tokenStart(ctx, ti);
-            isPath = PATH_MODIFIERS.includes(source.slice(nameStart, nameEnd));
+            isPath = regionEquals(source, nameStart, nameEnd, 'path')
+                || regionEquals(source, nameStart, nameEnd, 'url');
             isReplace = getModifierValueForm(source, nameStart, nameEnd) === ModifierValueForm.Replace;
             nameTi = -1;
         } else if (type === TokenType.Slash && !isPath && isBeforeItem(types[ti - 1])) {

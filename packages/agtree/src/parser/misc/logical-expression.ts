@@ -141,7 +141,7 @@ const PREC_NOT = 3;
 
 /**
  * Mutable cursor shared across all recursive parse helpers.
- * Kept as a plain object to avoid closures or extra allocations.
+ * One plain object for an expression, so the helpers need no closures.
  */
 interface ParseCursor {
     /**

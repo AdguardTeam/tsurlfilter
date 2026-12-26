@@ -2,7 +2,6 @@
  * Deterministic measure that shows quadratic work.
  */
 export enum QuadraticMetric {
-    Steps = 'steps',
     Allocation = 'allocation',
 }
 
@@ -43,17 +42,15 @@ export interface ComplexityShape {
 const repeat = (text: string, n: number): string => text.repeat(n);
 
 /**
- * Shapes that must stay linear, and three known quadratic shapes.
+ * Shapes that must stay linear.
  */
 export const COMPLEXITY_SHAPES: readonly ComplexityShape[] = [
     {
         id: 'matches-path-class-scan',
-        quadraticMetric: QuadraticMetric.Steps,
         generate: (n) => `a.com##div:matches-path(/[${repeat(')', n)}]/)`,
     },
     {
         id: 'path-header-scan',
-        quadraticMetric: QuadraticMetric.Steps,
         generate: (n) => `[$path=${repeat('/[', n)}]a.com##.ad`,
     },
     {
@@ -155,7 +152,15 @@ export const COMPLEXITY_SHAPES: readonly ComplexityShape[] = [
     },
     {
         id: 'network-regex-values-late-flags',
-        generate: (n) => `||a.com^$${repeat('a=/[x,', n)}]/${repeat('g', n)}x`,
+        generate: (n) => `||a.com^$${repeat('a=/[x,', n)}]/${repeat('g', n)}${repeat(' ', n)}x`,
+    },
+    {
+        id: 'network-regex-values-late-flags-of-two-forms',
+        generate: (n) => `||a.com^$${repeat('urlskip=/[x,removeparam=/[x,', n)}]/${repeat('g', n)}x`,
+    },
+    {
+        id: 'network-regex-value-with-modifier-lists',
+        generate: (n) => `||a.com^$removeparam=/${repeat('$a,', n)}z/`,
     },
     {
         id: 'network-replace-unclosed-classes',

@@ -6,11 +6,11 @@ import { measureOperations } from '../setup/measure-operations';
 import { COMPLEXITY_SHAPES } from './shapes';
 
 describe('deterministic parser complexity', () => {
-    test('all 67 shapes are registered', () => {
-        expect(COMPLEXITY_SHAPES).toHaveLength(67);
-        expect(new Set(COMPLEXITY_SHAPES.map(({ id }) => id)).size).toBe(67);
-        expect(COMPLEXITY_SHAPES.filter(({ quadraticMetric }) => !quadraticMetric)).toHaveLength(64);
-        expect(COMPLEXITY_SHAPES.filter(({ quadraticMetric }) => quadraticMetric)).toHaveLength(3);
+    test('all 69 shapes are registered', () => {
+        expect(COMPLEXITY_SHAPES).toHaveLength(69);
+        expect(new Set(COMPLEXITY_SHAPES.map(({ id }) => id)).size).toBe(69);
+        expect(COMPLEXITY_SHAPES.filter(({ quadraticMetric }) => !quadraticMetric)).toHaveLength(68);
+        expect(COMPLEXITY_SHAPES.filter(({ quadraticMetric }) => quadraticMetric)).toHaveLength(1);
     });
 
     test('the source step counter is installed', () => {

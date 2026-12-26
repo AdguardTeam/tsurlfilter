@@ -330,9 +330,10 @@ export class StructuralRuleParser implements RootParser<RuleParserOptions> {
                         }
 
                         // No ^: normal element hiding flow
-                        // Always run modifier detection so we can throw
-                        // symmetrically when parseUboSpecificRules is disabled.
-                        ElementHidingParser.parse(ctx, classified, { parseUboSpecificRules: true }, startTi, endTi);
+                        // Always run modifier detection, which is the default of
+                        // the parser, so we can throw symmetrically when
+                        // parseUboSpecificRules is disabled.
+                        ElementHidingParser.parse(ctx, classified, undefined, startTi, endTi);
 
                         // After ElementHidingParser.parse() the uBO modifier records
                         // (if any) live at CR_UBO_MODS_OFFSET with stride

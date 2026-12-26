@@ -1,13 +1,13 @@
 /**
  * @file CSS token mapping utilities.
  *
- * Span-length functions that classify runs of adblock tokenizer output
- * (`Uint8Array` types + `Uint32Array` ends) as CSS Syntax Level 3 tokens.
- * Every function returns the number of adblock tokens consumed (0 = no match).
+ * Functions that classify runs of adblock tokenizer output (`Uint8Array` types +
+ * `Uint32Array` ends) as CSS Syntax Level 3 tokens. The `css…Length()` functions
+ * return the number of adblock tokens consumed (0 = no match).
  *
  * Design constraints:
- * - Zero heap allocation in all function bodies (only module-level tables).
- * - Source-text fallback only where required (escapes, exponents, CDO/CDC).
+ * - The functions create no objects, except the lookup tables on first use.
+ * - Source-text fallback only where required (escapes, exponents, comments).
  * - Tight inner loops with Uint8Array lookups for hot paths.
  *
  * References:

@@ -7,8 +7,8 @@
  *   `selector { declarations }` and `@media prelude { selector { declarations } }`.
  *
  * Writes structural offsets to ctx.data. The parser does not copy text, but it
- * creates a small scanner object for a block, and an array for a regular
- * expression in a raw Extended CSS argument, see {@link findRawArgumentEnd}.
+ * creates helper values, e.g. a small scanner object for a block, and arrays for a
+ * regular expression in a raw Extended CSS argument, see {@link findRawArgumentEnd}.
  */
 
 import {

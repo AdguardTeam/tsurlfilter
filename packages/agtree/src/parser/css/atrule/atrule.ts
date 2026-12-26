@@ -7,7 +7,7 @@
  * boundaries of a CSS at-rule: the `@` sign, the at-rule name, the
  * prelude (parameters), and the optional block `{ ... }`.
  *
- * All output is written to `ctx.data` (Int32Array) with zero heap allocations.
+ * All output is written to `ctx.data` (Int32Array).
  *
  * Uses **forward scanning**: starts from `@`, reads the name, scans forward
  * through the prelude to find `{` or `;`, then (for block at-rules) scans
@@ -50,7 +50,7 @@ import {
  * CSS at-rule structural parser.
  *
  * Identifies the at-sign, name, prelude, and block boundaries of a CSS
- * at-rule. Writes all output to `ctx.data` with zero heap allocations.
+ * at-rule. Writes all output to `ctx.data`.
  */
 export class CssAtRuleParser implements StructuralParser {
     /**

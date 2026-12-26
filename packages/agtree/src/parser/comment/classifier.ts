@@ -26,7 +26,7 @@ import { SimpleCommentParser } from './simple';
 import { CM_COMMENT_MIN_DATA_SLOTS, type CommentKind } from './types';
 
 /**
- * Zero-allocation comment sub-type classifier.
+ * Comment sub-type classifier.
  *
  * After `RuleClassifier` identifies a rule as `RuleKind.Comment`, call
  * `CommentParser.parse(ctx)` to fill `ctx.data` with the comment's

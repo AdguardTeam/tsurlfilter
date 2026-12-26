@@ -5,34 +5,24 @@
  * @file Network rule parser.
  *
  * The parser fills a reusable Int32Array with structural indices into
- * the source string. No strings are allocated during preparsing.
- *
- * ## Network Rule Data Layout (Int32Array)
- *
- * Header fields (NR_HEADER_SIZE = 5):
- *   [0] flags           - Bit flags (FLAG_EXCEPTION, etc.)
- *   [1] patternStart    - Source index where pattern begins
- *   [2] patternEnd      - Source index where pattern ends (exclusive)
- *   [3] separatorIndex  - Source index of the '$' separator, or NO_VALUE (-1)
- *   [4] modifierCount   - Number of modifiers parsed.
- *
- * Modifier records (MOD_STRIDE = 5 each, starting at offset NR_HEADER_SIZE):
- *   [+0] nameStart      - Source index where modifier name begins
- *   [+1] nameEnd        - Source index where modifier name ends (exclusive)
- *   [+2] flags          - Modifier flags (MOD_FLAG_NEGATED, etc.)
- *   [+3] valueStart     - Source index where value begins, or NO_VALUE (-1)
- *   [+4] valueEnd       - Source index where value ends (exclusive), or NO_VALUE (-1).
+ * the source string. The pattern and the modifiers are not copied.
+ * The layout of the array is described in `constants.ts`.
  */
 
 import { AdblockSyntaxError } from '../../errors/adblock-syntax-error';
 import { CHAR_BACKSLASH } from '../../tokenizer/char-codes';
 import { TokenType } from '../../tokenizer/token-types';
 import { isRegexPattern } from '../../utils/regex-pattern';
-import { collectRegexValueRegions, isWholeRuleRegex, type RegexValueRegion } from '../../utils/regex-value-regions';
+import {
+    collectRegexValueRegions,
+    findRegexValueRegion,
+    isWholeRuleRegex,
+    type RegexValueRegion,
+} from '../../utils/regex-value-regions';
 import type { ParserContext } from '../context';
 import { regionEquals, skipWs, tokenStart } from '../context';
 import { rejectWhitespace } from '../misc/modifier';
-import { ModifierListParser } from '../misc/modifier-list';
+import { EMPTY_MODIFIER_LIST_ERROR, EMPTY_MODIFIER_NAME_ERROR, ModifierListParser } from '../misc/modifier-list';
 import { isPotentialNetModifier } from '../misc/shared';
 import type { StructuralParser } from '../types';
 
@@ -50,8 +40,30 @@ import {
 } from './constants';
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// Result Type
+// Helper Functions
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+/**
+ * Finds the last `$` in a range of tokens.
+ *
+ * The search stops at the start of the rule. `lastIndexOf` would go on
+ * through the whole token buffer if the rule has no `$`.
+ *
+ * @param types Token types.
+ * @param startTi First token index of the search.
+ * @param endTi Exclusive end of the search.
+ *
+ * @returns Token index of the `$`, or `-1` if there is none.
+ */
+function findLastDollar(types: Uint8Array, startTi: number, endTi: number): number {
+    for (let ti = endTi - 1; ti >= startTi; ti -= 1) {
+        if (types[ti] === TokenType.DollarSign) {
+            return ti;
+        }
+    }
+
+    return -1;
+}
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Network Rule Parser
@@ -156,7 +168,7 @@ export class NetworkRuleParser implements StructuralParser {
      * Preparses a network rule from tokenizer output.
      *
      * Fills `ctx.data` (Int32Array) with structural indices into the source
-     * string. **No strings are allocated.**.
+     * string. The pattern and the modifiers are not copied.
      *
      * @param ctx Parser context (must be initialized via `initParserContext`).
      * @param startTi Inclusive start token index. Defaults to 0.
@@ -167,10 +179,8 @@ export class NetworkRuleParser implements StructuralParser {
         const { types, ends, source } = ctx;
         const d = ctx.data;
 
-        let ti = startTi;
+        let ti = skipWs(ctx, startTi, endTi);
         let flags = 0;
-
-        ti = skipWs(ctx, ti, endTi);
 
         // Check for @@ exception marker
         if (
@@ -188,7 +198,9 @@ export class NetworkRuleParser implements StructuralParser {
         const ruleEndIdx = ti < endTi ? ends[endTi - 1] : patternStartIdx;
         const isWholeRegex = ti < endTi && types[ti] === TokenType.Slash
             && isWholeRuleRegex(source, patternStartIdx, ruleEndIdx);
-        const sepTi = isWholeRegex ? -1 : NetworkRuleParser.findNetSeparator(ctx, ti, endTi);
+        // A `$` in a rule that is one regexp belongs to the regexp
+        const lastDollarTi = isWholeRegex ? -1 : findLastDollar(types, ti, endTi);
+        const sepTi = NetworkRuleParser.findNetSeparator(ctx, ti, endTi, lastDollarTi);
 
         const separatorSourceIdx = sepTi !== -1 ? tokenStart(ctx, sepTi) : NO_VALUE;
         const patternEndIdx = sepTi !== -1 ? separatorSourceIdx : ruleEndIdx;
@@ -214,29 +226,21 @@ export class NetworkRuleParser implements StructuralParser {
             // rejects those as an empty modifier list; accepting them swallowed
             // the `$` into the pattern (F-027). Dollar signs in regex patterns
             // belong to the pattern, including inside character classes.
-            if (!isRegex) {
-                for (let t = endTi - 1; t >= ti; t -= 1) {
-                    if (types[t] !== TokenType.DollarSign) {
-                        continue;
-                    }
-
-                    const after = skipWs(ctx, t + 1, endTi);
-                    if (after >= endTi) {
-                        throw new AdblockSyntaxError(
-                            'Empty modifiers are not allowed',
-                            tokenStart(ctx, t),
-                            ends[t],
-                        );
-                    }
-                    if (types[after] === TokenType.Comma || types[after] === TokenType.Tilde) {
-                        throw new AdblockSyntaxError(
-                            'Modifier name cannot be empty',
-                            tokenStart(ctx, after),
-                            ends[after],
-                        );
-                    }
-
-                    break;
+            if (!isRegex && lastDollarTi !== -1) {
+                const after = skipWs(ctx, lastDollarTi + 1, endTi);
+                if (after >= endTi) {
+                    throw new AdblockSyntaxError(
+                        EMPTY_MODIFIER_LIST_ERROR,
+                        tokenStart(ctx, lastDollarTi),
+                        ends[lastDollarTi],
+                    );
+                }
+                if (types[after] === TokenType.Comma || types[after] === TokenType.Tilde) {
+                    throw new AdblockSyntaxError(
+                        EMPTY_MODIFIER_NAME_ERROR,
+                        tokenStart(ctx, after),
+                        ends[after],
+                    );
                 }
             }
 
@@ -252,69 +256,48 @@ export class NetworkRuleParser implements StructuralParser {
     }
 
     /**
-     * Find network separator ($) scanning backwards within the rule range.
+     * Finds the separator (`$`) of the modifier list: the last `$` that can start
+     * a list and is not inside of a regexp value.
      *
      * @param ctx Parser context.
-     * @param searchStart First token index to consider.
-     * @param endTi Exclusive end token index.
+     * @param startTi First token index of the pattern.
+     * @param endTi Exclusive end of the rule.
+     * @param lastDollarTi Token index of the last `$` of the rule, or `-1`.
      *
-     * @returns Token index of the separator, or -1 if not found.
+     * @returns Token index of the separator, or `-1` if there is none.
      */
-    private static findNetSeparator(ctx: ParserContext, searchStart: number, endTi = ctx.tokenCount): number {
-        const { types, source } = ctx;
-        let i = endTi;
-
-        // Regex value regions (`$replace=/…/`, `$removeparam=/…/`) are
-        // collected lazily, once, because most rules have none.
+    private static findNetSeparator(
+        ctx: ParserContext,
+        startTi: number,
+        endTi: number,
+        lastDollarTi: number,
+    ): number {
+        const { types, ends, source } = ctx;
         let regions: readonly RegexValueRegion[] | null = null;
-        let regionIndex = -1;
+        let ti = lastDollarTi;
 
-        while (i > searchStart) {
-            // Bounded backward scan. `lastIndexOf` would walk before
-            // `searchStart` — through the whole token buffer for a rule
-            // without a `$`.
-            i -= 1;
-            while (i >= searchStart && types[i] !== TokenType.DollarSign) {
-                i -= 1;
+        while (ti !== -1) {
+            const offset = tokenStart(ctx, ti);
+            const previousTi = findLastDollar(types, startTi, ti);
+
+            // A `$` after a backslash is never the separator, e.g. in `/^\\$ja=/`
+            if (source.charCodeAt(offset - 1) !== CHAR_BACKSLASH && isPotentialNetModifier(ctx, ti + 1, endTi)) {
+                // A regexp value stands in a modifier list, so the first `$` is
+                // never inside of one. Nearly all rules with a `$` have only one.
+                if (previousTi === -1) {
+                    return ti;
+                }
+
+                // Collected once, because the search would be quadratic for a rule
+                // with many `$`. The source can be a whole filter list, so read
+                // only the rule.
+                regions ??= collectRegexValueRegions(source, tokenStart(ctx, startTi), ends[endTi - 1]);
+                if (findRegexValueRegion(regions, offset) === undefined) {
+                    return ti;
+                }
             }
 
-            if (i < searchStart) {
-                break;
-            }
-
-            // A `$` preceded by a backslash is escaped (e.g. `/^\\$ja=/`) and
-            // never the separator.
-            const dollarOff = tokenStart(ctx, i);
-
-            if (source.charCodeAt(dollarOff - 1) === CHAR_BACKSLASH) {
-                continue;
-            }
-
-            // A `$` inside a `=/…/` value belongs to the regex or to its
-            // replacement string (`$1`), not to the modifier list.
-            if (regions === null) {
-                // `ctx.source` can be a whole filter list, so scan only the
-                // current rule's range.
-                const ruleStartOff = tokenStart(ctx, searchStart);
-                const ruleEndOff = endTi > searchStart ? ctx.ends[endTi - 1] : ruleStartOff;
-                regions = collectRegexValueRegions(source, ruleStartOff, ruleEndOff);
-                regionIndex = regions.length - 1;
-            }
-
-            // Regions are ascending, so walk the index down as `i` decreases.
-            while (regionIndex >= 0 && regions[regionIndex][0] > dollarOff) {
-                regionIndex -= 1;
-            }
-
-            if (regionIndex >= 0 && dollarOff < regions[regionIndex][1]) {
-                continue;
-            }
-
-            // A `$` followed by `/` (a regex end anchor) is rejected by
-            // `isPotentialNetModifier`.
-            if (isPotentialNetModifier(ctx, i + 1, endTi)) {
-                return i;
-            }
+            ti = previousTi;
         }
 
         return -1;

@@ -1,27 +1,19 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-    createParserContext,
-    initParserContext,
-    ModifierListParser,
-    ModifierParser,
-    NetworkRuleParser,
-} from '../../../src/parser';
-import { Tokenizer } from '../../../src/tokenizer/tokenizer';
+import { ModifierListParser, ModifierParser, NetworkRuleParser } from '../../../src/parser';
+import { TokenType } from '../../../src/tokenizer/token-types';
 
-const tokenizer = new Tokenizer(1024);
-const ctx = createParserContext();
+import { createTokenizedContext } from './tokenized-context';
 
 /**
- * Writes the record of one network rule to the shared buffer.
+ * Writes the record of one network rule to a buffer.
  *
  * @param source Rule text.
  *
- * @returns Shared record buffer.
+ * @returns Record buffer.
  */
 function parse(source: string): Int32Array {
-    tokenizer.setSource(source);
-    initParserContext(ctx, source, tokenizer);
+    const ctx = createTokenizedContext(source);
     NetworkRuleParser.parse(ctx);
     return ctx.data;
 }
@@ -44,6 +36,12 @@ describe('network rule record', () => {
 
         expect(NetworkRuleParser.hasSeparator(data)).toBe(true);
         expect(NetworkRuleParser.getSeparatorIndex(data)).toBe(14);
+    });
+
+    it('does not store the white space before the rule', () => {
+        const source = ' \t||example.org^';
+
+        expect(NetworkRuleParser.getPattern(source, parse(source))).toBe('||example.org^');
     });
 
     it('stores modifier names, values, and negation', () => {
@@ -70,6 +68,12 @@ describe('network rule record', () => {
         ]);
     });
 
+    it('rejects a modifier list without modifiers', () => {
+        const ctx = createTokenizedContext('||example.org^$');
+
+        expect(() => ModifierListParser.parse(ctx, ctx.tokenCount, 0, 0)).toThrow('Empty modifiers are not allowed');
+    });
+
     it('looks modifiers up by name', () => {
         const source = '||example.org^$third-party,domain=example.com,script';
         const data = parse(source);
@@ -80,5 +84,16 @@ describe('network rule record', () => {
             .toEqual([true, true, true, false]);
         expect(ModifierParser.nameEquals(source, data, 2, 'script')).toBe(true);
         expect(ModifierParser.nameEquals(source, data, 2, 'image')).toBe(false);
+    });
+
+    it.each([
+        ['||example.com^$script,image', 'image'],
+        ['||example.com^$script,image$/a', 'image$/a'],
+    ])('does not use the `$` before the range in %s', (source, pattern) => {
+        const ctx = createTokenizedContext(source);
+        NetworkRuleParser.parse(ctx, ctx.types.indexOf(TokenType.Comma) + 1);
+
+        expect(NetworkRuleParser.hasSeparator(ctx.data)).toBe(false);
+        expect(NetworkRuleParser.getPattern(source, ctx.data)).toBe(pattern);
     });
 });

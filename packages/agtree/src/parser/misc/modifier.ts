@@ -166,7 +166,7 @@ export class ModifierParser implements RecordParser {
 
     /**
      * Returns the name and value bounds for the modifier at `idx`
-     * as source indices (zero allocation, no strings).
+     * as source indices, so no substrings are created.
      *
      * @param data Preparsed data buffer.
      * @param idx Modifier index (0-based).

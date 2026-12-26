@@ -44,8 +44,8 @@ import {
 export type RegexValueRegion = readonly [start: number, end: number];
 
 /**
- * Shared result for ranges without a regex value, so the common path does not
- * allocate.
+ * Shared result for ranges without a regex value, so there is no new array for
+ * them.
  */
 const NO_REGEX_VALUE_REGIONS: readonly RegexValueRegion[] = [];
 
@@ -275,7 +275,7 @@ export function collectRegexValueRegions(
     // Form of the current value.
     let form = ModifierValueForm.Standard;
 
-    // Created only for a rule that has a regex value.
+    // Created only for a rule with a value that starts like a regexp.
     let finder: RegexLiteralFinder | null = null;
 
     for (let i = start; i < lastSlash; i += 1) {
@@ -361,6 +361,37 @@ export function collectRegexValueRegions(
 }
 
 /**
+ * Finds the region that contains an offset.
+ *
+ * A rule can have many regions and many offsets to check, so this is a binary
+ * search.
+ *
+ * @param regions Regions in ascending order, from {@link collectRegexValueRegions}.
+ * @param offset Offset in the same text.
+ *
+ * @returns Region, or `undefined` if the offset is not inside of one.
+ */
+export function findRegexValueRegion(
+    regions: readonly RegexValueRegion[],
+    offset: number,
+): RegexValueRegion | undefined {
+    let low = 0;
+    let high = regions.length;
+
+    // Find the first region that ends after the offset
+    while (low < high) {
+        const middle = Math.floor((low + high) / 2);
+        if (regions[middle][1] <= offset) {
+            low = middle + 1;
+        } else {
+            high = middle;
+        }
+    }
+
+    return low < regions.length && regions[low][0] <= offset ? regions[low] : undefined;
+}
+
+/**
  * Tells whether the pattern of a network rule is a regexp that ends the rule.
  *
  * A `$` in such a rule belongs to the regexp, even when a modifier name follows
@@ -405,24 +436,14 @@ export function findNetworkRuleSeparatorIndex(rule: string, end: number = rule.l
     }
 
     let regions: readonly RegexValueRegion[] | null = null;
-    let regionIndex = -1;
 
     for (let i = end - 1; i >= patternStart; i -= 1) {
         if (rule[i] !== DOLLAR_SIGN || rule[i - 1] === BACKSLASH || !isModifierListStart(rule, i, end)) {
             continue;
         }
 
-        if (regions === null) {
-            regions = collectRegexValueRegions(rule, 0, end);
-            regionIndex = regions.length - 1;
-        }
-
-        // Regions are ascending, so walk the index down as `i` decreases
-        while (regionIndex >= 0 && regions[regionIndex][0] > i) {
-            regionIndex -= 1;
-        }
-
-        if (regionIndex < 0 || i >= regions[regionIndex][1]) {
+        regions ??= collectRegexValueRegions(rule, 0, end);
+        if (findRegexValueRegion(regions, i) === undefined) {
             return i;
         }
     }

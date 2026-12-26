@@ -3,7 +3,9 @@ import { describe, expect, test } from 'vitest';
 import {
     collectRegexValueRegions,
     findNetworkRuleSeparatorIndex,
+    findRegexValueRegion,
     isModifierListStart,
+    type RegexValueRegion,
 } from '../../src/utils/regex-value-regions';
 import { parseAst } from '../helpers/parse';
 
@@ -191,6 +193,20 @@ describe('collectRegexValueRegions', () => {
         expect(texts(rule, 0, rule.length)).toEqual(expected);
         // The text around the rule does not count
         expect(texts(`$app=/x/${rule}/$app=/y/`, 8, 8 + rule.length)).toEqual(expected);
+    });
+});
+
+describe('findRegexValueRegion', () => {
+    test.each<[RegexValueRegion[]]>([
+        [[]],
+        [[[2, 5]]],
+        [[[2, 5], [5, 7]]],
+        [[[2, 5], [7, 9], [12, 15]]],
+    ])('finds the region of every offset in %j', (regions) => {
+        for (let offset = 0; offset <= 16; offset += 1) {
+            expect(findRegexValueRegion(regions, offset))
+                .toBe(regions.find(([start, end]) => start <= offset && offset < end));
+        }
     });
 });
 

@@ -23,7 +23,7 @@ export function walk<C = undefined>(root: AnyWalkNode, options: WalkOptions<C>):
         context,
     } = options;
 
-    // Use a flag to track stop state — avoids allocations in the hot path
+    // Use a flag to track stop state
     let stopped = false;
 
     /**

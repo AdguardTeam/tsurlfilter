@@ -6,17 +6,17 @@
  *
  * ## Network Rule Data Layout (Int32Array)
  *
- * Header fields (NR_HEADER_SIZE = 5):
- *   [0] flags           - Bit flags (FLAG_EXCEPTION, etc.)
+ * Header fields (NR_MODIFIER_RECORDS_OFFSET = 5):
+ *   [0] flags           - Bit flags (NR_FLAG_EXCEPTION, etc.)
  *   [1] patternStart    - Source index where pattern begins
  *   [2] patternEnd      - Source index where pattern ends (exclusive)
  *   [3] separatorIndex  - Source index of the '$' separator, or NO_VALUE (-1)
  *   [4] modifierCount   - Number of modifiers parsed.
  *
- * Modifier records (MOD_STRIDE = 5 each, starting at offset NR_HEADER_SIZE):
+ * Modifier records (MODIFIER_RECORD_STRIDE = 5 each, starting at offset NR_MODIFIER_RECORDS_OFFSET):
  *   [+0] nameStart      - Source index where modifier name begins
  *   [+1] nameEnd        - Source index where modifier name ends (exclusive)
- *   [+2] flags          - Modifier flags (MOD_FLAG_NEGATED, etc.)
+ *   [+2] flags          - Modifier flags (MODIFIER_FLAG_NEGATED, etc.)
  *   [+3] valueStart     - Source index where value begins, or NO_VALUE (-1)
  *   [+4] valueEnd       - Source index where value ends (exclusive), or NO_VALUE (-1).
  */

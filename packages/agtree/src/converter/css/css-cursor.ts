@@ -1,5 +1,5 @@
 /**
- * @file Zero-allocation CSS-level cursor for selector conversion.
+ * @file CSS-level cursor for selector conversion.
  *
  * Wraps the internal {@link Tokenizer} and uses span-length functions from
  * `css-token-mapping.ts` to classify sub-token sequences as CSS Syntax Level 3
@@ -37,7 +37,7 @@ import { CssTokenKind } from './css-token-kind';
 const DEFAULT_CURSOR_CAPACITY = 512;
 
 /**
- * A zero-allocation CSS-level cursor over adblock sub-tokens.
+ * A CSS-level cursor over adblock sub-tokens.
  *
  * Call {@link CssCursor.reset} with a source string to start iteration, then
  * use {@link CssCursor.kind}, {@link CssCursor.start}, {@link CssCursor.end}

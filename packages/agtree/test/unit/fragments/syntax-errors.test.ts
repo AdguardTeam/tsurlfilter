@@ -43,6 +43,7 @@ describe('rule syntax errors', () => {
             ['||example.com^$script,', EMPTY_MODIFIER_NAME, 21, 22],
             ['||example.com^$,', EMPTY_MODIFIER_NAME, 15, 16],
             ['||example.com^$~', EMPTY_MODIFIER_NAME, 15, 16],
+            ['a$   ,', EMPTY_MODIFIER_NAME, 5, 6],
             ['||example.com^$script,~', EMPTY_MODIFIER_NAME, 22, 23],
             ['||example.com^$', 'Empty modifiers are not allowed', 14, 15],
             ['||example.com^$domain=', EMPTY_MODIFIER_VALUE, 22, 22],

@@ -44,8 +44,7 @@ import {
  * CSS declaration list parser.
  *
  * Performs a single-pass structural analysis of a CSS declaration list
- * encoded as adblock tokens. Writes all output to `ctx.data` with zero
- * heap allocations.
+ * encoded as adblock tokens. Writes all output to `ctx.data`.
  */
 export class DeclarationListParser implements StructuralParser {
     /**

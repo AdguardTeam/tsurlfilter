@@ -5,7 +5,7 @@
  *
  * All parsers (network-rule → modifier-list → modifier → value) operate
  * on the same context. This avoids parameter threading and keeps the
- * chaining ergonomic while staying allocation-free.
+ * chaining ergonomic, and the buffers are reused for every rule.
  */
 
 import type { CapacityRegion, GrowableRegion } from '../errors/capacity-overflow-error';

@@ -3,9 +3,9 @@
 /**
  * @file Element hiding cosmetic rule parser.
  *
- * Handles ##, #@#, #?#, #@?# separators. Writes structural offsets to ctx.data
- * without heap allocations. The only exception is a regular expression in a raw
- * Extended CSS argument, see {@link findRawArgumentEnd}.
+ * Handles ##, #@#, #?#, #@?# separators. Writes structural offsets to ctx.data.
+ * Some rules need helper values, e.g. for a regular expression in a raw Extended
+ * CSS argument, see {@link findRawArgumentEnd}.
  */
 
 import { UboPseudoName } from '../../common/ubo-selector-common';
@@ -639,7 +639,7 @@ export class ElementHidingParser implements CosmeticBodyParser<ElementHidingPars
 
     /**
      * Full balanced scan: detect and record uBO modifiers in body tokens.
-     * All state in local scalar variables — zero heap allocations.
+     * The state of the scan is in local scalar variables.
      *
      * @param ctx Parser context.
      * @param startTi First body token index.
@@ -656,7 +656,7 @@ export class ElementHidingParser implements CosmeticBodyParser<ElementHidingPars
             types, ends, source, data,
         } = ctx;
 
-        // Local scalar state — no allocations
+        // Local scalar state
         let depth = 0;
         let bracketDepth = 0;
         let seenMask = 0;
