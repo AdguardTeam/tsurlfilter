@@ -396,7 +396,8 @@ export function findRegexValueRegion(
  *
  * A `$` in such a rule belongs to the regexp, even when a modifier name follows
  * it, e.g. in `/foo$bar=baz/`. A rule with one more `/`, such as
- * `/ads/$domain=/x/`, can end with a regexp value.
+ * `/ads/$domain=/x/`, can end with a regexp value. A `/` in a character class is
+ * a part of the regexp, e.g. in `/ads[/$a-z,]$/`.
  *
  * @param rule Rule text, or a source string containing the rule.
  * @param patternStart Start of the pattern, after the `@@`.
@@ -406,7 +407,7 @@ export function findRegexValueRegion(
  */
 export function isWholeRuleRegex(rule: string, patternStart: number, end: number): boolean {
     return isRegexPattern(rule, patternStart, end)
-        && findUnescapedSlash(rule, patternStart + 1, end) === end - 1;
+        && new RegexLiteralFinder().findClosingSlash(rule, patternStart + 1, end) === end - 1;
 }
 
 /**
