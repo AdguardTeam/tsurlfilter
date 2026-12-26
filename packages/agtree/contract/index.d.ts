@@ -1233,7 +1233,7 @@ export interface ComponentOptions {
     patterns?: boolean;
 }
 
-/** Families of rules that are recognized but not parsed. */
+/** Families of rules that are recognized but not parsed. Default `false` for each. */
 export interface SkipOptions {
     network?: boolean;
     cosmetic?: boolean;
@@ -1918,6 +1918,7 @@ export type VariadicParameterData = Omit<ScriptletParameterData, 'required'>;
 
 /** Rules for scriptlets with any number of parameters. */
 export interface VariadicParametersData {
+    /** Rules for all parameters that `parameters` does not have. Without it, they can have any value. */
     readonly allParameters?: VariadicParameterData;
     /** Rules for single parameters, by index. */
     readonly parameters?: Readonly<Record<string, VariadicParameterData>>;
@@ -1934,7 +1935,7 @@ export interface UboScriptletTokenData {
     readonly default: string | null;
 }
 
-/** Data of a scriptlet. */
+/** Data of a scriptlet. An optional key is absent when the tables have no such data. */
 export interface ScriptletData extends CompatibilityData {
     readonly isTrusted: boolean;
     readonly debug: boolean;

@@ -15,7 +15,7 @@ and work offline.
 | `compliance/` | Seven runners over the shared cases. |
 | `golden/` | Literal full-AST and fact fixtures. |
 | `unit/` | Unit tests and architecture self-tests. |
-| `api/` | Public export, type, misuse, and error tests. |
+| `api/` | Public export, type, misuse, and error tests, and checks of `contract/`. |
 | `converter/` | Conversion tests. |
 | `validator/` | Validation tests. |
 | `compatibility-tables/` | Compatibility-data tests. |
