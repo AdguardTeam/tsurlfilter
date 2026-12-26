@@ -22,6 +22,8 @@ import { KnownIssues } from '../../test/known-issues';
 import config from '../../test/package/package-check.json';
 import { runCommand, withTemporaryVersion } from '../run-smoke';
 
+import { collectNeededPackages, type LockfilePackages, type LockfileSnapshot } from './lockfile';
+
 /**
  * Status of one check.
  */
@@ -104,24 +106,9 @@ interface LocalPackage {
 }
 
 /**
- * Resolved dependencies of one package in a lockfile.
- */
-interface LockfileSnapshot {
-    /**
-     * Versions keyed by dependency name.
-     */
-    dependencies?: Record<string, string>;
-
-    /**
-     * Versions keyed by optional dependency name.
-     */
-    optionalDependencies?: Record<string, string>;
-}
-
-/**
  * Fields of the workspace lockfile that the consumer lockfile reuses.
  */
-interface Lockfile {
+interface Lockfile extends LockfilePackages {
     /**
      * Lockfile settings.
      */
@@ -131,16 +118,6 @@ interface Lockfile {
      * Resolved dependencies keyed by workspace package.
      */
     importers: Record<string, { dependencies: Record<string, { version: string }> }>;
-
-    /**
-     * Package entries.
-     */
-    packages: Record<string, unknown>;
-
-    /**
-     * Resolved dependency trees.
-     */
-    snapshots: Record<string, LockfileSnapshot>;
 }
 
 /**
@@ -197,7 +174,9 @@ function run(command: string, args: string[], cwd: string): SpawnSyncReturns<str
         const reason = result.error?.message
             ?? (result.signal ? `stopped by ${result.signal}` : `exit code ${result.status}`);
         const output = `${result.stderr || ''}\n${result.stdout || ''}`.trim();
-        throw new Error(`${command} ${args.join(' ')} failed in ${cwd} (${reason}): ${output}`);
+        // `step()` prints only the first lines, and an argument can be a whole program.
+        const [firstLine] = args.join(' ').split('\n');
+        throw new Error(`${command} failed (${reason}) in ${cwd}: ${firstLine}\n${output}`);
     }
     return result;
 }
@@ -353,10 +332,19 @@ function localPackageEntry(local: LocalPackage): Record<string, unknown> {
  */
 function writeConsumerLockfile(consumerDirectory: string, agtree: LocalPackage, tools: LocalPackage[]): void {
     const rootLock = yaml.load(readFileSync(join(repositoryRoot, 'pnpm-lock.yaml'), 'utf8')) as Lockfile;
+    const localPackages = new Map<LocalPackage, LockfileSnapshot>([[agtree, {
+        dependencies: Object.fromEntries(
+            Object.entries(rootLock.importers['packages/agtree'].dependencies)
+                .map(([name, { version }]) => [name, version]),
+        ),
+    }]]);
+    for (const tool of tools) {
+        const { optionalDependencies } = tool.manifest;
+        localPackages.set(tool, optionalDependencies ? { optionalDependencies } : {});
+    }
+    const { packages, snapshots } = collectNeededPackages(rootLock, [...localPackages.values()]);
     const dependencies: Record<string, { specifier: string; version: string }> = {};
-    const packages: Record<string, unknown> = {};
-    const snapshots: Record<string, LockfileSnapshot> = {};
-    const addLocalPackage = (local: LocalPackage, tree: LockfileSnapshot): void => {
+    for (const [local, resolved] of localPackages) {
         const { dependency, manifest } = local;
         const reference = tarballReference(local);
         const key = `${manifest.name}@${reference}`;
@@ -365,33 +353,7 @@ function writeConsumerLockfile(consumerDirectory: string, agtree: LocalPackage, 
             version: dependency === manifest.name ? reference : key,
         };
         packages[key] = localPackageEntry(local);
-        snapshots[key] = tree;
-    };
-    addLocalPackage(agtree, {
-        dependencies: Object.fromEntries(
-            Object.entries(rootLock.importers['packages/agtree'].dependencies)
-                .map(([name, { version }]) => [name, version]),
-        ),
-    });
-    for (const tool of tools) {
-        const { optionalDependencies } = tool.manifest;
-        addLocalPackage(tool, optionalDependencies ? { optionalDependencies } : {});
-    }
-    const pending = Object.values(snapshots);
-    // The loop also visits the trees that it adds.
-    for (const tree of pending) {
-        for (const [name, version] of Object.entries({ ...tree.dependencies, ...tree.optionalDependencies })) {
-            const key = `${name}@${version}`;
-            if (key in snapshots) {
-                continue;
-            }
-            if (!(key in rootLock.packages && key in rootLock.snapshots)) {
-                throw new Error(`pnpm-lock.yaml has no package ${key}`);
-            }
-            packages[key] = rootLock.packages[key];
-            snapshots[key] = rootLock.snapshots[key];
-            pending.push(snapshots[key]);
-        }
+        snapshots[key] = resolved;
     }
     const consumerLock = {
         lockfileVersion: '9.0',
