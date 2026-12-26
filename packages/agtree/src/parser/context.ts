@@ -529,6 +529,29 @@ export function skipUntil(ctx: ParserContext, ti: number, end: number, tokenType
 }
 
 /**
+ * Finds the last token of a type in `[startTi, endTi)`.
+ *
+ * `types.lastIndexOf()` has no lower bound. If the rule has no such token, it
+ * reads all tokens before the rule, and these can be a whole filter list.
+ *
+ * @param ctx Parser context.
+ * @param startTi Start of range (inclusive).
+ * @param endTi End of range (exclusive).
+ * @param tokenType Token type to find.
+ *
+ * @returns Index of the last token of the type, or `-1`.
+ */
+export function findLastToken(ctx: ParserContext, startTi: number, endTi: number, tokenType: number): number {
+    const { types } = ctx;
+    for (let ti = endTi - 1; ti >= startTi; ti -= 1) {
+        if (types[ti] === tokenType) {
+            return ti;
+        }
+    }
+    return -1;
+}
+
+/**
  * Computes the offset where domain records begin in ctx.data.
  *
  * @param ctx Parser context.

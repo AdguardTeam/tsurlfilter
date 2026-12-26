@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
+import { findNetworkRuleSeparatorIndex } from '../../src/utils/regex-value-regions';
 import { measureOperations } from '../setup/measure-operations';
 
 const SIZE = 10_000;
@@ -10,7 +11,7 @@ const TEXT = 'a'.repeat(SIZE);
  * Counts the steps that the parser needs for a rule.
  *
  * @param rule Rule text.
- * @param previousRule Rule that the same parser reads before.
+ * @param previousRule Optional rule that the same parser reads before.
  *
  * @returns Number of steps.
  */
@@ -40,9 +41,9 @@ describe('search for the regexp values of a network rule', () => {
         expect(countSteps(rule, '/a/b/c/d/e/f/g/h/')).toBeLessThan(countSteps(rule) + SIZE / 10);
     });
 
-    test('reads the pattern again if a `/` follows the last `$`', () => {
-        const difference = countSteps(`/${TEXT}$/$path=/a/`) - countSteps(`/${TEXT}/$path=/a/`);
+    test('does not read the pattern in `findNetworkRuleSeparatorIndex()`', () => {
+        const rule = `||${TEXT}^$script`;
 
-        expect(difference).toBeGreaterThanOrEqual(SIZE);
+        expect(measureOperations(() => findNetworkRuleSeparatorIndex(rule), false)).toBeLessThan(SIZE / 10);
     });
 });

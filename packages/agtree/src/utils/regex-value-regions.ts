@@ -417,6 +417,11 @@ export function isWholeRuleRegex(rule: string, patternStart: number, end: number
  * the rule. So the `$` characters in `example.org^$removeparam=/a$b/`,
  * `$replace=/(a)/$1/` and `/a$b/` are not taken for the separator.
  *
+ * `NetworkRuleParser.findNetSeparator()` finds the same separator in the tokens
+ * of a rule. A change of one of them needs the same change in the other. They do
+ * not share the code, because this function has no tokens, and a rule has fewer
+ * tokens than characters, so the parser reads less.
+ *
  * @param rule Network rule text.
  * @param end Index one past the last character to scan. Defaults to the end of
  * the rule.
@@ -436,10 +441,20 @@ export function findNetworkRuleSeparatorIndex(rule: string, end: number = rule.l
     }
 
     let regions: readonly RegexValueRegion[] | null = null;
+    let hasSlashAfter = false;
 
     for (let i = end - 1; i >= patternStart; i -= 1) {
+        if (rule[i] === REGEX_MARKER) {
+            hasSlashAfter = true;
+        }
         if (rule[i] !== DOLLAR_SIGN || rule[i - 1] === BACKSLASH || !isModifierListStart(rule, i, end)) {
             continue;
+        }
+
+        // There is always a `/` after a `$` in a regexp value, so a `$` without a
+        // `/` after it is the separator, e.g. in `/\.js$/$script`
+        if (!hasSlashAfter) {
+            return i;
         }
 
         regions ??= collectRegexValueRegions(rule, 0, end);

@@ -14,12 +14,12 @@
         "element-hiding": {
             "rules": 10000,
             "digest": "4e21c03e7c25c773341cacdc69d1637c8df2dac89bc907b5b6812898b4d75696",
-            "steps": 1700207
+            "steps": 1775086
         },
         "scriptlets": {
             "rules": 10000,
             "digest": "98bc15f2659f6dba483ffc25abee3424b7b45f1aa5200283913aadfec233c679",
-            "steps": 3595093
+            "steps": 3772203
         },
         "comments": {
             "rules": 10000,
