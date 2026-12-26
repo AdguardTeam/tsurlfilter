@@ -61,10 +61,11 @@ function propertyName(name: ts.PropertyName): string {
  * Converts a TypeScript literal expression to plain data.
  *
  * @param expression Expression to convert.
+ * @param constants Initializers of the constants in the file, by name.
  *
  * @returns Plain literal data.
  */
-function readLiteral(expression: ts.Expression): Literal {
+function readLiteral(expression: ts.Expression, constants: ReadonlyMap<string, ts.Expression>): Literal {
     const value = unwrap(expression);
     if (ts.isStringLiteral(value) || ts.isNoSubstitutionTemplateLiteral(value)) {
         return value.text;
@@ -93,13 +94,18 @@ function readLiteral(expression: ts.Expression): Literal {
     }
     // A helper such as `DialectSets.withoutUbo(result)` is compared by its name and its arguments.
     if (ts.isCallExpression(value)) {
-        return [readLiteral(value.expression), ...value.arguments.map(readLiteral)];
+        return [value.expression.getText(), ...value.arguments.map((argument) => readLiteral(argument, constants))];
+    }
+    // A constant is compared by its value, so a changed constant changes every case that uses it.
+    const constant = ts.isIdentifier(value) ? constants.get(value.text) : undefined;
+    if (constant) {
+        return readLiteral(constant, constants);
     }
     if (ts.isPrefixUnaryExpression(value) && value.operator === ts.SyntaxKind.MinusToken) {
-        return -Number(readLiteral(value.operand));
+        return -Number(readLiteral(value.operand, constants));
     }
     if (ts.isArrayLiteralExpression(value)) {
-        return value.elements.map(readLiteral);
+        return value.elements.map((element) => readLiteral(element, constants));
     }
     if (ts.isObjectLiteralExpression(value)) {
         const result: { [key: string]: Literal } = {};
@@ -107,7 +113,7 @@ function readLiteral(expression: ts.Expression): Literal {
             if (!ts.isPropertyAssignment(property)) {
                 throw new Error(`Unsupported case property: ${property.getText()}`);
             }
-            result[propertyName(property.name)] = readLiteral(property.initializer);
+            result[propertyName(property.name)] = readLiteral(property.initializer, constants);
         }
         return result;
     }
@@ -178,7 +184,7 @@ function parseCases(source: string): ParsedCase[] {
         throw new Error('No literal defineCases array found');
     }
     return directArray.elements.map((element) => {
-        const value = readLiteral(element);
+        const value = readLiteral(element, variables);
         if (!value || typeof value !== 'object' || Array.isArray(value) || typeof value.id !== 'string') {
             throw new Error('Every case must be an object with a string id');
         }

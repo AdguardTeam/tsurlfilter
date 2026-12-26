@@ -317,6 +317,7 @@ fixes or reintroduces its defect.
 | `state/reuse.test.ts` | Order of the inputs, poisoning inputs and re-entrancy with a reused parser. |
 | `memory/retention.test.ts` | Weak references and independent heap snapshots of retained text. |
 | `equivalence/structural.test.ts` | Complete cosmetic cursor and materialization checks. |
+| `equivalence/domain-modifiers.test.ts` | Values of the modifiers that take a list of domains. |
 | `equivalence/list.test.ts` | A list against its lines parsed alone, with every line break and a byte order mark. |
 | `converter/consistency.test.ts` | Converter: target, invariant, idempotence, adapter, list, and no-op checks. |
 | `api/` | `tsd` types, misuse cases and error-code inputs. |

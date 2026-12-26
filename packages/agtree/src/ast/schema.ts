@@ -22,8 +22,8 @@
  * - `error`: the plain data of a syntax error.
  * - `place`: the plain data of the place of an operator in a selector list.
  *
- * A field with `nullable` can be `null`. The contract says when. Two types of the contract are narrower than the
- * schema: the error of an `InvalidRule` and the marker of a comment.
+ * A field with `nullable` can be `null`. The contract says when. It is also narrower than the schema where it limits
+ * the text of a `Value`, as for the marker of a comment, or the code of an error.
  */
 export const AST_SCHEMA = {
     FilterList: {

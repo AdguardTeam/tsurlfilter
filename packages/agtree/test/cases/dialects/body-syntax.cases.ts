@@ -33,16 +33,7 @@ const cases = [{
         exception: false,
         domains: [],
     },
-    dialects: DialectSets.withoutUbo({
-        facts: {
-            kind: 'Cosmetic',
-            type: 'ElementHidingRule',
-            syntax: 'Common',
-            exception: false,
-            domains: [],
-        },
-        known: KnownIssue.V6Architecture,
-    }),
+    dialects: WITHOUT_OPERATORS,
 }, {
     id: 'dia-body-002',
     input: '##.ad.big:remove()',
@@ -54,16 +45,7 @@ const cases = [{
         exception: false,
         domains: [],
     },
-    dialects: DialectSets.withoutUbo({
-        facts: {
-            kind: 'Cosmetic',
-            type: 'ElementHidingRule',
-            syntax: 'Common',
-            exception: false,
-            domains: [],
-        },
-        known: KnownIssue.V6Architecture,
-    }),
+    dialects: WITHOUT_OPERATORS,
 }, {
     id: 'dia-body-003',
     input: '##.ad.big:matches-media((min-width: 800px))',
@@ -76,16 +58,7 @@ const cases = [{
         domains: [],
     },
     roundTripKnown: KnownIssue.V6Architecture,
-    dialects: DialectSets.withoutUbo({
-        facts: {
-            kind: 'Cosmetic',
-            type: 'ElementHidingRule',
-            syntax: 'Common',
-            exception: false,
-            domains: [],
-        },
-        known: KnownIssue.V6Architecture,
-    }),
+    dialects: WITHOUT_OPERATORS,
 }, {
     id: 'dia-body-004',
     input: '##.ad.big:matches-path(/page)',
@@ -98,16 +71,7 @@ const cases = [{
         domains: [],
     },
     roundTripKnown: KnownIssue.V6Architecture,
-    dialects: DialectSets.withoutUbo({
-        facts: {
-            kind: 'Cosmetic',
-            type: 'ElementHidingRule',
-            syntax: 'Common',
-            exception: false,
-            domains: [],
-        },
-        known: KnownIssue.V6Architecture,
-    }),
+    dialects: WITHOUT_OPERATORS,
 }, {
     id: 'dia-body-005',
     input: 'example.com##.ad { display: none; }',

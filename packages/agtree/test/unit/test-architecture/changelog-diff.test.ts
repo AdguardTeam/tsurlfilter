@@ -2,6 +2,8 @@ import { spawnSync } from 'node:child_process';
 import {
     mkdirSync,
     mkdtempSync,
+    readdirSync,
+    readFileSync,
     rmSync,
     writeFileSync,
 } from 'node:fs';
@@ -190,6 +192,28 @@ describe('changelog diff guard', () => {
         expect(compareCaseSources(source, source)).toEqual([]);
         expect(compareCaseSources(source, withHelper('withoutAbp', '^'))).toEqual(['net-basic-001']);
         expect(compareCaseSources(source, withHelper('withoutUbo', '|'))).toEqual(['net-basic-001']);
+    });
+
+    it('compares the value of a constant in expectations', () => {
+        const withConstant = (at: string): string => `
+            const NOT_ACCEPTED = DialectSets.withoutUbo({ error: { code: 'DialectNotAccepted', at: '${at}' } });
+            ${baseSource.replace("spec: ['NET-1'],", "spec: ['NET-1'], dialects: NOT_ACCEPTED,")}
+        `;
+
+        expect(compareCaseSources(withConstant('^'), withConstant('^'))).toEqual([]);
+        expect(compareCaseSources(withConstant('^'), withConstant('|'))).toEqual(['net-basic-001']);
+    });
+
+    it('reads every case file', () => {
+        const directory = fileURLToPath(new URL('../../cases', import.meta.url));
+        const sources = readdirSync(directory, { recursive: true, encoding: 'utf8' })
+            .filter((file) => file.endsWith('.cases.ts'))
+            .map((file) => readFileSync(path.join(directory, file), 'utf8'));
+
+        expect(sources).not.toHaveLength(0);
+        for (const source of sources) {
+            expect(compareCaseSources(source, source)).toEqual([]);
+        }
     });
 
     it('treats spec-only reference remaps as metadata without hiding expectation changes', () => {
