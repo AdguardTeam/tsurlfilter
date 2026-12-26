@@ -1269,8 +1269,8 @@ export interface FilterListParseOptions extends ParseOptions {
 }
 
 /**
- * Limits of a parser: integers from 1 to the cap, else a `RangeError`. Buffers grow up to the limit, so a high limit
- * costs nothing until it is needed.
+ * Limits of a parser: integers from 1 to the cap, else a `RangeError`. The default of a limit is its cap. Buffers grow
+ * up to the limit, so a high limit costs nothing until it is needed.
  */
 export interface ParserLimits {
     /** Tokens of one rule. Cap 262,144. Agents, hints and parameters have no limit of their own. */
