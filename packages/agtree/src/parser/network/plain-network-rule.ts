@@ -54,7 +54,8 @@ export class PlainNetworkRuleFastPath {
             // Almost every other rule ends with another character, so this is first
             source.charCodeAt(end - 1) !== CHAR_CARET
             || source.charCodeAt(start) === CHAR_EXCLAMATION_MARK
-            // A longer rule can have too many tokens, which is an error
+            // A longer rule can have more tokens than the buffer. This is an error if
+            // the buffer cannot grow, so the tokenizer has to read the rule.
             || end - start > ctx.types.length
             || (separatorFinder?.isInRange(start, end) ?? PlainNetworkRuleFastPath.hasSpecialChar(source))
         ) {

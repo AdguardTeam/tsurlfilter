@@ -123,9 +123,10 @@ start is always derivable.
 The same `Tokenizer` instance is reused across calls — both typed arrays are
 overwritten in-place each time.
 
-Plain network rules that end with a `^`, e.g. `||example.com^`, skip this stage
-and the next one. `PlainNetworkRuleFastPath` writes the same `ctx.data` directly
-from the text, and `ctx.tokenCount` is `0`.
+A plain network rule, e.g. `||example.com^`, skips this stage and the next one:
+it ends with a `^`, has no modifiers and is not longer than the token buffer.
+`PlainNetworkRuleFastPath` writes the same `ctx.data` directly from the text, and
+`ctx.tokenCount` is `0`.
 
 ---
 

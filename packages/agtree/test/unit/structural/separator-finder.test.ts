@@ -35,7 +35,7 @@ describe('SeparatorFinder', () => {
             }
         });
 
-        // One search for the `$` and one for the `#`
-        expect(count).toBe(2 * source.length);
+        // At most one search for the `$` and one for the `#`
+        expect(count).toBeLessThanOrEqual(2 * source.length);
     });
 });

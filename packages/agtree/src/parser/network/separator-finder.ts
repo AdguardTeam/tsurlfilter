@@ -14,12 +14,14 @@ export class SeparatorFinder {
     private readonly source: string;
 
     /**
-     * Offset of the next `$`, or the length of the list if there is none.
+     * Offset of the next `$`, the length of the list if there is none, or `-1`
+     * before the first search.
      */
     private nextDollar = -1;
 
     /**
-     * Offset of the next `#`, or the length of the list if there is none.
+     * Offset of the next `#`, the length of the list if there is none, or `-1`
+     * before the first search.
      */
     private nextHash = -1;
 
@@ -54,7 +56,7 @@ export class SeparatorFinder {
      * Finds the next occurrence of a character.
      *
      * @param char Character to find.
-     * @param known Offset from the last search.
+     * @param known Offset from the last search, or `-1` if this is the first one.
      * @param start Offset to search from.
      *
      * @returns Offset of the character, or the length of the list if there is none.

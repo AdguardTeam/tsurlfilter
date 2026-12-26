@@ -101,8 +101,8 @@ export interface ParserContext {
     ends: Uint32Array;
 
     /**
-     * Number of valid tokens in the buffer. It is `0` after the parsing of a plain
-     * network rule, because the parser needs no tokens for it.
+     * Number of valid tokens in the buffer. It is `0` if the rule was read without
+     * tokens, see `PlainNetworkRuleFastPath`.
      */
     tokenCount: number;
 

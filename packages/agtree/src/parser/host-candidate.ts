@@ -79,6 +79,7 @@ const HOST_LEGAL_TOKEN = ((): Uint8Array => {
 export function isHostRuleCandidate(ctx: ParserContext, startTi = 0, endTi = ctx.tokenCount): boolean {
     const { types } = ctx;
 
+    // A rule that was read without tokens ends with a `^`, so it is not a host rule
     if (startTi >= endTi) {
         return false;
     }

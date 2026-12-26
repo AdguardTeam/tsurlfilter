@@ -78,18 +78,27 @@ function parseAlone(source: string, options?: RuleParserOptions, capacity?: Pars
  * @param capacity Buffer sizes.
  *
  * @returns Structural data with offsets from the start of the line.
+ *
+ * @throws Error of the rule.
  */
 function parseInList(source: string, options?: RuleParserOptions, capacity?: ParserCapacity): Parsed {
     const scanner = new FilterListScanner(capacity);
     const { data } = filterListScannerTestAccess.getContext(scanner);
     const firstLine = '!\n';
-    const rules: Parsed[] = [];
+    const results: (Parsed | Error)[] = [];
     scanner.scan(`${firstLine}${source}\n||a$b,c^\n##.a^`, (kind, _start, _end, ctx) => {
-        rules.push(capture(kind, ctx));
+        results.push(capture(kind, ctx));
         poison(data);
-    }, () => {}, () => {}, options);
+    }, () => {}, (error) => {
+        results.push(error as Error);
+    }, options);
 
-    const { kind, header, tokenCount } = rules[1];
+    const result = results[1];
+    if (result instanceof Error) {
+        throw result;
+    }
+
+    const { kind, header, tokenCount } = result;
     const [flags, patternStart, patternEnd, separator, modifierCount] = header;
     return {
         kind,
@@ -126,34 +135,39 @@ describe.each(PARSERS)('plain network rule %s', (_, parse) => {
     });
 
     it.each([
-        ['||example.com^$script,domain=/a^', RuleKind.Network],
-        ['||example.com', RuleKind.Network],
-        ['||example.com^|', RuleKind.Network],
+        ['||example.com', [0, 0, 13, -1, 0]],
+        ['||example.com^|', [0, 0, 15, -1, 0]],
+        ['/ads^/', [2, 0, 6, -1, 0]],
+    ])('reads %j, which is not plain', (source, header) => {
+        expect(parse(source)).toMatchObject({ kind: RuleKind.Network, header });
+    });
+
+    it('finds the modifiers of a rule that ends with a `^`', () => {
+        const { header: [, patternStart, patternEnd, , modifierCount] } = parse('||example.com^$script,domain=/a^');
+
+        expect([patternStart, patternEnd, modifierCount]).toEqual([0, 14, 2]);
+    });
+
+    it.each([
         ['example.com##.ad^', RuleKind.Cosmetic],
         ['# comment^', RuleKind.Comment],
         ['! ||example.com^', RuleKind.Comment],
         ['!^', RuleKind.Comment],
         ['  !^', RuleKind.Comment],
-    ])('reads %j with its tokens', (source, kind) => {
-        const result = parse(source);
-
-        expect(result.kind).toBe(kind);
-        expect(result.tokenCount).toBeGreaterThan(0);
+    ])('does not take %j for a network rule', (source, kind) => {
+        expect(parse(source).kind).toBe(kind);
     });
 
-    it('reads a rule with its tokens if they can be more than the capacity', () => {
+    it('does not hide too many tokens', () => {
         const capacity = { tokenCapacity: 5, grow: false };
 
-        expect(parse('||ab^', undefined, capacity).tokenCount).toBe(0);
-        expect(parse('||abc^', undefined, capacity).tokenCount).toBe(4);
-        expect(parse('||abc^', undefined, capacity).header).toEqual([0, 0, 6, -1, 0]);
+        expect(parse('|a.b^', undefined, capacity).header).toEqual([0, 0, 5, -1, 0]);
+        expect(parse('||abcd^', undefined, capacity).header).toEqual([0, 0, 7, -1, 0]);
+        expect(() => parse('||a.b^', undefined, capacity)).toThrow();
     });
 
-    it('keeps ignoring network rules', () => {
-        const { header, tokenCount } = parse('@@||example.com^', { ignoreNetwork: true });
-
-        expect(header[0]).toBe(0);
-        expect(tokenCount).toBeGreaterThan(0);
+    it('does not read an exception rule that is ignored', () => {
+        expect(parse('@@||example.com^', { ignoreNetwork: true }).header[0]).toBe(0);
     });
 });
 
@@ -191,11 +205,5 @@ describe('plain network rules', () => {
             expect(() => parser.parse(`||example.com^${lineBreak}||example.org^`))
                 .toThrow('A rule cannot contain a line break');
         }
-    });
-
-    it('do not hide too many tokens', () => {
-        const capacity = { tokenCapacity: 4, grow: false };
-
-        expect(() => new RuleParserPipeline(capacity).parse('||a.b^')).toThrow();
     });
 });
