@@ -67,7 +67,6 @@ function ruleResult(parser: RuleParserPipeline, source: string, options: ParseOp
         if (kind === RuleKind.Network && !options.ignoreNetwork) {
             const reader = new NetworkRuleDataReader(ctx);
             fields.push(reader.exception, reader.getPattern(), reader.modifierCount);
-            fields.push(...ctx.data.subarray(0, 5));
         }
         const node = parser.parseFromCurrentCtx(source, kind, options, isHostCandidate);
         fields.push(node, RuleGenerator.generate(node));

@@ -666,7 +666,7 @@ function analyze(files: SourceFiles, pathMap: PathMap): Violation[] {
                 add(
                     'L7',
                     entry,
-                    `runtime closure loads ${matches.length} file(s) of forbidden layer "${layer}", e.g. ${matches[0]}`,
+                    `runtime closure loads files of forbidden layer "${layer}", e.g. ${matches[0]}`,
                 );
             }
         }

@@ -299,6 +299,11 @@ export const COMPLEXITY_SHAPES: readonly ComplexityShape[] = [
         generate: (n) => repeat('||a.com^$removeparam=/a/,domain=b.com|/c/\n', n),
     },
     {
+        id: 'list-of-plain-network-rules',
+        isList: true,
+        generate: (n) => repeat('||a.com^\n', n),
+    },
+    {
         id: 'list-of-patterns',
         isList: true,
         generate: (n) => repeat('/ads/a_\n', n),

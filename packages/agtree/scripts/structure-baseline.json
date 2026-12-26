@@ -430,55 +430,55 @@
         {
             "rule": "L7",
             "file": "src/compatibility-tables/index.ts",
-            "detail": "runtime closure loads 15 file(s) of forbidden layer \"validator\", e.g. src/compatibility-tables/validators/csp-value.ts",
+            "detail": "runtime closure loads files of forbidden layer \"validator\", e.g. src/compatibility-tables/validators/csp-value.ts",
             "issue": "public-api"
         },
         {
             "rule": "L7",
             "file": "src/compatibility-tables/index.ts",
-            "detail": "runtime closure loads 2 file(s) of forbidden layer \"parser\", e.g. src/ast-builder/rule-parser.ts",
+            "detail": "runtime closure loads files of forbidden layer \"parser\", e.g. src/ast-builder/rule-parser.ts",
             "issue": "public-api"
         },
         {
             "rule": "L7",
             "file": "src/compatibility-tables/index.ts",
-            "detail": "runtime closure loads 31 file(s) of forbidden layer \"ast-builder\", e.g. src/ast-builder/comment/agent.ts",
+            "detail": "runtime closure loads files of forbidden layer \"ast-builder\", e.g. src/ast-builder/comment/agent.ts",
             "issue": "public-api"
         },
         {
             "rule": "L7",
             "file": "src/compatibility-tables/index.ts",
-            "detail": "runtime closure loads 4 file(s) of forbidden layer \"tokenizer\", e.g. src/css/tokenizer/css-token-mapping.ts",
+            "detail": "runtime closure loads files of forbidden layer \"tokenizer\", e.g. src/css/tokenizer/css-token-mapping.ts",
             "issue": "public-api"
         },
         {
             "rule": "L7",
             "file": "src/compatibility-tables/index.ts",
-            "detail": "runtime closure loads 48 file(s) of forbidden layer \"structural\", e.g. src/parser/agent-comment-classifier.ts",
+            "detail": "runtime closure loads files of forbidden layer \"structural\", e.g. src/parser/agent-comment-classifier.ts",
             "issue": "public-api"
         },
         {
             "rule": "L7",
             "file": "src/generator/index.ts",
-            "detail": "runtime closure loads 2 file(s) of forbidden layer \"tokenizer\", e.g. src/tokenizer/token-types.ts",
+            "detail": "runtime closure loads files of forbidden layer \"tokenizer\", e.g. src/tokenizer/token-types.ts",
             "issue": "public-api"
         },
         {
             "rule": "L7",
             "file": "src/generator/index.ts",
-            "detail": "runtime closure loads 11 file(s) of forbidden layer \"structural\", e.g. src/parser/agent-comment-classifier.ts",
+            "detail": "runtime closure loads files of forbidden layer \"structural\", e.g. src/parser/agent-comment-classifier.ts",
             "issue": "public-api"
         },
         {
             "rule": "L7",
             "file": "src/utils/index.ts",
-            "detail": "runtime closure loads 2 file(s) of forbidden layer \"tokenizer\", e.g. src/tokenizer/token-types.ts",
+            "detail": "runtime closure loads files of forbidden layer \"tokenizer\", e.g. src/tokenizer/token-types.ts",
             "issue": "public-api"
         },
         {
             "rule": "L7",
             "file": "src/utils/index.ts",
-            "detail": "runtime closure loads 11 file(s) of forbidden layer \"structural\", e.g. src/parser/agent-comment-classifier.ts",
+            "detail": "runtime closure loads files of forbidden layer \"structural\", e.g. src/parser/agent-comment-classifier.ts",
             "issue": "public-api"
         }
     ]

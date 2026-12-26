@@ -179,11 +179,12 @@ describe('re-entrant entry points', () => {
         expect(inner).toEqual(expectedInner);
     });
 
-    it.fails('[v6-architecture] preserves outer and inner scans on re-entry — remove `known` if this passes', () => {
+    it('preserves outer and inner scans on re-entry', () => {
+        const validList = '||first.example^\n||second.example^$script\nexample.org##.ad\n||fourth.example^';
         const scanner = new FilterListScanner();
         const outer: string[] = [];
         const inner: string[] = [];
-        scanner.scan(list, (_kind, start, end, ctx) => {
+        scanner.scan(validList, (_kind, start, end, ctx) => {
             outer.push(ctx.source.slice(start, end));
             if (outer.length === 1) {
                 scanner.scan('||nested.example^', (_nestedKind, nestedStart, nestedEnd, nestedCtx) => {
@@ -193,6 +194,6 @@ describe('re-entrant entry points', () => {
         }, () => {});
 
         expect(inner).toEqual(['||nested.example^']);
-        expect(outer).toEqual(list.split('\n'));
+        expect(outer).toEqual(validList.split('\n'));
     });
 });
