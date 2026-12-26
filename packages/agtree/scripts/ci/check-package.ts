@@ -597,11 +597,14 @@ async function main(): Promise<void> {
                 },
             }, null, 2));
             writeConsumerLockfile(consumerDirectory, temporaryRoot, manifest);
+            // The versions come from the verified workspace lockfile. Without `--trust-lockfile`, pnpm would
+            // request their release dates from the registry.
             run('pnpm', [
                 'install',
                 '--ignore-scripts',
                 '--offline',
                 '--frozen-lockfile',
+                '--trust-lockfile',
             ], consumerDirectory);
             return `TypeScript ${legacyVersion} and ${catalogVersion}, esbuild ${esbuildVersion}`;
         });
