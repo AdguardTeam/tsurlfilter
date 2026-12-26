@@ -1,5 +1,5 @@
 import type { ModifierList } from '../../nodes';
-import { MODIFIERS_SEPARATOR } from '../../utils/constants';
+import { EMPTY, MODIFIERS_SEPARATOR } from '../../utils/constants';
 import { BaseGenerator } from '../base-generator';
 
 import { ModifierGenerator } from './modifier-generator';
@@ -16,9 +16,16 @@ export class ModifierListGenerator extends BaseGenerator {
      * @returns Raw string.
      */
     public static generate(ast: ModifierList): string {
-        const result = ast.children
-            .map(ModifierGenerator.generate)
-            .join(MODIFIERS_SEPARATOR);
+        const { children } = ast;
+        let result = EMPTY;
+
+        // Appending to one string is faster than `map()` and `join()`
+        for (let i = 0; i < children.length; i += 1) {
+            if (i > 0) {
+                result += MODIFIERS_SEPARATOR;
+            }
+            result += ModifierGenerator.generate(children[i]);
+        }
 
         return result;
     }

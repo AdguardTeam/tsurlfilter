@@ -306,6 +306,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   `||example.com^ $script`, are an `AdblockSyntaxError`.
 - `CosmeticRuleSeparatorUtils.find()` finds the same separator as the parser,
   also after a space.
+- Element hiding rules with domains, network rules with modifiers, uBlock Origin
+  scriptlet rules and Adblock Plus snippet rules are generated faster.
 - **BREAKING:** a line feed or a carriage return inside a single rule is an
   `AdblockSyntaxError`. Parse text with several lines with
   `FilterListPipeline`.

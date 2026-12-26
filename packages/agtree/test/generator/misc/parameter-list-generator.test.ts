@@ -37,4 +37,21 @@ describe('ParameterListGenerator', () => {
         expect(ParameterListGenerator.generate(params, SPACE, true, true)).toBe("a\\ b 'a b'");
         expect(ParameterListGenerator.generate(params, SPACE)).toBe("a b 'a b'");
     });
+
+    it('writes one space after a comma, and none after a space', () => {
+        const params = list(['a', QuoteType.None], ['b', QuoteType.Double], ['c', QuoteType.None]);
+
+        expect(ParameterListGenerator.generate(params)).toBe('a, "b", c');
+        expect(ParameterListGenerator.generate(params, COMMA, false)).toBe('a,"b",c');
+        expect(ParameterListGenerator.generate(params, SPACE)).toBe('a "b" c');
+        expect(ParameterListGenerator.generate(params, SPACE, false)).toBe('a "b" c');
+    });
+
+    it('writes nothing for a missing parameter and for an empty list', () => {
+        const params = list(['a', QuoteType.None], ['b', QuoteType.None]);
+        params.children.splice(1, 0, null);
+
+        expect(ParameterListGenerator.generate(params)).toBe('a, , b');
+        expect(ParameterListGenerator.generate(list())).toBe('');
+    });
 });

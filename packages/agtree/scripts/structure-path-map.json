@@ -938,6 +938,12 @@
             "issue": "v6-architecture"
         },
         {
+            "current": "src/generator/cosmetic/scriptlet-body/scriptlet-call-generator.ts",
+            "target": "src/generator/cosmetic.ts",
+            "action": "merge",
+            "issue": "v6-architecture"
+        },
+        {
             "current": "src/generator/cosmetic/scriptlet-body/ubo-scriptlet-injection-body-generator.ts",
             "target": "src/generator/cosmetic.ts",
             "action": "merge",

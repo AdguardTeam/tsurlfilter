@@ -1,14 +1,9 @@
 import type { ParameterList } from '../../nodes';
 import { COMMA, EMPTY, SPACE } from '../../utils/constants';
-import { QuoteType, QuoteUtils } from '../../utils/quotes';
+import { countBackslashesBefore, QuoteType, QuoteUtils } from '../../utils/quotes';
 import { BaseGenerator } from '../base-generator';
 
 import { ParameterGenerator } from './parameter-generator';
-
-/**
- * Matches an odd number of backslashes at the end of a text.
- */
-const TRAILING_BACKSLASH_REGEX = /(?<!\\)\\(?:\\\\)*$/;
 
 /**
  * Generator for parameter list nodes.
@@ -31,34 +26,30 @@ export class ParameterListGenerator extends BaseGenerator {
         allowSpace = true,
         escapeSeparator = false,
     ): string {
-        const last = params.children.length - 1;
-        const collection = params.children.map((param, i) => {
-            if (param === null) {
-                return EMPTY;
-            }
-
-            const text = ParameterGenerator.generate(param);
-            if (escapeSeparator && param.quoteType === QuoteType.None) {
-                return QuoteUtils.escapeUnescapedOccurrences(text, separator);
-            }
-
-            // A backslash at the end would escape the comma, e.g. in `a\, b`. White
-            // space between them does not belong to the parameter
-            return separator === COMMA && i < last && TRAILING_BACKSLASH_REGEX.test(text)
-                ? `${text}${SPACE}`
-                : text;
-        });
-
+        const { children } = params;
+        const last = children.length - 1;
+        const delimiter = allowSpace && separator !== SPACE ? `${separator}${SPACE}` : separator;
         let result = EMPTY;
 
-        // if allowSpace is true, join with a single separator
-        // without space
-        if (!allowSpace && separator !== SPACE) {
-            result = collection.join(separator);
-        } else {
-            // join parameters with separator
-            // if the separator is a space, join with a single space
-            result = collection.join(separator === SPACE ? separator : `${separator}${SPACE}`);
+        // Appending to one string is faster than `map()` and `join()`
+        for (let i = 0; i <= last; i += 1) {
+            const param = children[i];
+            if (i > 0) {
+                result += delimiter;
+            }
+            if (param === null) {
+                continue;
+            }
+
+            let text = ParameterGenerator.generate(param);
+            if (escapeSeparator && param.quoteType === QuoteType.None) {
+                text = QuoteUtils.escapeUnescapedOccurrences(text, separator);
+            } else if (separator === COMMA && i < last && countBackslashesBefore(text, text.length, 0) % 2 === 1) {
+                // A backslash at the end would escape the comma, e.g. in `a\, b`. White
+                // space between them does not belong to the parameter
+                text += SPACE;
+            }
+            result += text;
         }
 
         return result;

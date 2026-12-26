@@ -7,7 +7,6 @@
 
 import type { Parameter } from '../../nodes';
 import { QuoteUtils } from '../../utils';
-import { getParameterQuoteType, QuoteType } from '../../utils/quotes';
 import { BaseGenerator } from '../base-generator';
 
 /**
@@ -29,25 +28,5 @@ export class ParameterGenerator extends BaseGenerator {
         // `setStringQuoteType` guess whether the content is already quoted —
         // that would strip legitimate outer quote characters from the value.
         return QuoteUtils.quoteAndEscape(node.value, node.quoteType);
-    }
-
-    /**
-     * Serializes a raw (source-slice) scriptlet parameter into its canonical
-     * rendered form, matching {@link generate} for the equivalent AST
-     * {@link Parameter} node. Unlike `generate`, this works directly from raw
-     * source text (quotes intact), so callers can render scriptlet bodies
-     * without allocating AST nodes.
-     *
-     * @param raw Raw parameter source slice (quotes intact).
-     *
-     * @returns Canonical string representation of the parameter.
-     */
-    public static generateFromRaw(raw: string): string {
-        const quoteType = getParameterQuoteType(raw);
-        if (quoteType === QuoteType.None) {
-            return raw;
-        }
-
-        return QuoteUtils.quoteAndEscape(QuoteUtils.removeQuotesAndUnescape(raw), quoteType);
     }
 }

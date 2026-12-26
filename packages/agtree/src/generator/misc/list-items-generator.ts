@@ -6,19 +6,6 @@ import { EMPTY, NEGATION_MARKER } from '../../utils/constants';
  */
 export class ListItemsGenerator {
     /**
-     * Generates a string representation of a list item.
-     *
-     * @template T Type of the list item.
-     *
-     * @param item List item to generate.
-     *
-     * @returns String representation of the list item.
-     */
-    private static generateListItem = <T extends ListItemNodeType>(item: ListItem<T>): string => {
-        return `${item.exception ? NEGATION_MARKER : EMPTY}${item.value}`;
-    };
-
-    /**
      * Generates a string representation of a list of items.
      *
      * @template T Type of the list items.
@@ -29,7 +16,20 @@ export class ListItemsGenerator {
      * @returns String representation of the list of items.
      */
     public static generate = <T extends ListItemNodeType>(items: ListItem<T>[], separator: string): string => {
-        return items.map(ListItemsGenerator.generateListItem)
-            .join(separator);
+        let result = EMPTY;
+
+        // Appending to one string is faster than `map()` and `join()`
+        for (let i = 0; i < items.length; i += 1) {
+            const item = items[i];
+            if (i > 0) {
+                result += separator;
+            }
+            if (item.exception) {
+                result += NEGATION_MARKER;
+            }
+            result += item.value;
+        }
+
+        return result;
     };
 }

@@ -18,6 +18,7 @@ import {
 } from '../tokenizer/char-codes';
 
 import { REGEXP_FLAGS } from './constants';
+import { countBackslashesBefore } from './quotes';
 
 /**
  * Checks whether a character is a space or a tab.
@@ -53,12 +54,7 @@ export function isRegexPattern(source: string, start = 0, end = source.length): 
         return false;
     }
 
-    let firstBackslash = end - 1;
-    while (source.charCodeAt(firstBackslash - 1) === CHAR_BACKSLASH) {
-        firstBackslash -= 1;
-    }
-
-    return (end - 1 - firstBackslash) % 2 === 0;
+    return countBackslashesBefore(source, end - 1, start) % 2 === 0;
 }
 
 /**

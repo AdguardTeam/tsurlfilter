@@ -39,13 +39,12 @@ describe('ParameterGenerator', () => {
         "'a'b'",
         String.raw`'a\\'b'`,
         String.raw`'\'`,
-    ])('generates the raw parameter %s like its node', (raw) => {
+    ])('generates the parsed parameter %s unchanged', (raw) => {
         const rule = parseAst(`##+js(set, ${raw})`);
         if (rule.type !== CosmeticRuleType.ScriptletInjectionRule) {
             throw new Error('Not a scriptlet rule');
         }
 
-        expect(ParameterGenerator.generateFromRaw(raw)).toBe(raw);
         expect(ParameterGenerator.generate(rule.body.children[0].children[1]!)).toBe(raw);
     });
 
