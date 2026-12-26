@@ -12,7 +12,7 @@ import {
 } from 'node:fs';
 import { builtinModules } from 'node:module';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import * as yaml from 'js-yaml';
@@ -29,6 +29,23 @@ enum CheckStatus {
     Pass = 'PASS',
     Fail = 'FAIL',
     Known = 'KNOWN',
+}
+
+/**
+ * Development tools that the consumer installs, by dependency name.
+ */
+enum Tool {
+    LegacyTypeScript = 'typescript-legacy',
+    TypeScript = 'typescript',
+    Esbuild = 'esbuild',
+}
+
+/**
+ * Module resolution modes of the type checks.
+ */
+enum ModuleResolution {
+    Node16 = 'node16',
+    Bundler = 'bundler',
 }
 
 /**
@@ -67,6 +84,41 @@ interface PackageManifest {
 }
 
 /**
+ * Package that the consumer installs from a local tarball.
+ */
+interface LocalPackage {
+    /**
+     * Dependency name in the consumer.
+     */
+    dependency: string;
+
+    /**
+     * Packed manifest.
+     */
+    manifest: PackageManifest;
+
+    /**
+     * Tarball path.
+     */
+    tarball: string;
+}
+
+/**
+ * Resolved dependencies of one package in a lockfile.
+ */
+interface LockfileSnapshot {
+    /**
+     * Versions keyed by dependency name.
+     */
+    dependencies?: Record<string, string>;
+
+    /**
+     * Versions keyed by optional dependency name.
+     */
+    optionalDependencies?: Record<string, string>;
+}
+
+/**
  * Fields of the workspace lockfile that the consumer lockfile reuses.
  */
 interface Lockfile {
@@ -88,7 +140,7 @@ interface Lockfile {
     /**
      * Resolved dependency trees.
      */
-    snapshots: Record<string, unknown>;
+    snapshots: Record<string, LockfileSnapshot>;
 }
 
 /**
@@ -118,6 +170,7 @@ interface RequireOutcome {
 
 const packageDirectory = fileURLToPath(new URL('../../', import.meta.url));
 const repositoryRoot = resolve(packageDirectory, '../..');
+const legacyTypeScriptVersion = '5.0.4';
 const knownRequireFailures = new Map(Object.entries(
     KnownIssues.checkRecords(config.knownRequireFailures),
 ));
@@ -141,8 +194,10 @@ function run(command: string, args: string[], cwd: string): SpawnSyncReturns<str
         env: { ...process.env, CI: '1' },
     });
     if (result.status !== 0) {
+        const reason = result.error?.message
+            ?? (result.signal ? `stopped by ${result.signal}` : `exit code ${result.status}`);
         const output = `${result.stderr || ''}\n${result.stdout || ''}`.trim();
-        throw new Error(`${command} ${args.join(' ')} failed in ${cwd}: ${output}`);
+        throw new Error(`${command} ${args.join(' ')} failed in ${cwd} (${reason}): ${output}`);
     }
     return result;
 }
@@ -182,21 +237,6 @@ function step(name: string, action: () => string): void {
     } catch (error) {
         record(name, CheckStatus.Fail, errorMessage(error).split('\n').slice(0, 4).join(' | '));
     }
-}
-
-/**
- * Reads an installed development dependency version.
- *
- * @param name Dependency name.
- *
- * @returns Exact installed version.
- */
-function installedVersion(name: string): string {
-    const manifest = JSON.parse(readFileSync(
-        join(packageDirectory, 'node_modules', name, 'package.json'),
-        'utf8',
-    )) as PackageManifest;
-    return manifest.version;
 }
 
 /**
@@ -248,12 +288,29 @@ function assertNoTestingCode(directory: string, label: string): void {
 /**
  * Packs one installed development tool.
  *
- * @param name Dependency name.
- * @param tarball Tarball destination.
+ * @param tool Tool to pack.
+ * @param directory Tarball directory.
+ *
+ * @returns Packed tool.
  */
-function packDependency(name: string, tarball: string): void {
+function packTool(tool: Tool, directory: string): LocalPackage {
+    const toolDirectory = join(packageDirectory, 'node_modules', tool);
+    const tarball = join(directory, `${tool}.tgz`);
     // TypeScript declares npm as its package manager, and pnpm would refuse to pack it.
-    run('pnpm', ['pack', '--pm-on-fail=ignore', '--out', tarball], join(packageDirectory, 'node_modules', name));
+    run('pnpm', ['pack', '--pm-on-fail=ignore', '--out', tarball], toolDirectory);
+    const manifest = JSON.parse(readFileSync(join(toolDirectory, 'package.json'), 'utf8')) as PackageManifest;
+    return { dependency: tool, manifest, tarball };
+}
+
+/**
+ * Returns how the consumer refers to a local package.
+ *
+ * @param local Local package.
+ *
+ * @returns Relative tarball reference.
+ */
+function tarballReference(local: LocalPackage): string {
+    return `file:../${basename(local.tarball)}`;
 }
 
 /**
@@ -270,17 +327,16 @@ function tarballIntegrity(tarball: string): string {
 /**
  * Creates a package entry for a local tarball.
  *
- * @param manifest Packed package manifest.
- * @param tarball Tarball path.
- * @param reference Relative tarball reference.
+ * @param local Local package.
  *
  * @returns Lockfile package entry.
  */
-function localPackageEntry(manifest: PackageManifest, tarball: string, reference: string): Record<string, unknown> {
+function localPackageEntry(local: LocalPackage): Record<string, unknown> {
+    const { manifest, tarball } = local;
     return {
         resolution: {
             integrity: tarballIntegrity(tarball),
-            tarball: reference,
+            tarball: tarballReference(local),
         },
         version: manifest.version,
         ...(manifest.engines ? { engines: manifest.engines } : {}),
@@ -289,79 +345,58 @@ function localPackageEntry(manifest: PackageManifest, tarball: string, reference
 }
 
 /**
- * Writes a consumer lockfile from resolved workspace dependencies.
+ * Writes a consumer lockfile with the local packages and the workspace packages that they need.
  *
  * @param consumerDirectory Isolated consumer directory.
- * @param temporaryRoot Temporary check directory.
- * @param agtreeManifest Packed AGTree manifest.
+ * @param agtree Packed AGTree.
+ * @param tools Packed tools.
  */
-function writeConsumerLockfile(
-    consumerDirectory: string,
-    temporaryRoot: string,
-    agtreeManifest: PackageManifest,
-): void {
+function writeConsumerLockfile(consumerDirectory: string, agtree: LocalPackage, tools: LocalPackage[]): void {
     const rootLock = yaml.load(readFileSync(join(repositoryRoot, 'pnpm-lock.yaml'), 'utf8')) as Lockfile;
-    const rootImporter = rootLock.importers['packages/agtree'];
-    const toolManifests = Object.fromEntries(['typescript-legacy', 'typescript', 'esbuild'].map((name) => [
-        name,
-        JSON.parse(readFileSync(
-            join(packageDirectory, 'node_modules', name, 'package.json'),
-            'utf8',
-        )) as PackageManifest,
-    ]));
-    const files: Record<string, string> = {
-        agtree: 'agtree.tgz',
-        esbuild: 'esbuild.tgz',
-        typescript: 'typescript.tgz',
-        'typescript-legacy': 'typescript-legacy.tgz',
+    const dependencies: Record<string, { specifier: string; version: string }> = {};
+    const packages: Record<string, unknown> = {};
+    const snapshots: Record<string, LockfileSnapshot> = {};
+    const addLocalPackage = (local: LocalPackage, tree: LockfileSnapshot): void => {
+        const { dependency, manifest } = local;
+        const reference = tarballReference(local);
+        const key = `${manifest.name}@${reference}`;
+        dependencies[dependency] = {
+            specifier: reference,
+            version: dependency === manifest.name ? reference : key,
+        };
+        packages[key] = localPackageEntry(local);
+        snapshots[key] = tree;
     };
-    const reference = (name: string): string => `file:../${files[name]}`;
-    const path = (name: string): string => join(temporaryRoot, files[name]);
-    const packages: Record<string, unknown> = { ...rootLock.packages };
-    const snapshots: Record<string, unknown> = { ...rootLock.snapshots };
-    packages['@adguard/agtree@file:../agtree.tgz'] = localPackageEntry(
-        agtreeManifest,
-        path('agtree'),
-        reference('agtree'),
-    );
-    snapshots['@adguard/agtree@file:../agtree.tgz'] = {
-        dependencies: Object.fromEntries(Object.entries(rootImporter.dependencies).map(([name, value]) => [
-            name,
-            value.version,
-        ])),
-    };
-    for (const name of ['typescript-legacy', 'typescript', 'esbuild']) {
-        const key = `${name === 'typescript-legacy' ? 'typescript' : name}@${reference(name)}`;
-        packages[key] = localPackageEntry(toolManifests[name], path(name), reference(name));
-        snapshots[key] = name === 'esbuild'
-            ? { optionalDependencies: toolManifests[name].optionalDependencies }
-            : {};
+    addLocalPackage(agtree, {
+        dependencies: Object.fromEntries(
+            Object.entries(rootLock.importers['packages/agtree'].dependencies)
+                .map(([name, { version }]) => [name, version]),
+        ),
+    });
+    for (const tool of tools) {
+        const { optionalDependencies } = tool.manifest;
+        addLocalPackage(tool, optionalDependencies ? { optionalDependencies } : {});
+    }
+    const pending = Object.values(snapshots);
+    // The loop also visits the trees that it adds.
+    for (const tree of pending) {
+        for (const [name, version] of Object.entries({ ...tree.dependencies, ...tree.optionalDependencies })) {
+            const key = `${name}@${version}`;
+            if (key in snapshots) {
+                continue;
+            }
+            if (!(key in rootLock.packages && key in rootLock.snapshots)) {
+                throw new Error(`pnpm-lock.yaml has no package ${key}`);
+            }
+            packages[key] = rootLock.packages[key];
+            snapshots[key] = rootLock.snapshots[key];
+            pending.push(snapshots[key]);
+        }
     }
     const consumerLock = {
         lockfileVersion: '9.0',
         settings: rootLock.settings,
-        importers: {
-            '.': {
-                dependencies: {
-                    '@adguard/agtree': {
-                        specifier: reference('agtree'),
-                        version: reference('agtree'),
-                    },
-                    esbuild: {
-                        specifier: reference('esbuild'),
-                        version: reference('esbuild'),
-                    },
-                    typescript: {
-                        specifier: reference('typescript'),
-                        version: reference('typescript'),
-                    },
-                    'typescript-legacy': {
-                        specifier: reference('typescript-legacy'),
-                        version: `typescript@${reference('typescript-legacy')}`,
-                    },
-                },
-            },
-        },
+        importers: { '.': { dependencies } },
         packages,
         snapshots,
     };
@@ -416,17 +451,19 @@ function nodeJson(script: string, cwd: string): unknown {
  * Checks a TypeScript consumer with one compiler and resolution mode.
  *
  * @param consumerDirectory Isolated consumer directory.
- * @param dependency TypeScript dependency name.
+ * @param compiler TypeScript dependency.
  * @param resolution Module resolution mode.
  */
-function checkTypes(consumerDirectory: string, dependency: string, resolution: string): void {
-    const compiler = join(consumerDirectory, 'node_modules', dependency, 'bin', 'tsc');
-    const node16 = resolution === 'node16';
+function checkTypes(
+    consumerDirectory: string,
+    compiler: Tool.LegacyTypeScript | Tool.TypeScript,
+    resolution: ModuleResolution,
+): void {
     writeFileSync(join(consumerDirectory, 'tsconfig.json'), JSON.stringify({
         compilerOptions: {
             target: 'es2022',
-            module: node16 ? 'node16' : 'esnext',
-            moduleResolution: node16 ? 'node16' : 'bundler',
+            module: resolution === ModuleResolution.Node16 ? 'node16' : 'esnext',
+            moduleResolution: resolution,
             strict: true,
             noEmit: true,
             skipLibCheck: false,
@@ -434,7 +471,11 @@ function checkTypes(consumerDirectory: string, dependency: string, resolution: s
         },
         files: ['consumer.ts'],
     }, null, 2));
-    run(process.execPath, [compiler, '-p', 'tsconfig.json'], consumerDirectory);
+    run(process.execPath, [
+        join(consumerDirectory, 'node_modules', compiler, 'bin', 'tsc'),
+        '-p',
+        'tsconfig.json',
+    ], consumerDirectory);
 }
 
 /**
@@ -575,30 +616,24 @@ async function main(): Promise<void> {
 
         step('offline isolated install with scripts disabled', () => {
             mkdirSync(consumerDirectory, { recursive: true });
-            const catalogVersion = installedVersion('typescript');
-            const legacyVersion = installedVersion('typescript-legacy');
-            const esbuildVersion = installedVersion('esbuild');
-            if (legacyVersion !== '5.0.4') {
-                throw new Error(`Expected TypeScript 5.0.4, found ${legacyVersion}`);
-            }
-            for (const name of ['typescript-legacy', 'typescript', 'esbuild']) {
-                packDependency(name, join(temporaryRoot, `${name}.tgz`));
+            const agtree: LocalPackage = { dependency: manifest.name, manifest, tarball };
+            const tools = Object.values(Tool).map((tool) => packTool(tool, temporaryRoot));
+            const legacyVersion = tools.find((tool) => tool.dependency === Tool.LegacyTypeScript)?.manifest.version;
+            if (legacyVersion !== legacyTypeScriptVersion) {
+                throw new Error(`Expected TypeScript ${legacyTypeScriptVersion}, found ${legacyVersion}`);
             }
             writeFileSync(join(consumerDirectory, 'package.json'), JSON.stringify({
                 name: 'agtree-package-check-consumer',
                 private: true,
                 version: '0.0.0',
                 type: 'module',
-                dependencies: {
-                    '@adguard/agtree': 'file:../agtree.tgz',
-                    esbuild: 'file:../esbuild.tgz',
-                    typescript: 'file:../typescript.tgz',
-                    'typescript-legacy': 'file:../typescript-legacy.tgz',
-                },
+                dependencies: Object.fromEntries(
+                    [agtree, ...tools].map((local) => [local.dependency, tarballReference(local)]),
+                ),
             }, null, 2));
-            writeConsumerLockfile(consumerDirectory, temporaryRoot, manifest);
-            // The versions come from the verified workspace lockfile. Without `--trust-lockfile`, pnpm would
-            // request their release dates from the registry.
+            writeConsumerLockfile(consumerDirectory, agtree, tools);
+            // The install of the workspace has already checked these versions. Do not check them again, because
+            // the release dates can be missing in the cache.
             run('pnpm', [
                 'install',
                 '--ignore-scripts',
@@ -606,7 +641,7 @@ async function main(): Promise<void> {
                 '--frozen-lockfile',
                 '--trust-lockfile',
             ], consumerDirectory);
-            return `TypeScript ${legacyVersion} and ${catalogVersion}, esbuild ${esbuildVersion}`;
+            return tools.map((tool) => `${tool.dependency} ${tool.manifest.version}`).join(', ');
         });
         if (!existsSync(join(consumerDirectory, 'node_modules', manifest.name))) {
             throw new Error('Cannot continue without the isolated install');
@@ -663,10 +698,10 @@ try {
         }
 
         writeConsumerSource(consumerDirectory, manifest.name);
-        for (const dependency of ['typescript-legacy', 'typescript']) {
-            for (const resolution of ['node16', 'bundler']) {
-                step(`type-check ${dependency} with ${resolution}, skipLibCheck false`, () => {
-                    checkTypes(consumerDirectory, dependency, resolution);
+        for (const compiler of [Tool.LegacyTypeScript, Tool.TypeScript] as const) {
+            for (const resolution of Object.values(ModuleResolution)) {
+                step(`type-check ${compiler} with ${resolution}, skipLibCheck false`, () => {
+                    checkTypes(consumerDirectory, compiler, resolution);
                     return 'consumer types passed';
                 });
             }
