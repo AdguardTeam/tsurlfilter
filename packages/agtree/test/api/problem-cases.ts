@@ -1,8 +1,8 @@
 /**
- * @file What the problems of a whole rule in the validator of 5.x become in 6.0.0, with examples of the codes that
- * have no counterpart in 5.x.
+ * @file What the problems of a whole rule in the validator of 5.x become in 6.0.0, with examples.
  */
 
+import type { RuleProblem, RuleProblemKind } from '../../contract';
 import { RULE_VALIDATION_MESSAGE, VALIDATION_ERROR_PREFIX } from '../../src/validator/constants';
 import { ValidationPlatform, ValidationVerdict } from '../cases/_schema';
 
@@ -18,14 +18,14 @@ type RuleMessage = keyof typeof RULE_VALIDATION_MESSAGE;
  */
 export interface ProblemName {
     /**
-     * Value of `RuleProblemKind`.
+     * Kind of the problem.
      */
-    kind: string;
+    kind: RuleProblemKind;
 
     /**
-     * Value of `RuleProblemCode`, or of the other catalogue that `RuleProblem.code` names for the kind.
+     * Code from the catalogue that `RuleProblem.code` names for the kind.
      */
-    code: string;
+    code: RuleProblem['code'];
 }
 
 /**

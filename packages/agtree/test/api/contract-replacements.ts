@@ -37,7 +37,7 @@ export interface ReplacedSymbol {
     replacements: readonly string[];
 
     /**
-     * What the names alone do not say.
+     * What the names alone do not say. Optional, except for a symbol that is removed.
      */
     note?: string;
 }

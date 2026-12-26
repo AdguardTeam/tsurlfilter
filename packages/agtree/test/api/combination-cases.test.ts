@@ -52,6 +52,10 @@ describe('combinations with a negated modifier', () => {
 });
 
 describe('two $domain lists in a rule', () => {
+    for (const { product, rule, combination } of REPEATED_DOMAIN_CASES) {
+        it.todo(`[v6-architecture] ${product}: checkCombination() gives ${combination} for ${rule}`);
+    }
+
     it.each(REPEATED_DOMAIN_CASES)('$product: $rule gives $validation', ({ product, rule, validation }) => {
         const messages = validateText(rule, product).map(({ message }) => message);
 

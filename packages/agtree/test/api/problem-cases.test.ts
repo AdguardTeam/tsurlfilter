@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
+import type { RuleProblemKind } from '../../contract';
 import { Platform } from '../../src/compatibility-tables/platform';
 import { scriptletsCompatibilityTable } from '../../src/compatibility-tables/scriptlets';
 import { ValidationContext } from '../../src/compatibility-tables/validators/types';
@@ -38,10 +39,11 @@ describe('names of the problems of a rule', () => {
         ...PROBLEM_CASES,
         ...NEW_PROBLEM_CASES,
     ])('$kind: $code is in the contract', ({ kind, code }) => {
-        const catalogues = {
+        const otherCatalogues: Partial<Record<RuleProblemKind, string[]>> = {
             Combination: ['CombinationCheck', 'RuleProblemCode'],
             Modifier: ['ModifierCheck'],
-        }[kind] ?? ['RuleProblemCode'];
+        };
+        const catalogues = otherCatalogues[kind] ?? ['RuleProblemCode'];
 
         expect(getValues('RuleProblemKind')).toContain(kind);
         expect(catalogues.flatMap(getValues)).toContain(code);
@@ -76,7 +78,7 @@ describe('names of the problems of a rule', () => {
         expect((context.issues ?? []).map(({ messageId }) => messageId)).toEqual([message]);
     });
 
-    it('has an example of the codes without a counterpart in 5.x', () => {
+    it('has an example of every code that needs one', () => {
         expect(PROBLEM_CASES.map(({ code }) => code)).toEqual(expect.arrayContaining(CODES_WITH_EXAMPLE));
     });
 

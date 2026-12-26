@@ -316,6 +316,8 @@ fixes or reintroduces its defect.
 | `state/capacity.test.ts` | Small capacities against the default ones, with and without growth. |
 | `state/reuse.test.ts` | Order of the inputs, poisoning inputs and re-entrancy with a reused parser. |
 | `memory/retention.test.ts` | Weak references and independent heap snapshots of retained text. |
+| `equivalence/dialects.test.ts` | Results that depend on the accepted dialects, and those that do not. |
+| `equivalence/list-errors.test.ts` | Error ranges of the rules of a list against those of single rules. |
 | `equivalence/structural.test.ts` | Complete cosmetic cursor and materialization checks. |
 | `equivalence/list.test.ts` | A list against its lines parsed alone, with every line break and a byte order mark. |
 | `converter/consistency.test.ts` | Converter: target, invariant, idempotence, adapter, list, and no-op checks. |

@@ -186,7 +186,7 @@ export interface BundleScenario {
  * Creates a limit that can only become smaller.
  *
  * @param rollup Minified size and gzip size with Rollup.
- * @param esbuild Minified size and gzip size with esbuild.
+ * @param esbuild Minified size and gzip size with esbuild. Optional, no limit by default.
  *
  * @returns Budget.
  */
@@ -198,7 +198,7 @@ function fixed(rollup: Budget['rollup'], esbuild: Budget['esbuild'] = null): Bud
  * Creates an estimated limit.
  *
  * @param rollup Minified size and gzip size with Rollup.
- * @param esbuild Minified size and gzip size with esbuild.
+ * @param esbuild Minified size and gzip size with esbuild. Optional, no limit by default.
  *
  * @returns Budget.
  */
