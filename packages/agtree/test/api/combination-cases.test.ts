@@ -1,0 +1,62 @@
+import { describe, expect, it } from 'vitest';
+
+import { modifiersCompatibilityTable } from '../../src/compatibility-tables/modifiers';
+import { Platform } from '../../src/compatibility-tables/platform';
+import { RULE_VALIDATION_MESSAGE } from '../../src/validator/constants';
+import { type ValidationPlatform } from '../cases/_schema';
+
+import { COMBINATION_CASES, CombinationVerdict, REPEATED_DOMAIN_CASES } from './combination-cases';
+import { ContractFile } from './contract-entries';
+import { ContractModel } from './contract-model';
+import { validateText } from './validator-v5';
+
+/**
+ * Gives the verdict of the compatibility tables of 5.x.
+ *
+ * @param modifiers Names of the modifiers, with the `~` of a negated one.
+ * @param product Name of the product.
+ *
+ * @returns Verdict about the modifiers.
+ */
+function getVerdict(modifiers: readonly string[], product: ValidationPlatform): CombinationVerdict {
+    const platform = Platform[product];
+
+    for (const modifier of modifiers) {
+        const others = modifiers.filter((other) => other !== modifier);
+
+        if (modifiersCompatibilityTable.findConflicts(modifier, others, platform).length > 0) {
+            return modifiersCompatibilityTable.query(modifier, platform)?.inverseConflicts
+                ? CombinationVerdict.OnlyWith
+                : CombinationVerdict.Conflict;
+        }
+    }
+
+    return CombinationVerdict.Ok;
+}
+
+describe('combinations with a negated modifier', () => {
+    const model = ContractModel.load();
+
+    it('uses the values and the products of the contract', () => {
+        const verdicts = [...model.getValueSet(ContractFile.Vocabulary, 'CombinationCheck').values()];
+        const products = [...model.getValueSet(ContractFile.Vocabulary, 'ProductCode').keys()];
+
+        expect(verdicts).toEqual(expect.arrayContaining(Object.values(CombinationVerdict)));
+        expect(products).toEqual(expect.arrayContaining(COMBINATION_CASES.map(({ product }) => product)));
+    });
+
+    it.each(COMBINATION_CASES)('$product: $modifiers gives $verdict', ({ product, modifiers, verdict }) => {
+        expect(getVerdict(modifiers, product)).toBe(verdict);
+        expect(getVerdict([...modifiers].reverse(), product)).toBe(verdict);
+    });
+});
+
+describe('two $domain lists in a rule', () => {
+    it.each(REPEATED_DOMAIN_CASES)('$product: $rule gives $validation', ({ product, rule, validation }) => {
+        const messages = validateText(rule, product).map(({ message }) => message);
+
+        expect(messages).toEqual(validation === CombinationVerdict.Ok
+            ? []
+            : [`${RULE_VALIDATION_MESSAGE.REPEATED_MODIFIER}: 'domain'`]);
+    });
+});
