@@ -7,7 +7,7 @@ import { Platform } from '../../src/compatibility-tables/platform';
 import { scriptletsCompatibilityTable } from '../../src/compatibility-tables/scriptlets';
 import { ValidationContext } from '../../src/compatibility-tables/validators/types';
 
-import { ContractFile } from './contract-entries';
+import { ContractEntry } from './contract-entries';
 import { ContractModel } from './contract-model';
 import {
     ACCEPTED_CONDITIONS,
@@ -32,7 +32,7 @@ const CODES_WITH_EXAMPLE = [
 
 describe('names of the problems of a rule', () => {
     const model = ContractModel.load();
-    const getValues = (name: string) => [...model.getValueSet(ContractFile.Root, name).values()];
+    const getValues = (name: string) => [...model.getValueSet(ContractEntry.Root, name).values()];
 
     it.each([
         ...Object.values(PROBLEM_NAMES),

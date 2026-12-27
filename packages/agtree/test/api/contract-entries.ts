@@ -24,27 +24,61 @@ export enum ContractEntry {
 }
 
 /**
- * Contract files, relative to the package directory.
+ * Files of the entries that have one in `contract/`, relative to the package directory.
  */
-export enum ContractFile {
-    Root = 'contract/index.d.ts',
-    Cursor = 'contract/cursor.d.ts',
-    Vocabulary = 'contract/vocabulary.d.ts',
-    Values = 'contract/values.d.ts',
-    Css = 'contract/css.d.ts',
-    Converter = 'contract/converter.d.ts',
-}
+export const CONTRACT_FILES: Readonly<Partial<Record<ContractEntry, string>>> = {
+    [ContractEntry.Root]: 'contract/index.d.ts',
+    [ContractEntry.Cursor]: 'contract/cursor.d.ts',
+    [ContractEntry.Vocabulary]: 'contract/vocabulary.d.ts',
+    [ContractEntry.Values]: 'contract/values.d.ts',
+    [ContractEntry.Css]: 'contract/css.d.ts',
+    [ContractEntry.Converter]: 'contract/converter.d.ts',
+};
 
 /**
- * Contract file of every entry that has one.
+ * Names that the root entry exports from the file of another entry, as in its export list. A name with `type` is no
+ * value there, even if the other entry has a value with this name.
  */
-export const CONTRACT_FILES: Readonly<Partial<Record<ContractEntry, ContractFile>>> = {
-    [ContractEntry.Root]: ContractFile.Root,
-    [ContractEntry.Cursor]: ContractFile.Cursor,
-    [ContractEntry.Vocabulary]: ContractFile.Vocabulary,
-    [ContractEntry.Values]: ContractFile.Values,
-    [ContractEntry.Css]: ContractFile.Css,
-    [ContractEntry.Converter]: ContractFile.Converter,
+export const ROOT_REEXPORTS: Readonly<Partial<Record<ContractEntry, readonly string[]>>> = {
+    [ContractEntry.Vocabulary]: [
+        'CombinationCheck',
+        'ModifierCheck',
+        'ProductCode',
+        'ProductGroup',
+        'productGroups',
+        'productNames',
+    ],
+    [ContractEntry.Css]: [
+        'CssDialect',
+        'parseCssDeclarationList',
+        'parseCssSelectorList',
+        'type CssAttributeSelectorOperatorValue',
+        'type CssFragmentOptions',
+        'type CssSelectorCombinatorValue',
+        'type CssSelectorListOptions',
+        'type CssTokenLimit',
+    ],
+    [ContractEntry.Converter]: [
+        'ConversionDiagnosticCode',
+        'ConversionStatus',
+        'ConversionTarget',
+        'convertFilterList',
+        'convertRule',
+        'convertRuleText',
+        'getConversionMessage',
+        'getConvertedForms',
+        'getConverterFingerprint',
+        'getModifierAliases',
+        'listConversionToText',
+        'parseConversionSourceMap',
+        'type ConversionDiagnostic',
+        'type ListConversion',
+        'type ListConversionOptions',
+        'type RuleNodeConversion',
+        'type RuleTextConversion',
+        'type RuleTextDiagnostic',
+        'type StoredConversionSourceMap',
+    ],
 };
 
 /**
@@ -96,6 +130,7 @@ export const ROOT_SLICES: Readonly<Partial<Record<ContractEntry, readonly string
         'PositionProvider',
         'QuoteUtils',
         'RegExpUtils',
+        'SPECIAL_PSEUDO_CLASS_NAMES',
         'collectRegexValueRegions',
         'getCssInjectionMarkers',
         'hasNativeCssPseudoClass',
@@ -114,6 +149,19 @@ export const ROOT_SLICES: Readonly<Partial<Record<ContractEntry, readonly string
 };
 
 /**
- * Entry points of 5.x that 6.0.0 does not have.
+ * Entry points before 6.0.0. The list is fixed, because `package.json` gets the entries of 6.0.0.
+ */
+export const OLD_ENTRIES: readonly string[] = [
+    '.',
+    './compat',
+    './converter',
+    './generator',
+    './parser',
+    './utils',
+    './walker',
+];
+
+/**
+ * Those of the {@link OLD_ENTRIES} that 6.0.0 does not have.
  */
 export const REMOVED_ENTRIES: readonly string[] = ['./compat', './parser'];

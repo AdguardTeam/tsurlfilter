@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { ContractFile } from './contract-entries';
+import { CONTRACT_FILES, type ContractEntry } from './contract-entries';
 import { ContractModel } from './contract-model';
 import { REPLACED_SYMBOLS } from './contract-replacements';
 
 describe('symbols that 6.0.0 replaces', () => {
-    const contractNames = new Set(Object.values(ContractFile).flatMap((file) => (
-        [...ContractModel.load().getExports(file).keys()]
+    const contractNames = new Set(Object.keys(CONTRACT_FILES).flatMap((entry) => (
+        [...ContractModel.load().getExports(entry as ContractEntry).keys()]
     )));
 
     it('lists every symbol once, in order', () => {

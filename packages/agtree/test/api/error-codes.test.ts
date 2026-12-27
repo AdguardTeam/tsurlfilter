@@ -17,7 +17,7 @@ import {
     parseSelectorFragment,
 } from '../helpers/parse';
 
-import { ContractFile } from './contract-entries';
+import { ContractEntry } from './contract-entries';
 import { ContractModel } from './contract-model';
 import {
     ERROR_CODES,
@@ -78,7 +78,7 @@ function matchesPattern(message: string, pattern: string): boolean {
 
 describe('catalog of error codes', () => {
     it('has the codes of the contract', () => {
-        const codes = [...ContractModel.load().getValueSet(ContractFile.Root, 'SyntaxErrorCode').values()];
+        const codes = [...ContractModel.load().getValueSet(ContractEntry.Root, 'SyntaxErrorCode').values()];
 
         expect(Object.keys(ERROR_CODES).sort()).toEqual(codes.sort());
     });

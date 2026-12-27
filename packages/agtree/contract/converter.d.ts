@@ -63,7 +63,7 @@ export interface RuleConversion {
     get(k: number): RuleCursor;
     /** All forms, each followed by LF. Empty unless the rule was converted. */
     readonly text: string;
-    /** For `Unchanged` it is set only when the rule was kept because of a limit. */
+    /** `null` for `Converted`, and for `Unchanged` unless the rule was kept because of a limit. */
     readonly diagnosticCode: ConversionDiagnosticCode | null;
     /** Relative to the first character of the rule. The value -1 stands for the whole rule. */
     readonly diagnosticStart: number;
@@ -98,7 +98,10 @@ export interface ConversionDiagnostic {
     readonly end: number;
 }
 
-/** Outcome for a list, as plain data that can be cloned and stored. */
+/**
+ * Outcome for a list, as plain data. `structuredClone` keeps it, and so do storages that work in the same way, such as
+ * IndexedDB. `JSON` does not, because it writes an `Int32Array` as an object with the keys `0`, `1`, ….
+ */
 export interface ListConversion {
     readonly format: 2;
     readonly target: ConversionTarget;
@@ -152,16 +155,27 @@ export interface RuleTextDiagnostic {
 /** Outcome for the text of a rule. */
 export interface RuleTextConversion {
     readonly status: ConversionStatus;
-    /** The trimmed text for `Unchanged`. */
+    /**
+     * The rules that replace the text. `Unchanged` has one, the trimmed text. `Converted` and `Lossy` have at least
+     * one, always in the same order for the same rule. `Unsupported` and `Invalid` have none.
+     */
     readonly forms: readonly string[];
+    /**
+     * `null` for `Converted`, and for `Unchanged` unless the rule was kept because of a limit. Every other status has
+     * one.
+     */
     readonly diagnostic: RuleTextDiagnostic | null;
 }
 
 /** Outcome for the node of a rule. */
 export interface RuleNodeConversion {
     readonly status: ConversionStatus;
-    /** The input node for `Unchanged`, empty for `Unsupported` and `Invalid`. */
+    /**
+     * The nodes of {@link RuleTextConversion.forms}, with the same number and order. For `Unchanged` it is the input
+     * node itself.
+     */
     readonly result: readonly AnyRule[];
+    /** The same as {@link RuleTextConversion.diagnostic}. */
     readonly diagnostic: RuleTextDiagnostic | null;
 }
 
@@ -197,11 +211,27 @@ export function getConverterFingerprint(): string;
 /** English text for a code. */
 export function getConversionMessage(code: ConversionDiagnosticCode): string;
 
+/**
+ * Names of the modifiers that the conversion to AdGuard syntax writes as `name`, for example `inline-font` and
+ * `inline-script` for `csp`, or `1p`, `3p` and `first-party` for `third-party`. So this includes modifiers that are no
+ * aliases in the compatibility tables. The array is empty if there are none.
+ */
+export function getModifierAliases(name: string): readonly string[];
+
 /** Result of {@link parseConversionSourceMap}. */
 export interface StoredConversionSourceMap {
+    /** Text of every line that was converted, in the order of the list. */
     readonly originals: readonly string[];
+    /**
+     * Origin of every line that the conversion wrote. The key is the offset of its first character in the converted
+     * list, from 0. The value is the index of the original line in `originals`, from 0. The forms of one line have the
+     * same value. Lines that were not converted have no key.
+     */
     readonly conversions: Readonly<Record<number, number>>;
 }
 
-/** Reads conversion data that version 5 stored. Other data is a `TypeError`. Only version 6 has this function. */
+/**
+ * Reads conversion data that version 5 stored. Other data is a `TypeError`, also a key of `conversions` that is no
+ * offset and a value that is no index of `originals`. Only version 6 has this function.
+ */
 export function parseConversionSourceMap(value: unknown): StoredConversionSourceMap;

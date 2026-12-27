@@ -6,7 +6,7 @@ import { RULE_VALIDATION_MESSAGE } from '../../src/validator/constants';
 import { type ValidationPlatform } from '../cases/_schema';
 
 import { COMBINATION_CASES, CombinationVerdict, REPEATED_DOMAIN_CASES } from './combination-cases';
-import { ContractFile } from './contract-entries';
+import { ContractEntry } from './contract-entries';
 import { ContractModel } from './contract-model';
 import { validateText } from './validator-v5';
 
@@ -38,8 +38,8 @@ describe('combinations with a negated modifier', () => {
     const model = ContractModel.load();
 
     it('uses the values and the products of the contract', () => {
-        const verdicts = [...model.getValueSet(ContractFile.Vocabulary, 'CombinationCheck').values()];
-        const products = [...model.getValueSet(ContractFile.Vocabulary, 'ProductCode').keys()];
+        const verdicts = [...model.getValueSet(ContractEntry.Vocabulary, 'CombinationCheck').values()];
+        const products = [...model.getValueSet(ContractEntry.Vocabulary, 'ProductCode').keys()];
 
         expect(verdicts).toEqual(expect.arrayContaining(Object.values(CombinationVerdict)));
         expect(products).toEqual(expect.arrayContaining(COMBINATION_CASES.map(({ product }) => product)));

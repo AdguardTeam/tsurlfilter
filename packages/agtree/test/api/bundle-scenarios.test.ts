@@ -12,11 +12,10 @@ import { ContractModel } from './contract-model';
  * @returns Names.
  */
 function getValues(entry: ContractEntry): string[] {
-    const file = CONTRACT_FILES[entry];
-    if (!file) {
+    if (!CONTRACT_FILES[entry]) {
         return [...ROOT_SLICES[entry] ?? []];
     }
-    return [...ContractModel.load().getExports(file)].filter(([, { isValue }]) => isValue).map(([name]) => name);
+    return [...ContractModel.load().getExports(entry)].filter(([, { isValue }]) => isValue).map(([name]) => name);
 }
 
 describe('bundle scenarios', () => {

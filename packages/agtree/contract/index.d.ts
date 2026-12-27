@@ -5,16 +5,21 @@
  * Nothing here is implemented or exported yet. The declarations are the acceptance criteria of the issues that
  * implement them. `test/api/contract-entries.ts` says which name belongs to which entry.
  *
- * Rules that hold for every declaration of the contract:
+ * Rules of all files of the contract:
  *
- * - Offsets are UTF-16 code units and index the exact string that was passed in.
- * - A wrong argument is a `TypeError`, or a `RangeError` for a number that is out of range. Wrong input text is an
- *   {@link AdblockSyntaxError}, a limit that was exceeded a {@link ParserLimitError}.
+ * - Offsets are UTF-16 code units. They index the exact string that was passed in, unless a comment says otherwise.
+ * - A wrong argument is a `TypeError`, or a `RangeError` for a number that is out of range.
  * - Value sets are plain objects with a union type of the same name. A minor release may add members, so a consumer
  *   keeps a default branch.
+ *
+ * Rules of the functions and methods that parse text into nodes:
+ *
+ * - Wrong text is an {@link AdblockSyntaxError}, a limit that was exceeded a {@link ParserLimitError}.
  * - A strict function throws the first error. A tolerant one returns an {@link InvalidRule} or a {@link CssInvalid}
- *   instead.
+ *   instead. The tolerant functions of `./css` still throw a {@link ParserLimitError}.
  * - The result of a call does not depend on earlier calls.
+ *
+ * Cursors, scanners, readers and the converter follow other rules. The comments in their files describe them.
  */
 
 import { type CssAttributeSelectorOperatorValue, type CssSelectorCombinatorValue } from './css';
@@ -31,9 +36,9 @@ export {
     parseCssSelectorList,
     type CssAttributeSelectorOperatorValue,
     type CssFragmentOptions,
-    type CssLimits,
     type CssSelectorCombinatorValue,
     type CssSelectorListOptions,
+    type CssTokenLimit,
 } from './css';
 export {
     CombinationCheck, ModifierCheck, ProductCode, ProductGroup, productGroups, productNames,
@@ -48,6 +53,7 @@ export {
     getConversionMessage,
     getConvertedForms,
     getConverterFingerprint,
+    getModifierAliases,
     listConversionToText,
     parseConversionSourceMap,
     type ConversionDiagnostic,
@@ -81,6 +87,9 @@ export const AGTREE_BUILD_ID: string;
  * deep-frozen tree. The node interfaces themselves stay mutable.
  */
 export type DeepReadonly<T> = T extends object ? { readonly [K in keyof T]: DeepReadonly<T[K]> } : T;
+
+/** The opposite of {@link DeepReadonly}: the type of a copy of a readonly node. */
+export type DeepMutable<T> = T extends object ? { -readonly [K in keyof T]: DeepMutable<T[K]> } : T;
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Value sets
@@ -436,25 +445,32 @@ export class ParserLimitError extends AGTreeError {
     readonly actual: number;
 }
 
-/** A syntax error as plain data, on a node. */
-export interface SyntaxErrorInfo {
-    code: SyntaxErrorCode;
+/** Common fields of the errors on nodes, which are plain data. */
+export interface ErrorInfoBase<C extends string> {
+    code: C;
     message: string;
+    /** First offset of the problem. */
     start: number;
+    /** Offset after the problem. */
     end: number;
 }
 
-/**
- * The reason why a rule is invalid, as plain data. `start` and `end` cover only the problem, not the whole rule. They
- * index the text that was passed in, so for a rule in a list they index the list: in `||a.com^`, LF, `||example.com^$~`
- * the range is 24 to 25.
- */
-export interface RuleErrorInfo {
-    code: SyntaxErrorCode | 'LimitExceeded';
-    message: string;
-    start: number;
-    end: number;
+/** An {@link AdblockSyntaxError} as plain data. */
+export interface SyntaxErrorInfo extends ErrorInfoBase<SyntaxErrorCode> {}
+
+/** A {@link ParserLimitError} as plain data, with the same fields. */
+export interface LimitErrorInfo extends ErrorInfoBase<'LimitExceeded'> {
+    limit: LimitName;
+    max: number;
+    actual: number;
 }
+
+/**
+ * The reason why a rule is invalid. `start` and `end` cover only the problem, not the whole rule. They index the text
+ * that was passed in, so for a rule in a list they index the list: in `||a.com^`, LF, `||example.com^$~` the range is
+ * 24 to 25.
+ */
+export type RuleErrorInfo = SyntaxErrorInfo | LimitErrorInfo;
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Nodes: common parts
@@ -676,15 +692,19 @@ export interface JsInjectionRule extends CosmeticRuleBase {
     body: Value;
 }
 
+/**
+ * Selector list of a cosmetic rule.
+ *
+ * With operators of uBlock Origin, `Raw.value` is the selector without them, but the range covers the text with them,
+ * for a parsed list too. So this range is no selector: to parse it, use `value` or `components.selectors`. The nodes
+ * inside a parsed list have exact positions.
+ */
+export type RuleSelectorList = Raw<'CssSelectorList'> | CssSelectorList | CssInvalid;
+
 /** Body of an element hiding rule. */
 export interface ElementHidingRuleBody extends Node {
     type: 'ElementHidingRuleBody';
-    /**
-     * With operators of uBlock Origin, `Raw.value` is the selector without them, but the range covers the text with
-     * them, for a parsed list too. So this range is no selector: to parse it, use `value` or `components.selectors`.
-     * The nodes inside a parsed list have exact positions.
-     */
-    selectorList: Raw<'CssSelectorList'> | CssSelectorList | CssInvalid;
+    selectorList: RuleSelectorList;
 }
 
 /** Body of a CSS injection rule. */
@@ -700,8 +720,7 @@ export interface CssInjectionRuleBody extends Node {
      * for the default place. It has no effect in a rule that is written with `@media`.
      */
     mediaQueryPlace: OperatorPlace | null;
-    /** The same rules as for {@link ElementHidingRuleBody.selectorList}. */
-    selectorList: Raw<'CssSelectorList'> | CssSelectorList | CssInvalid;
+    selectorList: RuleSelectorList;
     /** `null` only for `:remove()`. `getCssInjectionMarkers` reads `{ remove: true; }` from the text. */
     declarationList: Raw<'CssDeclarationList'> | CssDeclarationList | CssInvalid | null;
 }
@@ -905,46 +924,47 @@ export interface Domain extends Node {
     exception: boolean;
 }
 
-/** Value of `$app`. */
-export interface AppList extends Node {
-    type: 'AppList';
+/** Common fields of the items of `$app`, `$method` and `$stealth`. The location of an item includes the `~`. */
+export interface ListItemBase extends Node {
+    /** Without the `~`. */
+    value: string;
+    exception: boolean;
+}
+
+/** Common fields of the values of `$app`, `$method` and `$stealth`. */
+export interface ListBase<T extends ListItemBase> extends Node {
     separator: '|';
-    children: App[];
+    children: T[];
+}
+
+/** Value of `$app`. */
+export interface AppList extends ListBase<App> {
+    type: 'AppList';
 }
 
 /** One app. */
-export interface App extends Node {
+export interface App extends ListItemBase {
     type: 'App';
-    value: string;
-    exception: boolean;
 }
 
 /** Value of `$method`. */
-export interface MethodList extends Node {
+export interface MethodList extends ListBase<Method> {
     type: 'MethodList';
-    separator: '|';
-    children: Method[];
 }
 
 /** One request method. */
-export interface Method extends Node {
+export interface Method extends ListItemBase {
     type: 'Method';
-    value: string;
-    exception: boolean;
 }
 
 /** Value of `$stealth`. */
-export interface StealthOptionList extends Node {
+export interface StealthOptionList extends ListBase<StealthOption> {
     type: 'StealthOptionList';
-    separator: '|';
-    children: StealthOption[];
 }
 
 /** One option of `$stealth`. */
-export interface StealthOption extends Node {
+export interface StealthOption extends ListItemBase {
     type: 'StealthOption';
-    value: string;
-    exception: boolean;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -1023,8 +1043,7 @@ export type NetworkPatternPart =
  * - at-rule: name, prelude, block or `;`
  * - invalid text: the text, and `;` inside a block.
  *
- * The generator writes a comment whose gap is too large at the end, and throws a `TypeError` for a comment that
- * contains the closing mark.
+ * The generator writes a comment whose gap is too large at the end.
  */
 export interface CssComment extends Node {
     type: 'CssComment';
@@ -1081,9 +1100,9 @@ export interface CssAttributeSelector extends Node {
     flag: Value | null;
 }
 
-/** `:name` or `:name(argument)`. `:before` with one colon is a pseudo-class, so that it is written back unchanged. */
-export interface CssPseudoClassSelector extends Node {
-    type: 'CssPseudoClassSelector';
+/** Common fields of pseudo-classes and pseudo-elements. */
+export interface CssPseudoSelectorBase extends Node {
+    /** Without the colons. */
     name: Value;
     /**
      * `null` without parentheses, `''` for `()`. The text has no CSS whitespace at its ends, except for `:contains()`,
@@ -1094,12 +1113,14 @@ export interface CssPseudoClassSelector extends Node {
     argument: Value | null;
 }
 
+/** `:name` or `:name(argument)`. `:before` with one colon is a pseudo-class, so that it is written back unchanged. */
+export interface CssPseudoClassSelector extends CssPseudoSelectorBase {
+    type: 'CssPseudoClassSelector';
+}
+
 /** `::name` or `::name(argument)`. */
-export interface CssPseudoElementSelector extends Node {
+export interface CssPseudoElementSelector extends CssPseudoSelectorBase {
     type: 'CssPseudoElementSelector';
-    name: Value;
-    /** The same rules as for {@link CssPseudoClassSelector.argument}. */
-    argument: Value | null;
 }
 
 /** Any part of a compound selector. */
@@ -1111,7 +1132,7 @@ export type CssSimpleSelector =
     | CssPseudoClassSelector
     | CssPseudoElementSelector;
 
-/** Declarations. This is the only form that the body of a filter rule can have. */
+/** Declarations without nested rules, which only a {@link CssBlock} can have. A filter rule never has such a block. */
 export interface CssDeclarationList extends Node {
     type: 'CssDeclarationList';
     children: CssDeclaration[];
@@ -1128,22 +1149,22 @@ export interface CssDeclaration extends Node {
     important: boolean;
 }
 
-/** A stylesheet, only from `./css`. */
-export interface CssStylesheet extends Node {
-    type: 'CssStylesheet';
+/** Common fields of the nodes that hold rules and declarations. Only `./css` returns them. */
+export interface CssItemListBase extends Node {
     children: CssItem[];
     comments: CssComment[];
     /** Set when the end of the text cut off this node, not one inside it. */
     error: SyntaxErrorInfo | null;
 }
 
-/** The contents of a block of a stylesheet, only from `./css`. */
-export interface CssBlock extends Node {
+/** A stylesheet. */
+export interface CssStylesheet extends CssItemListBase {
+    type: 'CssStylesheet';
+}
+
+/** The contents of a block of a stylesheet. */
+export interface CssBlock extends CssItemListBase {
     type: 'CssBlock';
-    children: CssItem[];
-    comments: CssComment[];
-    /** Set when the end of the text cut off this node, not one inside it. */
-    error: SyntaxErrorInfo | null;
 }
 
 /** A rule of a stylesheet. Its prelude is text, because only the caller knows whether it is a selector. */
@@ -1277,7 +1298,7 @@ export interface ParserLimits {
     maxTokens?: number;
     /** Modifiers of one rule. Cap 65,536. */
     maxModifiers?: number;
-    /** Domains of one list. Cap 65,536. */
+    /** Domains of one list, and items of one value of `$app`, `$method` or `$stealth`. Cap 65,536. */
     maxDomains?: number;
     /** Arguments of the scriptlet calls of one rule. Cap 32,768. */
     maxScriptletArguments?: number;
@@ -1308,7 +1329,7 @@ export class RuleParser {
      * Returns an {@link InvalidRule} with the same code and range where {@link RuleParser.parse} throws. For damaged
      * CSS it returns the rule with a {@link CssInvalid} instead.
      */
-    parseTolerant(source: string, options?: ParseOptions): Rule | InvalidRule;
+    parseTolerant(source: string, options?: ParseOptions): AnyRule;
 
     /** Drops the reference to the source and shrinks the buffers. The parser can be used again. */
     release(): void;
@@ -1364,12 +1385,13 @@ export function parseCommentRule(source: string, options?: CommentRuleOptions): 
 // them.
 //
 // Given the range of a node of a parsed rule, a function returns an equal node. Given the range of a `Raw`, it returns
-// the node of its kind. There are three exceptions:
+// the node of its kind. There are four exceptions:
+// - The body of an HTML filtering rule: only `components.html` gives an `HtmlFilteringRuleBody`.
 // - The selector list of a rule with operators of uBlock Origin, because its range contains the operators.
 // - The last raw argument in the body of an HTML filtering rule can have unbalanced brackets. `parseCssSelectorList`
 //   refuses them.
-// - A rule keeps a list value as `Raw` without a check, so `$domain=a.com||b.com` is an error only here and in
-//   `validateRule`.
+// - A rule keeps a list value as `Raw` without a check. So `$domain=a.com||b.com` is a valid rule for the parser, but
+//   `parseDomainList` throws `EmptyListItem`, and `validateModifier` and `validateRule` give `InvalidValue`.
 //
 // An empty range gives an empty list from `parseDomainList` and `parseCssDeclarationList`, and an empty pattern from
 // `parseNetworkPattern`. The others throw, with an empty range at `start`: `EmptyModifier` for a modifier and a
@@ -1436,6 +1458,17 @@ export function parseNetworkPattern(source: string, options?: FragmentOptions): 
 // Generating, also `./generator`
 //
 // A node that contradicts itself is a `TypeError`, for example `exception: true` with the separator `##`.
+//
+// The functions write every text as it is. They escape nothing, because the nodes hold escaped text. These texts are a
+// `TypeError`, because the result would be another rule or more than one:
+// - A line break in a rule, also in the `text` of its `raws`. Only the `raw` of an `InvalidRule` can have one, in
+//   `generateRule`.
+// - Text in quotes that ends before its closing quote or after it: `a'b` in single quotes, or a `\` at the end.
+//   `QuoteUtils` can escape such a text.
+// - The closing mark in the text of a `CssComment`.
+//
+// No other text is checked. For example, the consumer has to escape a `,` in the value of a modifier, else another
+// modifier starts there. A consumer that is not sure can parse the result again.
 // ---------------------------------------------------------------------------------------------------------------------
 
 /** Options of {@link generateFilterList}. */
@@ -1511,10 +1544,13 @@ export const RuleProblemSeverity: {
 };
 export type RuleProblemSeverity = typeof RuleProblemSeverity[keyof typeof RuleProblemSeverity];
 
-/** Codes of the problems of a whole rule. The field `code` of {@link RuleProblem} says which kinds have other codes. */
+/** Codes for all problems that no {@link ModifierCheck}, {@link CombinationCheck} or {@link SyntaxErrorCode} names. */
 export const RuleProblemCode: {
     readonly SyntaxNotSupported: 'SyntaxNotSupported';
-    /** Kind `ScriptletName`: no product knows the name, or it is empty. */
+    /**
+     * Kind `ScriptletName`: no product knows the name, or it is empty in a blocking rule. The exceptions
+     * `#@%#//scriptlet()` and `#@%#//scriptlet('')` need no name.
+     */
     readonly UnknownScriptlet: 'UnknownScriptlet';
     /** Kind `ScriptletName`: only other products know the name. */
     readonly ScriptletNotSupported: 'ScriptletNotSupported';
@@ -1584,20 +1620,41 @@ export const RuleProblemCode: {
 };
 export type RuleProblemCode = typeof RuleProblemCode[keyof typeof RuleProblemCode];
 
-/** One problem of a rule. */
-export interface RuleProblem {
-    readonly kind: RuleProblemKind;
+/** Common fields of the problems. */
+export interface RuleProblemBase {
     readonly severity: RuleProblemSeverity;
-    /**
-     * A {@link ModifierCheck} for `Modifier`, a {@link CombinationCheck} or `MissingModifier` for `Combination`, a
-     * {@link SyntaxErrorCode} for `Css`, and a {@link RuleProblemCode} for every other kind.
-     */
-    readonly code: ModifierCheck | CombinationCheck | SyntaxErrorCode | RuleProblemCode;
     /** Its range is that of the problem. For a {@link CssInvalid} it is the range of `error`. */
     readonly node: DeepReadonly<AnyNode>;
-    /** The second modifier of a `Combination`, `null` for `MissingModifier` and every other kind. */
+    /** The second modifier of a {@link CombinationProblem}, `null` for `MissingModifier` and every other problem. */
     readonly related: DeepReadonly<AnyNode> | null;
 }
+
+/** A problem of one modifier, with a verdict of {@link validateModifier}. */
+export interface ModifierProblem extends RuleProblemBase {
+    readonly kind: 'Modifier';
+    readonly code: Exclude<ModifierCheck, 'Ok'>;
+}
+
+/** A problem of the modifiers together. */
+export interface CombinationProblem extends RuleProblemBase {
+    readonly kind: 'Combination';
+    readonly code: Exclude<CombinationCheck, 'Ok'> | 'MissingModifier';
+}
+
+/** Damaged CSS. */
+export interface CssProblem extends RuleProblemBase {
+    readonly kind: 'Css';
+    readonly code: SyntaxErrorCode;
+}
+
+/** Every other problem. */
+export interface OtherRuleProblem extends RuleProblemBase {
+    readonly kind: Exclude<RuleProblemKind, 'Modifier' | 'Combination' | 'Css'>;
+    readonly code: Exclude<RuleProblemCode, 'MissingModifier'>;
+}
+
+/** One problem of a rule. `kind` selects the set of codes. */
+export type RuleProblem = ModifierProblem | CombinationProblem | CssProblem | OtherRuleProblem;
 
 /**
  * Checks one modifier and its value. `Ok` and `Deprecated` mean that the product supports it. The name is compared as
@@ -1653,22 +1710,19 @@ export type WalkAction = typeof WalkAction[keyof typeof WalkAction];
  * @param index Index in that field, `null` when the field is no list.
  * @param context The `context` of the options.
  */
-export type WalkVisitor<N, C = undefined> = (
+export type WalkCallback<N, C, R> = (
     node: N,
     parent: N | null,
     key: string | null,
     index: number | null,
     context: C,
-) => WalkAction | void;
+) => R;
 
-/** Test for the `find` functions, called with the arguments of a {@link WalkVisitor}. */
-export type WalkPredicate<N, C = undefined> = (
-    node: N,
-    parent: N | null,
-    key: string | null,
-    index: number | null,
-    context: C,
-) => boolean;
+/** Function that {@link walk} calls. */
+export type WalkVisitor<N, C = undefined> = WalkCallback<N, C, WalkAction | void>;
+
+/** Test for the `find` functions. */
+export type WalkPredicate<N, C = undefined> = WalkCallback<N, C, boolean>;
 
 /** Options of {@link walk}. `context` is required unless its type is `undefined`. */
 export type WalkOptions<N, C = undefined> = {
@@ -1723,16 +1777,14 @@ export function findAll(
 /** Fields that {@link walk} visits, in its order: `children` before `comments`. */
 export const childKeys: { readonly [T in NodeType]: readonly string[] };
 
-/** Copies a node with everything below it, including locations and `raws`. */
-export function cloneNode<T extends AnyNode>(node: T): T;
-export function cloneNode(node: DeepReadonly<AnyNode>): AnyNode;
+/** Copies a node with everything below it, including locations and `raws`. The copy of a readonly node is mutable. */
+export function cloneNode<T extends DeepReadonly<AnyNode>>(node: T): DeepMutable<T>;
 
 /**
  * Copies a tree like {@link cloneNode}, with new strings that are no slices of the source text. A slice can keep a
  * whole filter list in memory. The input does not change.
  */
-export function detachNode<T extends AnyNode>(node: T): T;
-export function detachNode(node: DeepReadonly<AnyNode>): AnyNode;
+export function detachNode<T extends DeepReadonly<AnyNode>>(node: T): DeepMutable<T>;
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Utilities, also `./utils`
@@ -1779,6 +1831,13 @@ export const NATIVE_CSS_PSEUDO_CLASSES: ReadonlySet<string>;
 /** Whether the selector contains a pseudo-class of {@link NATIVE_CSS_PSEUDO_CLASSES}. */
 export function hasNativeCssPseudoClass(selector: string): boolean;
 
+/**
+ * Pseudo-classes of HTML filtering rules that search in the content of an element. Their argument is raw text, as for
+ * all names of `isExtendedCssPseudoClass` in `./vocabulary`, but that function is `true` for more names. A minor
+ * release may add names.
+ */
+export const SPECIAL_PSEUDO_CLASS_NAMES: readonly ('contains' | '-abp-contains' | 'has-text')[];
+
 /** Start of a pattern that matches a domain and its subdomains. */
 export const ADBLOCK_URL_START: '||';
 
@@ -1791,66 +1850,130 @@ export const ADBLOCK_URL_SEPARATOR: '^';
 /** Regular expression source for {@link ADBLOCK_URL_SEPARATOR}. */
 export const ADBLOCK_URL_SEPARATOR_REGEX: string;
 
-/** Functions for quoted text. */
+/** Functions for text in quotes. A quote is escaped if an odd number of backslashes stands before it. */
 export class QuoteUtils {
+    /** Adds a backslash before every `char` that is not escaped. */
     static escapeUnescapedOccurrences(text: string, char: string): string;
 
+    /** Removes the backslash before every escaped `char`. */
     static unescapeSingleEscapedOccurrences(text: string, char: string): string;
 
+    /** Type of the quotes around the text, `none` unless the same quote stands at both ends. */
     static getStringQuoteType(text: string): QuoteType;
 
+    /**
+     * Changes the quotes around the text. The escapes follow the new type: `"a'b"` becomes `'a\'b'`. With `none`, the
+     * quotes of the old type stay escaped in the text.
+     */
     static setStringQuoteType(text: string, quoteType: QuoteType): string;
 
+    /**
+     * Puts the text in quotes and escapes the quotes of this type in it. Quotes at its ends are text too: `'a'` becomes
+     * `'\'a\''`. A text with an odd number of backslashes at its end cannot stand in quotes, because the last one
+     * escapes the closing quote.
+     */
     static quoteAndEscape(text: string, quoteType: QuoteType): string;
 
+    /** Removes the quotes around the text. Escapes stay. */
     static removeQuotes(text: string): string;
 
+    /** Removes the quotes around the text, and the backslash before escaped quotes of this type: `'a\'b'` is `a'b`. */
     static removeQuotesAndUnescape(text: string): string;
 
+    /**
+     * Joins the texts after {@link QuoteUtils.setStringQuoteType}.
+     *
+     * @param texts Texts with or without quotes.
+     * @param quoteType Default `single`.
+     * @param separator Default a comma and a space.
+     */
     static quoteAndJoinStrings(texts: readonly string[], quoteType?: QuoteType, separator?: string): string;
 }
 
 /** Parts of a regular expression literal. */
 export interface RegexLiteralParts {
+    /** The text between the two `/`. It is not checked, so it can be invalid. */
     pattern: string;
+    /**
+     * The letters after the last `/`, `''` for none. They can be no flags of a regular expression, for example `bc` for
+     * `/a/bc`. Do not pass them to `RegExp` without a check.
+     */
     flags: string;
 }
 
 /** Functions for regular expressions and patterns. */
 export class RegExpUtils {
-    /** Whether the whole string is a regular expression. The field `isRegexPattern` of a rule follows this check. */
+    /**
+     * Whether the trimmed string is a regular expression without flags: `/…/`, where the last `/` is not escaped and
+     * the text between them is not empty. The expression itself is not checked. The field `isRegexPattern` of a rule
+     * follows this check.
+     */
     static isRegexPattern(pattern: string): boolean;
 
+    /**
+     * Splits the argument of `:contains()` in an HTML filtering rule as AdGuard apps do. The argument starts with `/`.
+     * All lowercase ASCII letters at its end are the flags, whether or not such a flag exists. The character before
+     * them must be a `/`, which ends the pattern, also after a backslash or in a character class. So `///` has the
+     * pattern `/`, and `/a\/` has the invalid pattern `a\`.
+     *
+     * @returns `null` for an argument without these parts or with an empty pattern. This includes `/ads`, see
+     * {@link RegExpUtils.isCoreLibsRegexArgument}.
+     */
     static parseCoreLibsRegexArgument(argument: string): RegexLiteralParts | null;
 
+    /**
+     * Whether AdGuard apps read the argument of `:contains()` as a regular expression, and not as text. This is also
+     * `true` for a `/` with only lowercase ASCII letters after it, at least two, such as `/ads`. Such an argument has
+     * no usable pattern.
+     */
     static isCoreLibsRegexArgument(argument: string): boolean;
 
+    /** Whether the pattern has the form that {@link RegExpUtils.negateRegexPattern} writes. */
     static isNegatedRegexPattern(pattern: string): boolean;
 
+    /** Reverses {@link RegExpUtils.negateRegexPattern}. Any other pattern stays as it is. */
     static removeNegationFromRegexPattern(pattern: string): string;
 
+    /**
+     * Writes a pattern that matches a text without line breaks if the given pattern matches no part of it. The `/` at
+     * the ends are optional and stay. Flags are not supported.
+     */
     static negateRegexPattern(pattern: string): string;
 
+    /** Adds a `/` at each end that has none. */
     static ensureSlashes(pattern: string): string;
 
-    /** Regular expression source for the text of a pattern. */
+    /**
+     * Regular expression source for the pattern of a network rule, with the meaning of `||`, `|`, `^` and `*`. For a
+     * pattern that is a regular expression, it is the text between the two `/`.
+     */
     static patternToRegexp(pattern: string): string;
 
+    /**
+     * Escapes the text, so that a regular expression matches it literally.
+     *
+     * @param text Text to escape.
+     * @param escapeQuotes Writes `'` as `\x27` and `"` as `\x22`, which `:has-text()` of uBlock Origin needs. Default
+     * `false`.
+     */
     static escapeRegexSpecials(text: string, escapeQuotes?: boolean): string;
 }
 
 /** Functions for domains. */
 export class DomainUtils {
+    /** Whether the text is a domain, a hostname or an IPv4 address. `*.example.com` and `example.*` are valid too. */
     static isValidDomainOrHostname(domain: string): boolean;
 }
 
-/** Values of the variables of a logical expression. A missing name is `false`. */
+/** Values of the variables of a logical expression. A missing name is `false`, also the name `true`. */
 export type VariableTable = Readonly<Record<string, boolean>>;
 
 /** Functions for the condition of `!#if`. */
 export class LogicalExpressionUtils {
+    /** All variables in source order. A name that occurs twice has two nodes. */
     static getVariables(node: DeepReadonly<AnyExpressionNode>): DeepReadonly<ExpressionVariableNode>[];
 
+    /** Value of the expression. `a && b` is `false` for the table `{ a: true, b: false }`. */
     static evaluate(node: DeepReadonly<AnyExpressionNode>, table: VariableTable): boolean;
 }
 
@@ -1875,54 +1998,80 @@ export class PositionProvider {
 /** A product, or a group in the meaning "at least one product of the group". */
 export type ProductQuery = ProductCode | ProductGroup;
 
-/** Common fields of the data of a modifier, a scriptlet and a redirect resource. */
+/** Common fields of the data of a modifier, a scriptlet and a redirect resource. A field is `null` without data. */
 export interface CompatibilityData {
     readonly name: string;
+    /** Other names with the same meaning in this product. */
     readonly aliases: readonly string[] | null;
     readonly description: string | null;
+    /** Link to the documentation. */
     readonly docs: string | null;
+    /** First version that has it: of the product, or of the library for scriptlets and redirects of AdGuard. */
     readonly versionAdded: string | null;
+    /** First version that does not have it any more. */
     readonly versionRemoved: string | null;
+    /** The product still supports it, but filter lists should not use it any more. */
     readonly deprecated: boolean;
+    /** Reason, `null` unless `deprecated` is `true`. */
     readonly deprecationMessage: string | null;
+    /** The product supported it in an earlier version, and does not support it now. */
     readonly removed: boolean;
+    /** Reason for `removed`. */
     readonly removalMessage: string | null;
 }
 
 /** Data of a modifier. */
 export interface ModifierData extends CompatibilityData {
+    /** Modifiers that cannot stand in the same rule. `inverseConflicts` changes the meaning. */
     readonly conflicts: readonly string[] | null;
+    /** `true` when `conflicts` has the only modifiers that can stand in the same rule. */
     readonly inverseConflicts: boolean;
+    /** Whether it can have a value: `$domain=example.com`. */
     readonly assignable: boolean;
+    /** Whether it can have a `~`: `$~third-party`. */
     readonly negatable: boolean;
+    /** It cannot stand in an exception rule. */
     readonly blockOnly: boolean;
+    /** It can stand only in an exception rule. */
     readonly exceptionOnly: boolean;
+    /** The value of an `assignable` modifier can be absent: `@@||example.com^$cookie`. */
     readonly valueOptional: boolean;
+    /** The value can be absent only in an exception rule. Then `valueOptional` is `true` too. */
     readonly valueOptionalExceptionOnly: boolean;
+    /**
+     * Form of the value: the source of a regular expression, or the name of a check that the validator has, such as
+     * `pipe_separated_domains`. `null` for a modifier that is not `assignable`.
+     */
     readonly valueFormat: string | null;
+    /** Flags for the regular expression in `valueFormat`. */
     readonly valueFormatFlags: string | null;
 }
 
 /** Data of a scriptlet parameter. */
 export interface ScriptletParameterData {
     readonly name: string;
+    /** Whether the parameter must be there. An empty one counts as absent. */
     readonly required: boolean;
     readonly description: string | null;
+    /** Source of a regular expression for the value. `null` allows every value. */
     readonly pattern: string | null;
+    /** What the scriptlet uses when the parameter is absent. */
     readonly default: string | null;
+    /** The parameter is only for debugging. */
     readonly debug: boolean;
 }
 
 /** Data of a parameter of a scriptlet that takes any number of parameters. */
 export type VariadicParameterData = Omit<ScriptletParameterData, 'required'>;
 
-/** Rules for scriptlets with any number of parameters. */
+/** Rules for the parameters that can follow those of {@link ScriptletData.parameters}, in any number. */
 export interface VariadicParametersData {
     /** Rules for all parameters that `parameters` does not have. Without it, they can have any value. */
     readonly allParameters?: VariadicParameterData;
-    /** Rules for single parameters, by index. */
+    /** Rules for single parameters. The key is an index from `'0'`, which is the first of these parameters. */
     readonly parameters?: Readonly<Record<string, VariadicParameterData>>;
     readonly minCount: number;
+    /** `null` for any number. */
     readonly maxCount: number | null;
 }
 
@@ -1930,14 +2079,19 @@ export interface VariadicParametersData {
 export interface UboScriptletTokenData {
     readonly name: string;
     readonly description: string | null;
+    /** Source of a regular expression for the value. `null` allows every value. */
     readonly valueFormat: string | null;
+    /** How the scriptlet uses the value: as text, as a number, or only whether there is one. */
     readonly valueType: 'string' | 'integer' | 'boolean' | null;
+    /** What the scriptlet uses without the pair. */
     readonly default: string | null;
 }
 
 /** Data of a scriptlet. An optional key is absent when the tables have no such data. */
 export interface ScriptletData extends CompatibilityData {
+    /** Whether only trusted filter lists can use the scriptlet. */
     readonly isTrusted: boolean;
+    /** The scriptlet is only for debugging. */
     readonly debug: boolean;
     readonly parameters?: readonly ScriptletParameterData[];
     readonly uboTokens?: readonly UboScriptletTokenData[];
@@ -1946,7 +2100,9 @@ export interface ScriptletData extends CompatibilityData {
 
 /** Data of a redirect resource. */
 export interface RedirectData extends CompatibilityData {
+    /** Whether the user has to click before the content loads, as for `click2load.html`. */
     readonly isBlocking: boolean;
+    /** Types of requests that the resource can replace, with the names of the `declarativeNetRequest` API. */
     readonly resourceTypes: readonly string[];
 }
 
