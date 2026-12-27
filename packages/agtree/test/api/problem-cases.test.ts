@@ -4,7 +4,6 @@ import { Platform } from '../../src/compatibility-tables/platform';
 import { scriptletsCompatibilityTable } from '../../src/compatibility-tables/scriptlets';
 import { ValidationContext } from '../../src/compatibility-tables/validators/types';
 import { CosmeticRuleType } from '../../src/nodes';
-import { RULE_VALIDATION_MESSAGE, VALIDATION_ERROR_PREFIX } from '../../src/validator/constants';
 import { type ValidationPlatform } from '../cases/_schema';
 import { parseAst } from '../helpers/parse';
 
@@ -12,7 +11,8 @@ import { ContractEntry } from './contract-entries';
 import { ContractModel } from './contract-model';
 import {
     ACCEPTED_CONDITIONS,
-    MESSAGES_WITHOUT_EXAMPLE,
+    MESSAGE_WITHOUT_EXAMPLE,
+    MESSAGES,
     NEW_PROBLEM_CASES,
     PROBLEM_CASES,
     PROBLEM_NAMES,
@@ -58,23 +58,18 @@ function validateScriptlet(rule: string, product: ValidationPlatform | null): st
 
 describe('names of the problems of a rule', () => {
     it('has an example for every name of every message, and no others', () => {
-        const texts: Record<string, string> = { ...VALIDATION_ERROR_PREFIX, ...RULE_VALIDATION_MESSAGE };
-        const known = new Set(Object.values(texts));
+        const texts: Record<string, string> = MESSAGES;
         const names = Object.entries(PROBLEM_NAMES).map(([message, value]) => [texts[message], value] as const);
 
-        expect(listPairs(PROBLEM_CASES
-            .filter(({ message }) => known.has(message))
-            .map((example) => [example.message, [example]]))).toEqual(
-            listPairs(names.filter(([message]) => !MESSAGES_WITHOUT_EXAMPLE.includes(message))),
-        );
+        expect(listPairs(PROBLEM_CASES.map((example) => [example.message, [example]]))).toEqual(listPairs(names));
     });
 
-    it('has an example for every name of every message about a scriptlet call, and no others', () => {
-        const names = Object.entries(SCRIPTLET_PROBLEM_NAMES);
+    it('has an example for every name of every message that a scriptlet call can give, and no others', () => {
+        const names = Object.entries(SCRIPTLET_PROBLEM_NAMES)
+            .filter(([message]) => message !== MESSAGE_WITHOUT_EXAMPLE);
 
-        expect(listPairs(SCRIPTLET_PROBLEM_CASES.map((example) => [example.message, [example]]))).toEqual(
-            listPairs(names.filter(([message]) => !MESSAGES_WITHOUT_EXAMPLE.includes(message))),
-        );
+        expect(listPairs(SCRIPTLET_PROBLEM_CASES.map((example) => [example.message, [example]])))
+            .toEqual(listPairs(names));
     });
 
     it.each(['kind', 'code'] as const)('has an example for every %s of the contract', (field) => {

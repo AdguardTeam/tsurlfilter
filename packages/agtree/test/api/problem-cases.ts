@@ -3,6 +3,7 @@
  */
 
 import type { RuleProblem } from '../../contract';
+import { LIST_PARSE_ERROR_PREFIX } from '../../src/utils/constants';
 import { RULE_VALIDATION_MESSAGE, VALIDATION_ERROR_PREFIX } from '../../src/validator/constants';
 import { ValidationPlatform, ValidationVerdict } from '../cases/_schema';
 
@@ -17,9 +18,25 @@ const {
 } = ValidationPlatform;
 
 /**
+ * A single product. The groups in `ValidationPlatform`, such as `AdgAny`, are no products.
+ */
+type Product = Exclude<ValidationPlatform, `${string}Any`>;
+
+/**
+ * Messages of the list parser that the validator passes on. The missing one is only for the domains of cosmetic rules.
+ */
+const LIST_MESSAGES: Omit<typeof LIST_PARSE_ERROR_PREFIX, 'NO_WHITESPACE'> = LIST_PARSE_ERROR_PREFIX;
+
+/**
  * Messages of the validator of 5.x by name. `%s` stands for a product, and a name or a value can follow the text.
  */
-const MESSAGES = { ...VALIDATION_ERROR_PREFIX, ...RULE_VALIDATION_MESSAGE } as const;
+export const MESSAGES = {
+    ...VALIDATION_ERROR_PREFIX,
+    ...RULE_VALIDATION_MESSAGE,
+    ...LIST_MESSAGES,
+    // The text is a part of the compatibility data of `$mp4`
+    DEPRECATED: 'the support shall be removed in the future',
+} as const;
 
 /**
  * Name of a message.
@@ -66,7 +83,7 @@ export type NewProblemCase = ProblemName & {
     /**
      * Product with the same name in `ProductCode`.
      */
-    product: ValidationPlatform;
+    product: Product;
 
     /**
      * Value of `RuleProblemSeverity`.
@@ -114,7 +131,7 @@ export type ScriptletProblemCase = ProblemName & {
     /**
      * Product, `null` for all products together. That is possible only in 5.x.
      */
-    product: ValidationPlatform | null;
+    product: Product | null;
 
     /**
      * Message of 5.x.
@@ -125,7 +142,7 @@ export type ScriptletProblemCase = ProblemName & {
 /**
  * An HTML filtering rule with a condition, and a product.
  */
-type ConditionCase = readonly [rule: string, product: ValidationPlatform];
+type ConditionCase = readonly [rule: string, product: Product];
 
 /**
  * All names that the problems with one message get.
@@ -149,8 +166,10 @@ export const PROBLEM_NAMES: Readonly<Record<MessageName, ProblemNames>> = {
     CONTENT_BEFORE_CHILD: [{ kind: 'PseudoClass', code: 'MisplacedCondition' }],
     DENYALLOW_PATTERN: [{ kind: 'Pattern', code: 'PatternNotAllowed' }],
     DENYALLOW_WITHOUT_DOMAIN: [{ kind: 'Combination', code: 'MissingModifier' }],
+    DEPRECATED: [{ kind: 'Modifier', code: 'Deprecated' }],
     DOLLAR_SIGN: [{ kind: 'ModifierValue', code: 'UnescapedDollarSign' }],
     DOLLAR_SIGN_IN_PATTERN: [{ kind: 'Pattern', code: 'UnescapedDollarSign' }],
+    EMPTY_ITEM: [INVALID_VALUE],
     EXCEPTION_ONLY: [{ kind: 'Modifier', code: 'ExceptionOnly' }],
     FORBIDDEN_CSP_DIRECTIVE: [INVALID_VALUE],
     HEADER_WITH_REQUEST_HEADER: [{ kind: 'ModifierValue', code: 'ForbiddenValue' }],
@@ -176,7 +195,13 @@ export const PROBLEM_NAMES: Readonly<Record<MessageName, ProblemNames>> = {
     NOT_SUPPORTED: [{ kind: 'Modifier', code: 'NotSupported' }],
     NO_CSP_DIRECTIVE_QUOTE: [INVALID_VALUE],
     NO_CSP_VALUE: [INVALID_VALUE],
+    NO_ITEM_AFTER_NEGATION: [INVALID_VALUE],
+    NO_MULTIPLE_NEGATION: [INVALID_VALUE],
+    NO_SEPARATOR_AFTER_NEGATION: [INVALID_VALUE],
+    NO_SEPARATOR_AT_THE_BEGINNING: [INVALID_VALUE],
+    NO_SEPARATOR_AT_THE_END: [INVALID_VALUE],
     NO_UNESCAPED_PERMISSION_COMMA: [INVALID_VALUE],
+    NO_WHITESPACE_AFTER_NEGATION: [INVALID_VALUE],
     PATH_NOT_SEPARATED: [{ kind: 'Domain', code: 'PathNotSeparated' }],
     PATTERN_WHITESPACE: [{ kind: 'Pattern', code: 'WhitespaceInPattern' }],
     READ_AS_REGEXP: [{ kind: 'Pattern', code: 'ReadAsRegex' }],
@@ -184,6 +209,7 @@ export const PROBLEM_NAMES: Readonly<Record<MessageName, ProblemNames>> = {
     REPEATED_MODIFIER: [{ kind: 'Combination', code: 'Duplicate' }],
     SAFARI_DOMAIN_REGEXP: [{ kind: 'ModifierValue', code: 'ForbiddenValue' }],
     SCRIPTLET_SUFFIX_NOT_APPLIED: [{ kind: 'PseudoClass', code: 'SuffixIgnored' }],
+    UNCLOSED_REGEXP_LITERAL: [INVALID_VALUE],
     UNESCAPED_COMMA: [{ kind: 'ModifierValue', code: 'UnescapedComma' }],
     UNKNOWN_SCRIPTLET: [UNKNOWN_SCRIPTLET, UNSUPPORTED_SCRIPTLET],
     VALUE_FORBIDDEN: [{ kind: 'Modifier', code: 'ValueForbidden' }],
@@ -208,14 +234,9 @@ export const SCRIPTLET_PROBLEM_NAMES: Readonly<Record<ScriptletMessage, ProblemN
 };
 
 /**
- * Messages that no rule gives today.
+ * Message that no scriptlet call gives today, because the compatibility tables have a format for no parameter yet.
  */
-export const MESSAGES_WITHOUT_EXAMPLE: readonly string[] = [
-    // In a rule, the comma ends the value. Only a modifier that is no part of a rule can have it
-    MESSAGES.NO_UNESCAPED_PERMISSION_COMMA,
-    // The compatibility tables have a format for no parameter yet
-    ScriptletMessage.InvalidParameter,
-];
+export const MESSAGE_WITHOUT_EXAMPLE = ScriptletMessage.InvalidParameter;
 
 /**
  * Creates a case for a scriptlet call.
@@ -229,7 +250,7 @@ export const MESSAGES_WITHOUT_EXAMPLE: readonly string[] = [
  */
 function scriptletProblem(
     rule: string,
-    product: ValidationPlatform | null,
+    product: Product | null,
     message: ScriptletMessage,
     name: ProblemText,
 ): ScriptletProblemCase {
@@ -313,7 +334,7 @@ export const SCRIPTLET_PROBLEM_CASES: readonly ScriptletProblemCase[] = [
  */
 function problem(
     rule: string,
-    product: ValidationPlatform,
+    product: Product,
     message: MessageName,
     name: ProblemText,
     severity = ValidationVerdict.Error,
@@ -348,20 +369,20 @@ export const PROBLEM_CASES: readonly ProblemCase[] = [
     problem('@@||example.com^$all', AdgExtChrome, 'BLOCK_ONLY', 'Modifier BlockOnly'),
     problem('||example.com^$elemhide', AdgExtChrome, 'EXCEPTION_ONLY', 'Modifier ExceptionOnly'),
     problem('||example.com^$~important', AdgExtChrome, 'NOT_NEGATABLE_MODIFIER', 'Modifier NotNegatable'),
-    {
-        rule: '||example.com^$mp4',
-        product: AdgExtChrome,
-        // The text is a part of the compatibility data
-        message: 'the support shall be removed in the future',
-        severity: ValidationVerdict.Warning,
-        kind: 'Modifier',
-        code: 'Deprecated',
-    },
+    problem('||example.com^$mp4', AdgExtChrome, 'DEPRECATED', 'Modifier Deprecated', ValidationVerdict.Warning),
 
     // The value of a modifier
     problem('||example.com^$domain', AdgExtChrome, 'VALUE_REQUIRED', 'Modifier ValueRequired'),
     problem('||example.com^$script=a', AdgExtChrome, 'VALUE_FORBIDDEN', 'Modifier ValueForbidden'),
     problem('||example.com^$redirect=unknown', AdgExtChrome, 'VALUE_INVALID', 'Modifier InvalidValue'),
+    problem('||example.com^$domain=a.com||b.com', AdgExtChrome, 'EMPTY_ITEM', 'Modifier InvalidValue'),
+    problem('||example.com^$domain=|a.com', AdgExtChrome, 'NO_SEPARATOR_AT_THE_BEGINNING', 'Modifier InvalidValue'),
+    problem('||example.com^$domain=a.com|', AdgExtChrome, 'NO_SEPARATOR_AT_THE_END', 'Modifier InvalidValue'),
+    problem('||example.com^$domain=~', AdgExtChrome, 'NO_ITEM_AFTER_NEGATION', 'Modifier InvalidValue'),
+    problem('||example.com^$domain=~~a.com', AdgExtChrome, 'NO_MULTIPLE_NEGATION', 'Modifier InvalidValue'),
+    problem('||example.com^$domain=~|a.com', AdgExtChrome, 'NO_SEPARATOR_AFTER_NEGATION', 'Modifier InvalidValue'),
+    problem('||example.com^$domain=~ a.com', AdgExtChrome, 'NO_WHITESPACE_AFTER_NEGATION', 'Modifier InvalidValue'),
+    problem('||example.com^$domain=/a|b.com', AdgExtChrome, 'UNCLOSED_REGEXP_LITERAL', 'Modifier InvalidValue'),
     problem('||example.com^$method=unknown', AdgExtChrome, 'INVALID_LIST_VALUES', 'Modifier InvalidValue'),
     problem('||example.com^$method=get|~post', AdgExtChrome, 'MIXED_NEGATIONS', 'Modifier InvalidValue'),
     problem('*$denyallow=~a.com,domain=b.com', AdgExtChrome, 'NOT_NEGATABLE_VALUE', 'Modifier InvalidValue'),
@@ -370,6 +391,12 @@ export const PROBLEM_CASES: readonly ProblemCase[] = [
     problem("||example.com^$csp='default-src' a", AdgExtChrome, 'NO_CSP_DIRECTIVE_QUOTE', 'Modifier InvalidValue'),
     problem('||example.com^$csp=default-src', AbpExtChrome, 'NO_CSP_VALUE', 'Modifier InvalidValue'),
     problem('||example.com^$permissions=camera', AdgExtChrome, 'INVALID_PERMISSION_DIRECTIVE', 'Modifier InvalidValue'),
+    problem(
+        '||example.com^$permissions=/a,b/',
+        AdgExtChrome,
+        'NO_UNESCAPED_PERMISSION_COMMA',
+        'Modifier InvalidValue',
+    ),
     problem(
         '||example.com^$permissions=camera=("a")',
         AdgExtChrome,

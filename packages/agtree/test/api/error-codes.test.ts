@@ -22,6 +22,7 @@ import {
     ERROR_CODES,
     Grammar,
     LIMIT_MESSAGES,
+    OBSOLETE_MESSAGES,
     REMOVED_MESSAGES,
 } from './error-codes';
 
@@ -91,7 +92,7 @@ function matchesPattern(message: string, pattern: string): boolean {
 describe('catalog of error codes', () => {
     it('lists no message both with a code and as a limit or removed', () => {
         const coded = new Set(Object.values(ERROR_CODES).flatMap(({ messages }) => messages));
-        const others = [...LIMIT_MESSAGES.map(({ message }) => message), ...REMOVED_MESSAGES];
+        const others = [...LIMIT_MESSAGES, ...OBSOLETE_MESSAGES].map(({ message }) => message).concat(REMOVED_MESSAGES);
 
         expect(others.filter((message) => coded.has(message))).toEqual([]);
         expect(new Set(others).size).toBe(others.length);
@@ -147,6 +148,20 @@ for (const [code, { examples, messages }] of Object.entries(ERROR_CODES)) {
         }
     });
 }
+
+describe('messages about inputs that become valid', () => {
+    it.each(OBSOLETE_MESSAGES)('$message is given by its example', ({ message, example: [grammar, input] }) => {
+        const found = getMessage(PARSERS[grammar], input);
+
+        expect(matchesPattern(found, message), found).toBe(true);
+    });
+
+    it.fails.each(OBSOLETE_MESSAGES)('[v6-architecture] $example is valid — remove `fails` if this passes', ({
+        example: [grammar, input],
+    }) => {
+        expect(getMessage(PARSERS[grammar], input)).toBe('');
+    });
+});
 
 describe('messages about limits', () => {
     it.each(LIMIT_MESSAGES)('$message is given by its example', ({ message, example: [grammar, input], grow }) => {

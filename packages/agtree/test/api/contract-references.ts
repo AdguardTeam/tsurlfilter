@@ -11,7 +11,7 @@ const PACKAGE_DIRECTORY = path.resolve(import.meta.dirname, '../..');
 const TEST_FILE = /\.test\.ts$/;
 
 /**
- * Start of a test with the title of a guarantee. A comment and `it.skip()` do not match.
+ * Start of a test with the title of a guarantee. A line comment and `it.skip()` do not match.
  */
 const REFERENCE = /^[ \t]*it\(guaranteeTitle\('([^']*)'\)/gm;
 

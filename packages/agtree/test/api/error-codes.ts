@@ -100,9 +100,25 @@ export interface ErrorCodeRow {
 }
 
 /**
- * A message of 5.x about a limit.
+ * A message of 5.x about an input that becomes valid.
  */
-export interface LimitMessage {
+interface ObsoleteMessage {
+    /**
+     * Message, with `…` for a changing part.
+     */
+    message: string;
+
+    /**
+     * Input that gives the message today.
+     */
+    example: ErrorExample;
+}
+
+/**
+ * A message of 5.x about a limit. Only a parser of rules has the option `grow`. With `grow: false`, no other parser
+ * gives the message.
+ */
+export type LimitMessage = {
     /**
      * Message, with `…` for a changing part.
      */
@@ -112,17 +128,19 @@ export interface LimitMessage {
      * Limit that the `ParserLimitError` of 6.0.0 names.
      */
     limit: LimitName;
-
+} & ({
     /**
      * Input that gives the message today.
      */
     example: ErrorExample;
-
+    grow?: undefined;
+} | {
     /**
-     * `false` if only a parser with the option `grow: false` gives the message.
+     * Rule that gives the message today.
      */
-    grow?: false;
-}
+    example: readonly [grammar: Grammar.Rule, input: string];
+    grow: false;
+});
 
 /**
  * Codes by name.
@@ -504,6 +522,7 @@ export const ERROR_CODES: Readonly<Record<SyntaxErrorCode, ErrorCodeRow>> = {
             ':…() can only be nested inside :not()',
             ':…() can only be nested inside :not(), found :…()',
             'Expected colon before :not() wrapping :…()',
+            ':…() cannot be nested inside another uBO modifier',
             ':…() cannot be nested inside a pseudo-class',
             'Invalid uBO scriptlet call, only a :matches-path() can stand after it',
         ],
@@ -515,6 +534,7 @@ export const ERROR_CODES: Readonly<Record<SyntaxErrorCode, ErrorCodeRow>> = {
             [Grammar.Rule, 'example.com##.a (:matches-path(/a))'],
             [Grammar.Rule, 'example.com##.a not(:matches-path(/a))'],
             [Grammar.Rule, 'example.com##.a:has(:style(color: red))'],
+            [Grammar.Rule, 'example.com##.a):style(:not(:matches-path(/a)))'],
             [Grammar.Rule, 'example.com##+js(a):matches-path(/a):style(color: red)'],
         ],
     },
@@ -581,10 +601,12 @@ export const ERROR_CODES: Readonly<Record<SyntaxErrorCode, ErrorCodeRow>> = {
     MissingDirectiveParameters: {
         messages: [
             'Directive "…" requires parameters',
+            'Empty logical expression: no root node in buffer',
         ],
         examples: [
             [Grammar.Rule, '!#if'],
             [Grammar.Rule, '!#include'],
+            [Grammar.LogicalExpression, ''],
         ],
     },
     InvalidPreprocessorExpression: {
@@ -603,12 +625,13 @@ export const ERROR_CODES: Readonly<Record<SyntaxErrorCode, ErrorCodeRow>> = {
 };
 
 /**
- * Messages of 5.x that become a `ParserLimitError`. In a list, they can start with `Rule at offset …:`.
+ * Messages of 5.x that become a `ParserLimitError`.
  *
  * The depth of an expression has a limit of its own, fixed at 256. Agents, hints, selectors, and the parameters of
  * hints and directives have none, so they grow up to `maxTokens`.
  */
 export const LIMIT_MESSAGES: readonly LimitMessage[] = [
+    // For a rule of a list, it starts with `Rule at offset …:`
     {
         message: 'Parser tokens buffer would exceed hard cap (requested …, max …)',
         limit: 'maxTokens',
@@ -684,20 +707,36 @@ export const LIMIT_MESSAGES: readonly LimitMessage[] = [
 ];
 
 /**
- * Messages of 5.x that disappear.
+ * Messages of 5.x that disappear, because the input becomes valid.
+ */
+export const OBSOLETE_MESSAGES: readonly ObsoleteMessage[] = [
+    {
+        // Without its dialect, an operator of uBlock Origin belongs to the selector
+        message: 'Parsing uBO-specific rules is disabled, but the rule uses uBO modifier syntax',
+        example: [Grammar.AdGuardRule, 'example.com##.a:style(color: red)'],
+    },
+    {
+        message: 'Cannot mix AdGuard modifier list [$...] with uBO pseudo-class modifiers',
+        example: [Grammar.Rule, '[$path=/a]##.a:style(color: red)'],
+    },
+    {
+        message: 'Pseudo-element selectors (::) are not supported',
+        example: [Grammar.SelectorList, '.a::before'],
+    },
+    {
+        message: 'Unexpected text after the name of the "…" directive',
+        example: [Grammar.Rule, '!#endifx'],
+    },
+];
+
+/**
+ * Other messages of 5.x that disappear.
  */
 export const REMOVED_MESSAGES: readonly string[] = [
-    // The input becomes valid. Without its dialect, a uBlock Origin operator such as `:style()` belongs to the selector
-    'Parsing uBO-specific rules is disabled, but the rule uses uBO modifier syntax',
-    'Cannot mix AdGuard modifier list [$...] with uBO pseudo-class modifiers',
-    'Pseudo-element selectors (::) are not supported',
-    'Unexpected text after the name of the "…" directive',
-    'Unknown preprocessor directive',
-
     // No input gives it, because another check comes first
+    'Unknown preprocessor directive',
     'ABP snippet rules are disabled by parseAbpSpecificRules option',
     'CSS injection body is empty',
-    ':…() cannot be nested inside another uBO modifier',
     'Expected type selector name',
     'Expected ^ at the start of uBO HTML filtering rule body',
     'ScriptletBodyParser.parse: no scriptlet flavor flag set on ctx.data[CR_FLAGS_OFFSET]',

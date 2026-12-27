@@ -90,6 +90,7 @@ import { Tokenizer } from '../../src/tokenizer/tokenizer';
 import { QuoteUtils } from '../../src/utils/quotes';
 import { type CursorSnapshot, fromAst } from '../cases/_facts';
 import { type CaseOptions, DialectConfiguration } from '../cases/_schema';
+import { createTokenizedContext } from '../unit/structural/tokenized-context';
 
 /**
  * Scriptlet and hint parameter-list dialects.
@@ -658,21 +659,6 @@ export function parseModifierComponent(input: string, locations = false): Modifi
 }
 
 /**
- * Tokenizes a component and initializes its parser context.
- *
- * @param input Complete component source.
- *
- * @returns Initialized parser context.
- */
-function createComponentContext(input: string): ParserContext {
-    const tokenizer = new Tokenizer(1024);
-    tokenizer.setSource(input, 0);
-    const ctx = createParserContext(1024);
-    initParserContext(ctx, input, tokenizer, 0);
-    return ctx;
-}
-
-/**
  * Parses a modifier-list component.
  *
  * @param input Component text.
@@ -681,7 +667,7 @@ function createComponentContext(input: string): ParserContext {
  * @returns Parsed modifier list.
  */
 export function parseModifierListComponent(input: string, locations = false): ModifierList {
-    const ctx = createComponentContext(input);
+    const ctx = createTokenizedContext(input);
     ModifierListParser.parse(ctx, 0, NR_MODIFIER_RECORDS_OFFSET, 0);
     const result = ModifierListAstBuilder.parse(input, ctx.data, locations);
     if (!result) {
@@ -899,7 +885,7 @@ export function checkCssAtRuleFragment(input: string): void {
  * @returns Parsed logical expression.
  */
 export function parseLogicalComponent(input: string, locations = false): AnyExpressionNode {
-    const ctx = createComponentContext(input);
+    const ctx = createTokenizedContext(input);
     LogicalExpressionParser.parse(ctx, 0, ctx.tokenCount, ctx.data);
     return LogicalExpressionAstBuilder.parse(input, ctx.data, locations);
 }
@@ -918,7 +904,7 @@ export function parseParameterComponent(
     dialect: ParameterComponentDialect,
     locations = false,
 ): ParameterList {
-    const ctx = createComponentContext(input);
+    const ctx = createTokenizedContext(input);
     const separator = dialect === ParameterComponentDialect.Abp ? TokenType.Whitespace : TokenType.Comma;
     ParameterListParser.parse(
         ctx,
