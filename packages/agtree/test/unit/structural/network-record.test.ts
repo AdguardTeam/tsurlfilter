@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { ModifierListParser, ModifierParser, NetworkRuleParser } from '../../../src/parser';
 import { TokenType } from '../../../src/tokenizer/token-types';
-
-import { createTokenizedContext } from './tokenized-context';
+import { createTokenizedContext } from '../../helpers/tokenized-context';
 
 /**
  * Writes the record of one network rule to a buffer.

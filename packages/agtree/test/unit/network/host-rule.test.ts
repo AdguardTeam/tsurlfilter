@@ -16,7 +16,7 @@ import {
     parseAst,
     parseList,
 } from '../../helpers/parse';
-import { createTokenizedContext } from '../structural/tokenized-context';
+import { createTokenizedContext } from '../../helpers/tokenized-context';
 
 /**
  * Matches the separators of rules whose body is a CSS declaration block.

@@ -90,7 +90,8 @@ import { Tokenizer } from '../../src/tokenizer/tokenizer';
 import { QuoteUtils } from '../../src/utils/quotes';
 import { type CursorSnapshot, fromAst } from '../cases/_facts';
 import { type CaseOptions, DialectConfiguration } from '../cases/_schema';
-import { createTokenizedContext } from '../unit/structural/tokenized-context';
+
+import { createTokenizedContext } from './tokenized-context';
 
 /**
  * Scriptlet and hint parameter-list dialects.

@@ -23,9 +23,9 @@ const {
 type Product = Exclude<ValidationPlatform, `${string}Any`>;
 
 /**
- * Messages of the list parser that the validator passes on. The missing one is only for the domains of cosmetic rules.
+ * Messages of the list parser that the validator passes on. `NO_WHITESPACE` is only for the domains of cosmetic rules.
  */
-const LIST_MESSAGES: Omit<typeof LIST_PARSE_ERROR_PREFIX, 'NO_WHITESPACE'> = LIST_PARSE_ERROR_PREFIX;
+const { NO_WHITESPACE, ...LIST_MESSAGES } = LIST_PARSE_ERROR_PREFIX;
 
 /**
  * Messages of the validator of 5.x by name. `%s` stands for a product, and a name or a value can follow the text.
@@ -34,8 +34,9 @@ export const MESSAGES = {
     ...VALIDATION_ERROR_PREFIX,
     ...RULE_VALIDATION_MESSAGE,
     ...LIST_MESSAGES,
-    // The text is a part of the compatibility data of `$mp4`
+    // Parts of the compatibility data: the first one of `$empty` and `$mp4`, the second one of `$webrtc`
     DEPRECATED: 'the support shall be removed in the future',
+    DEPRECATED_NO_EFFECT: 'but it has no effect',
 } as const;
 
 /**
@@ -152,7 +153,6 @@ type ProblemNames = readonly [ProblemName, ...ProblemName[]];
 const INVALID_VALUE: ProblemName = { kind: 'Modifier', code: 'InvalidValue' };
 const UNKNOWN_SCRIPTLET: ProblemName = { kind: 'ScriptletName', code: 'UnknownScriptlet' };
 const UNSUPPORTED_SCRIPTLET: ProblemName = { kind: 'ScriptletName', code: 'ScriptletNotSupported' };
-const ONLY_WITH: ProblemName = { kind: 'Combination', code: 'OnlyWith' };
 
 /**
  * What every problem of a rule in 5.x becomes. Where a message has two names, 6.0.0 distinguishes the reasons.
@@ -162,11 +162,12 @@ const ONLY_WITH: ProblemName = { kind: 'Combination', code: 'OnlyWith' };
  */
 export const PROBLEM_NAMES: Readonly<Record<MessageName, ProblemNames>> = {
     BLOCK_ONLY: [{ kind: 'Modifier', code: 'BlockOnly' }],
-    CONFLICTS_WITH: [{ kind: 'Combination', code: 'Conflict' }, ONLY_WITH],
+    CONFLICTS_WITH: [{ kind: 'Combination', code: 'Conflict' }, { kind: 'Combination', code: 'OnlyWith' }],
     CONTENT_BEFORE_CHILD: [{ kind: 'PseudoClass', code: 'MisplacedCondition' }],
     DENYALLOW_PATTERN: [{ kind: 'Pattern', code: 'PatternNotAllowed' }],
     DENYALLOW_WITHOUT_DOMAIN: [{ kind: 'Combination', code: 'MissingModifier' }],
     DEPRECATED: [{ kind: 'Modifier', code: 'Deprecated' }],
+    DEPRECATED_NO_EFFECT: [{ kind: 'Modifier', code: 'Deprecated' }],
     DOLLAR_SIGN: [{ kind: 'ModifierValue', code: 'UnescapedDollarSign' }],
     DOLLAR_SIGN_IN_PATTERN: [{ kind: 'Pattern', code: 'UnescapedDollarSign' }],
     EMPTY_ITEM: [INVALID_VALUE],
@@ -370,6 +371,13 @@ export const PROBLEM_CASES: readonly ProblemCase[] = [
     problem('||example.com^$elemhide', AdgExtChrome, 'EXCEPTION_ONLY', 'Modifier ExceptionOnly'),
     problem('||example.com^$~important', AdgExtChrome, 'NOT_NEGATABLE_MODIFIER', 'Modifier NotNegatable'),
     problem('||example.com^$mp4', AdgExtChrome, 'DEPRECATED', 'Modifier Deprecated', ValidationVerdict.Warning),
+    problem(
+        '||example.com^$webrtc',
+        AbpExtChrome,
+        'DEPRECATED_NO_EFFECT',
+        'Modifier Deprecated',
+        ValidationVerdict.Warning,
+    ),
 
     // The value of a modifier
     problem('||example.com^$domain', AdgExtChrome, 'VALUE_REQUIRED', 'Modifier ValueRequired'),

@@ -534,7 +534,7 @@ export const ERROR_CODES: Readonly<Record<SyntaxErrorCode, ErrorCodeRow>> = {
             [Grammar.Rule, 'example.com##.a (:matches-path(/a))'],
             [Grammar.Rule, 'example.com##.a not(:matches-path(/a))'],
             [Grammar.Rule, 'example.com##.a:has(:style(color: red))'],
-            [Grammar.Rule, 'example.com##.a):style(:not(:matches-path(/a)))'],
+            [Grammar.Rule, 'example.com##/*)*/.a:style(:not(:matches-path(/a)))'],
             [Grammar.Rule, 'example.com##+js(a):matches-path(/a):style(color: red)'],
         ],
     },

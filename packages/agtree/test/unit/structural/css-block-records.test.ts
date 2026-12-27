@@ -6,8 +6,7 @@ import { CssAtRuleParser } from '../../../src/parser/css/atrule';
 import { AT_NO_VALUE } from '../../../src/parser/css/atrule/constants';
 import { DeclarationListParser } from '../../../src/parser/css/declaration-list';
 import { CssRuleParser } from '../../../src/parser/css/rule';
-
-import { createTokenizedContext } from './tokenized-context';
+import { createTokenizedContext } from '../../helpers/tokenized-context';
 
 describe('declaration list records', () => {
     test('store the offsets and the flag of every declaration', () => {

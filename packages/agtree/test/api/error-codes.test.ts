@@ -25,6 +25,7 @@ import {
     OBSOLETE_MESSAGES,
     REMOVED_MESSAGES,
 } from './error-codes';
+import { SyntaxErrorMessages } from './syntax-error-messages';
 
 /**
  * Parser of 5.x for each grammar, or `null` when it has none.
@@ -96,6 +97,18 @@ describe('catalog of error codes', () => {
 
         expect(others.filter((message) => coded.has(message))).toEqual([]);
         expect(new Set(others).size).toBe(others.length);
+    });
+
+    it('lists every message of a syntax error of 5.x', () => {
+        const patterns = [
+            ...Object.values(ERROR_CODES).flatMap(({ messages }) => messages),
+            ...[...LIMIT_MESSAGES, ...OBSOLETE_MESSAGES].map(({ message }) => message),
+            ...REMOVED_MESSAGES,
+        ];
+        const messages = SyntaxErrorMessages.collect();
+
+        expect(messages.length).toBeGreaterThan(100);
+        expect(messages.filter((message) => !patterns.some((pattern) => matchesPattern(message, pattern)))).toEqual([]);
     });
 
     it('lists only messages of 5.x as removed', () => {

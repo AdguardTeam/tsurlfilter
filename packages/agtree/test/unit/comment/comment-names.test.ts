@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { matchMetadataHeaderEnd } from '../../../src/parser/comment/metadata';
 import { matchDirectiveEnd, PreprocessorCommentParser } from '../../../src/parser/comment/preprocessor';
 import { outlineRule } from '../../helpers/outline';
-import { createTokenizedContext } from '../structural/tokenized-context';
+import { createTokenizedContext } from '../../helpers/tokenized-context';
 
 describe('metadata headers', () => {
     it.each([

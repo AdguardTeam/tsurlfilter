@@ -1,10 +1,10 @@
-import { createParserContext, initParserContext, type ParserContext } from '../../../src/parser/context';
-import { Tokenizer } from '../../../src/tokenizer/tokenizer';
+import { createParserContext, initParserContext, type ParserContext } from '../../src/parser/context';
+import { Tokenizer } from '../../src/tokenizer/tokenizer';
 
 const TOKEN_CAPACITY = 1024;
 
 /**
- * Tokenizes a source into a new parser context for record layout tests.
+ * Tokenizes a source into a new parser context, for tests that call the parser of a part of a rule.
  *
  * @param source Source to tokenize.
  * @param minDataSlots Minimum length of the data buffer.

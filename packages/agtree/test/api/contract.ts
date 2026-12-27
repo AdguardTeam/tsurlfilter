@@ -595,14 +595,13 @@ export const GUARANTEES = {
     },
     'fragment.equivalence.direct': {
         text: 'A specialized parser on the range of a field equals the field of the parsed rule, locations included, '
-            + 'except for selector lists of rules with operators of uBlock Origin',
+            + 'except for the cases that the comment of the component parsers names',
         file: 'test/equivalence/fragments.test.ts',
         state: GuaranteeState.Planned,
     },
     'fragment.equivalence.materialize': {
-        text: 'A specialized parser on the range of a Raw gives the node of its kind, except for selector lists of '
-            + 'rules with operators of uBlock Origin, a doubled quote or unbalanced parentheses in an AdGuard HTML '
-            + 'rule, a scriptlet rule without a call, and wrong list values',
+        text: 'A specialized parser on the range of a Raw gives the node of its kind, except for the cases that the '
+            + 'comment of the component parsers names',
         file: 'test/equivalence/fragments.test.ts',
         state: GuaranteeState.Planned,
     },

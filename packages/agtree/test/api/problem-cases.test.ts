@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
+import { modifiersCompatibilityTable } from '../../src/compatibility-tables/modifiers';
 import { Platform } from '../../src/compatibility-tables/platform';
 import { scriptletsCompatibilityTable } from '../../src/compatibility-tables/scriptlets';
 import { ValidationContext } from '../../src/compatibility-tables/validators/types';
-import { CosmeticRuleType } from '../../src/nodes';
-import { type ValidationPlatform } from '../cases/_schema';
+import { CosmeticRuleType, NetworkRuleType } from '../../src/nodes';
+import { ValidationPlatform } from '../cases/_schema';
 import { parseAst } from '../helpers/parse';
 
+import { CombinationVerdict } from './combination-cases';
 import { ContractEntry } from './contract-entries';
 import { ContractModel } from './contract-model';
 import {
@@ -19,8 +21,9 @@ import {
     type ProblemName,
     SCRIPTLET_PROBLEM_CASES,
     SCRIPTLET_PROBLEM_NAMES,
+    ScriptletMessage,
 } from './problem-cases';
-import { validateText } from './validator-v5';
+import { getCombinationVerdict, listModifierFiles, validateText } from './validator-v5';
 
 /**
  * Lists the pairs of a message and a name.
@@ -56,6 +59,23 @@ function validateScriptlet(rule: string, product: ValidationPlatform | null): st
     return (context.issues ?? []).map(({ messageId }) => messageId);
 }
 
+/**
+ * Reads the modifiers of a network rule.
+ *
+ * @param rule Text of the rule.
+ *
+ * @returns Names of the modifiers, with the `~` of a negated one.
+ */
+function getModifierNames(rule: string): string[] {
+    const node = parseAst(rule);
+
+    if (node.type !== NetworkRuleType.NetworkRule) {
+        throw new Error(`${rule} is no network rule`);
+    }
+
+    return (node.modifiers?.children ?? []).map(({ exception, name }) => `${exception ? '~' : ''}${name.value}`);
+}
+
 describe('names of the problems of a rule', () => {
     it('has an example for every name of every message, and no others', () => {
         const texts: Record<string, string> = MESSAGES;
@@ -72,6 +92,16 @@ describe('names of the problems of a rule', () => {
             .toEqual(listPairs(names));
     });
 
+    it('has every deprecation text of the compatibility data', () => {
+        const products = Object.values(ValidationPlatform).map((product) => Platform[product]);
+        const texts = listModifierFiles().flatMap((name) => (
+            products.map((product) => modifiersCompatibilityTable.query(name, product)?.deprecationMessage ?? '')
+        ));
+        const known = [MESSAGES.DEPRECATED, MESSAGES.DEPRECATED_NO_EFFECT];
+
+        expect(texts.filter((text) => text !== '' && !known.some((message) => text.includes(message)))).toEqual([]);
+    });
+
     it.each(['kind', 'code'] as const)('has an example for every %s of the contract', (field) => {
         const name = field === 'kind' ? 'RuleProblemKind' : 'RuleProblemCode';
         const values = [...ContractModel.load().getValueSet(ContractEntry.Root, name).values()];
@@ -79,6 +109,36 @@ describe('names of the problems of a rule', () => {
         const used = new Set<string | number>(examples.map((example) => example[field]));
 
         expect(values.filter((value) => !used.has(value))).toEqual([]);
+    });
+
+    it.each([
+        ['Modifier', 'ModifierCheck'],
+        ['Combination', 'CombinationCheck'],
+    ])('has an example for every code of the kind %s', (kind, checkName) => {
+        const codes = [...ContractModel.load().getValueSet(ContractEntry.Vocabulary, checkName).values()];
+        const used = new Set<string | number>(
+            [...PROBLEM_CASES, ...NEW_PROBLEM_CASES].filter((example) => example.kind === kind).map(({ code }) => code),
+        );
+
+        expect(codes.filter((code) => !used.has(code))).toEqual([CombinationVerdict.Ok]);
+    });
+
+    // These messages have two names, so the tables of 5.x have to tell which one an example gets
+    it.each(PROBLEM_CASES.filter(({ message }) => message === MESSAGES.CONFLICTS_WITH))(
+        '$product: $rule is the problem $code',
+        ({ rule, product, code }) => {
+            expect(getCombinationVerdict(getModifierNames(rule), product)).toBe(code);
+        },
+    );
+
+    it.each([
+        ...PROBLEM_CASES.filter(({ message }) => message === MESSAGES.UNKNOWN_SCRIPTLET),
+        ...SCRIPTLET_PROBLEM_CASES.filter(({ message }) => message === ScriptletMessage.NotSupported),
+    ])('$product: $rule is the problem $code', ({ rule, code }) => {
+        // Without a product, the table looks for the scriptlet in all products
+        const isUnknown = validateScriptlet(rule, null).includes(ScriptletMessage.NotFound);
+
+        expect(code).toBe(isUnknown ? 'UnknownScriptlet' : 'ScriptletNotSupported');
     });
 
     it.each(NEW_PROBLEM_CASES)('$product: $rule is no problem in 5.x', ({ rule, product }) => {

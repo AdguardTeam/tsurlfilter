@@ -98,7 +98,7 @@ export const REPLACED_SYMBOLS: readonly ReplacedSymbol[] = [
     },
     {
         symbol: 'AdblockSyntaxError',
-        consumers: [Consumer.Tsurlfilter, Consumer.Aglint],
+        consumers: [Consumer.Tsurlfilter],
         replacements: ['AdblockSyntaxError'],
         note: 'It has a `code`. The library creates it, so tests cannot call the constructor.',
     },
@@ -219,19 +219,13 @@ export const REPLACED_SYMBOLS: readonly ReplacedSymbol[] = [
             + '`mediaQueryPlace` can be `null`.',
     },
     {
-        symbol: 'Domain',
-        consumers: [Consumer.Aglint],
-        replacements: ['Domain'],
-        note: 'It has a `kind`.',
-    },
-    {
         symbol: 'DomainItem',
         consumers: [Consumer.Tsurlfilter],
         replacements: ['Domain'],
     },
     {
         symbol: 'DomainList',
-        consumers: [Consumer.Tsurlfilter, Consumer.Aglint],
+        consumers: [Consumer.Tsurlfilter],
         replacements: ['DomainList'],
     },
     {
@@ -410,11 +404,6 @@ export const REPLACED_SYMBOLS: readonly ReplacedSymbol[] = [
             + 'a rule that it left out is a `SkippedCursor`.',
     },
     {
-        symbol: 'PlatformsByProduct',
-        consumers: [Consumer.Aglint],
-        replacements: ['productGroups'],
-    },
-    {
         symbol: 'PreProcessorCommentRule',
         consumers: [Consumer.Aglint],
         replacements: ['PreProcessorCommentRule'],
@@ -461,7 +450,7 @@ export const REPLACED_SYMBOLS: readonly ReplacedSymbol[] = [
     },
     {
         symbol: 'RegExpUtils',
-        consumers: [Consumer.Tsurlfilter, Consumer.DnrConverter, Consumer.Aglint],
+        consumers: [Consumer.Tsurlfilter, Consumer.DnrConverter],
         replacements: ['RegExpUtils'],
     },
     {
