@@ -19,6 +19,7 @@ const UBO_MV3 = [Platform.UboExtChromeMv3, Platform.UboExtOperaMv3, Platform.Ubo
 const ABP_CHROMIUM_MV2 = [Platform.AbpExtChrome, Platform.AbpExtOpera, Platform.AbpExtEdge];
 const ABP_MV2 = [...ABP_CHROMIUM_MV2, Platform.AbpExtFirefox];
 const ABP_MV3 = [Platform.AbpExtChromeMv3, Platform.AbpExtOperaMv3, Platform.AbpExtEdgeMv3];
+const DNS = [Platform.AdgDnsHome, Platform.AdgDnsCloud, Platform.AdgDnsApps];
 
 /**
  * Validates one modifier for one product.
@@ -140,6 +141,35 @@ describe('modifier data', () => {
             const canonical = modifiersCompatibilityTable.get(name, platform);
             expect(canonical?.name).toBe(name);
             expect(modifiersCompatibilityTable.get(alias, platform)).toBe(canonical);
+        });
+    });
+
+    describe('DNS products', () => {
+        test.each(DNS.map((platform) => [platform.toString(), platform] as const))(
+            '%s supports only the DNS modifiers',
+            (_id, platform) => {
+                expect([...modifiersCompatibilityTable.getAll(platform).keys()].sort())
+                    .toEqual(['badfilter', 'denyallow', 'important']);
+            },
+        );
+
+        test('are not in the answers for the other products of AdGuard', () => {
+            const { docs } = modifiersCompatibilityTable.get('important', Platform.AdgDnsHome)!;
+
+            expect(docs).toBe('https://adguard-dns.io/kb/general/dns-filtering-syntax/#important-modifier');
+            expect(modifiersCompatibilityTable.queryAll('important', Platform.AdgDnsAny).map((data) => data.docs))
+                .toEqual([docs]);
+
+            for (const platform of [Platform.AdgAny, Platform.Any]) {
+                expect(modifiersCompatibilityTable.queryAll('important', platform).map((data) => data.docs))
+                    .not.toContain(docs);
+            }
+
+            const grouped = [...modifiersCompatibilityTable.groupByProduct().values()]
+                .flatMap((features) => features.get('important') ?? []);
+
+            expect(grouped).toHaveLength(2);
+            expect(grouped.map((data) => data.docs)).not.toContain(docs);
         });
     });
 

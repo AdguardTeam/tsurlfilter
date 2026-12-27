@@ -377,6 +377,114 @@ describe('modifier combinations', () => {
     });
 });
 
+describe('DNS products', () => {
+    const HOME = Platform.AdgDnsHome;
+    const CLOUD = Platform.AdgDnsCloud;
+    const APPS = Platform.AdgDnsApps;
+    const ANY = Platform.AdgDnsAny;
+    const ALL = [HOME, CLOUD, APPS, ANY];
+    const { COSMETIC_RULE_FOR_DNS, DOLLAR_SIGN_IN_DNS_PATTERN, REPEATED_MODIFIER } = RULE_VALIDATION_MESSAGE;
+    const INVALID_DENYALLOW = `${VALIDATION_ERROR_PREFIX.INVALID_LIST_VALUES}: 'denyallow'`;
+
+    it.each<[string, string, Platform[]]>([
+        ['example.org##.ad', COSMETIC_RULE_FOR_DNS, ALL],
+        ['#@#.ad', COSMETIC_RULE_FOR_DNS, ALL],
+        ["#%#//scriptlet('unknown')", COSMETIC_RULE_FOR_DNS, ALL],
+        ['||example.org^$important,important', `${REPEATED_MODIFIER}: 'important'`, [APPS, ANY]],
+        ['*$denyallow=a.com,denyallow=b.com', `${REPEATED_MODIFIER}: 'denyallow'`, [APPS, ANY]],
+        ['*$denyallow=~a.com', `${VALIDATION_ERROR_PREFIX.NOT_NEGATABLE_VALUE}: 'denyallow': 'a.com'`, ALL],
+        // Only AdGuard Home and AdGuard DNS read it as any TLD, and do not check the name before it
+        ['*$denyallow=example.*', `${INVALID_DENYALLOW}: 'example.*'`, [APPS, ANY]],
+        ['*$denyallow=a.b.*', `${INVALID_DENYALLOW}: 'a.b.*'`, [APPS, ANY]],
+        ['*$denyallow=a_b.*', `${INVALID_DENYALLOW}: 'a_b.*'`, [APPS, ANY]],
+        ['*$denyallow=xn--a.*', `${INVALID_DENYALLOW}: 'xn--a.*'`, [APPS, ANY]],
+        ['*$denyallow=*.*', `${INVALID_DENYALLOW}: '*.*'`, ALL],
+        // The apps do not check the names
+        ['*$denyallow=_a.b_c.com', `${INVALID_DENYALLOW}: '_a.b_c.com'`, [HOME, CLOUD, ANY]],
+        ['*$denyallow=xn--a.com', `${INVALID_DENYALLOW}: 'xn--a.com'`, [HOME, CLOUD, ANY]],
+        ['*$denyallow=a.xn--b1c', `${INVALID_DENYALLOW}: 'a.xn--b1c'`, [HOME, CLOUD, ANY]],
+        ['*$denyallow=a.xn--b1c.com', `${INVALID_DENYALLOW}: 'a.xn--b1c.com'`, [HOME, CLOUD, ANY]],
+        // No product finds a domain with an uppercase letter
+        ['*$denyallow=EXAMPLE.com|a.com', `${INVALID_DENYALLOW}: 'EXAMPLE.com'`, ALL],
+        // Only the apps ignore an empty item, the spaces around an item, and the dot at the end
+        ['*$denyallow=a.com||b.com', `${INVALID_DENYALLOW}: ''`, [HOME, CLOUD, ANY]],
+        ['*$denyallow=a.com| b.com', `${INVALID_DENYALLOW}: ' b.com'`, [HOME, CLOUD, ANY]],
+        ['*$denyallow=example.com.', `${INVALID_DENYALLOW}: 'example.com.'`, [HOME, CLOUD, ANY]],
+        ['*$denyallow=1.2.3.40', `${INVALID_DENYALLOW}: '1.2.3.40'`, ALL],
+        ['*$denyallow=a.c', `${INVALID_DENYALLOW}: 'a.c'`, ALL],
+        ['*$denyallow=a.co1', `${INVALID_DENYALLOW}: 'a.co1'`, ALL],
+        ['*$denyallow=a-.com', `${INVALID_DENYALLOW}: 'a-.com'`, ALL],
+        [`*$denyallow=a.${'b'.repeat(64)}`, `${INVALID_DENYALLOW}: 'a.${'b'.repeat(64)}'`, ALL],
+        // The apps that filter web traffic read this whole rule as a regular expression
+        ['/ads/$denyallow=/a$.b/', `${INVALID_DENYALLOW}: '/a$.b/'`, ALL],
+        ['*$denyallow=[::1]', `${INVALID_DENYALLOW}: '[::1]'`, ALL],
+        ['*$denyallow=*.example.com', `${INVALID_DENYALLOW}: '*.example.com'`, ALL],
+        ['*$denyallow=-a.com', `${INVALID_DENYALLOW}: '-a.com'`, ALL],
+        [`*$denyallow=${'a'.repeat(64)}.com`, `${INVALID_DENYALLOW}: '${'a'.repeat(64)}.com'`, ALL],
+        [
+            `*$denyallow=${'a.'.repeat(125)}comm`,
+            `${INVALID_DENYALLOW}: '${'a.'.repeat(125)}comm'`,
+            ALL,
+        ],
+        // The apps start the modifiers at the last `$`, and drop a pattern with another one
+        ['||a$b^$important', DOLLAR_SIGN_IN_DNS_PATTERN, [APPS, ANY]],
+        [String.raw`||a\$b^$important`, DOLLAR_SIGN_IN_DNS_PATTERN, [APPS, ANY]],
+        ['||example.org^$denyallow=example.com$important', DOLLAR_SIGN_IN_DNS_PATTERN, [APPS, ANY]],
+        ['||a$b^', DOLLAR_SIGN_IN_DNS_PATTERN, [APPS, ANY]],
+    ])('%s: %s on [%s]', (text, message, expected) => {
+        for (const platform of ALL) {
+            expect([platform.toString(), validate(text, platform)])
+                .toEqual([platform.toString(), expected.includes(platform) ? [`error: ${message}`] : []]);
+        }
+    });
+
+    it.each([
+        '||example.org^',
+        '@@||example.org^$important',
+        '||example.org^$badfilter',
+        // Without `$domain`, and with a domain in the pattern
+        '*$denyallow=example.com|example.net|localhost|xn--p1ai.xn--p1ai|a.xn--b1c8.com|axn--b.com',
+        `*$denyallow=${'a.'.repeat(125)}com`,
+        `*$denyallow=${'a'.repeat(63)}.com`,
+        '||org^$denyallow=example.org',
+        // The apps that filter web traffic read these rules in another way
+        '/ads/$important',
+        '/a$b/$important',
+        '/a$b/',
+    ])('accept %s', (text) => {
+        for (const platform of ALL) {
+            expect(validate(text, platform)).toEqual([]);
+        }
+    });
+
+    it('need a domain in $denyallow', () => {
+        expect(validate('*$denyallow=|', APPS))
+            .toEqual([`error: ${VALIDATION_ERROR_PREFIX.VALUE_INVALID}: 'denyallow'`]);
+
+        for (const platform of [HOME, CLOUD, ANY]) {
+            expect(validate('*$denyallow=|', platform)).toEqual([`error: ${INVALID_DENYALLOW}: '', ''`]);
+        }
+    });
+
+    it('do not support the modifiers for web traffic', () => {
+        expect(validate('||example.org^$script', HOME)).toEqual(['error: AdGuard Home does not support the modifier']);
+        expect(validate('||example.org^$domain=a.com', CLOUD))
+            .toEqual(['error: AdGuard DNS does not support the modifier']);
+        expect(validate('||example.org^$third-party', APPS))
+            .toEqual(['error: DNS filtering of AdGuard apps does not support the modifier']);
+    });
+
+    it('accept host rules', () => {
+        const rule = parser.parse('127.0.0.1 example.org', { parseHostRules: true });
+
+        for (const platform of ALL) {
+            const context = new ValidationContext();
+            RuleValidator.validate(rule, platform, context);
+            expect(context.issues ?? []).toEqual([]);
+        }
+    });
+});
+
 describe('regular expressions of AdGuard apps', () => {
     describe.each([
         ['removeparam', (pattern: string) => `/${pattern}/`],

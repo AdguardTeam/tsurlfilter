@@ -28,7 +28,7 @@ Table of contents:
 
 Currently, the following categories are supported. Each category has its own compatibility table:
 
-- [Rule modifiers][modifiers-table] ([Extended version][modifiers-table-extended])
+- [Rule modifiers][modifiers-table] ([Extended version][modifiers-table-extended], [DNS products][modifiers-table-dns])
 - [Redirect resources][redirects-table]
 - [Scriptlet resources][scriptlets-table]
 - (Extended) CSS pseudo-classes :construction:
@@ -41,6 +41,7 @@ modifiers or CSS selectors are used by all adblockers, but with different functi
 
 [modifiers-table]: ./wiki/modifiers-compatibility-table.md
 [modifiers-table-extended]: ./wiki/modifiers-compatibility-table-extended.md
+[modifiers-table-dns]: ./wiki/dns-modifiers-compatibility-table.md
 [redirects-table]: ./wiki/redirects-compatibility-table.md
 [scriptlets-table]: ./wiki/scriptlets-compatibility-table.md
 
@@ -88,6 +89,9 @@ The following specific platforms are supported:
 | `adg_cb_android`      | <img src="https://cdn.adguard.com/website/github.com/AGLint/adg_logo.svg" alt="AdGuard logo" width="14px"> [AdGuard Content Blocker for Android](https://adguard.com/adguard-content-blocker/overview.html)                                    | Content blocker        |
 | `adg_cb_ios`          | <img src="https://cdn.adguard.com/website/github.com/AGLint/adg_logo.svg" alt="AdGuard logo" width="14px"> [AdGuard Content Blocker for iOS](https://adguard.com/adguard-ios/overview.html)                                                    | Content blocker        |
 | `adg_cb_safari`       | <img src="https://cdn.adguard.com/website/github.com/AGLint/adg_logo.svg" alt="AdGuard logo" width="14px"> [AdGuard Content Blocker for Safari](https://adguard.com/adguard-safari/overview.html)                                              | Content blocker        |
+| `adg_dns_home`        | <img src="https://cdn.adguard.com/website/github.com/AGLint/adg_logo.svg" alt="AdGuard logo" width="14px"> [AdGuard Home](https://adguard.com/adguard-home/overview.html)                                                                      | DNS product            |
+| `adg_dns_cloud`       | <img src="https://cdn.adguard.com/website/github.com/AGLint/adg_logo.svg" alt="AdGuard logo" width="14px"> [AdGuard DNS](https://adguard-dns.io/)                                                                                              | DNS product            |
+| `adg_dns_apps`        | <img src="https://cdn.adguard.com/website/github.com/AGLint/adg_logo.svg" alt="AdGuard logo" width="14px"> DNS filtering of AdGuard apps                                                                                                   | DNS product            |
 | `ubo_ext_chrome`      | <img src="https://cdn.adguard.com/website/github.com/AGLint/ubo_logo.svg" alt="uBlock logo" width="14px"> [uBlock Origin for Google Chrome](https://chrome.google.com/webstore/detail/ublock-origin/cjpalhdlnbpafiamejdnhcphjbkeiagm)          | Browser extension      |
 | `ubo_ext_firefox`     | <img src="https://cdn.adguard.com/website/github.com/AGLint/ubo_logo.svg" alt="uBlock logo" width="14px"> [uBlock Origin for Mozilla Firefox](https://addons.mozilla.org/addon/ublock-origin/)                                                 | Browser extension      |
 | `ubo_ext_opera`       | <img src="https://cdn.adguard.com/website/github.com/AGLint/ubo_logo.svg" alt="uBlock logo" width="14px"> [uBlock Origin for Opera](https://addons.opera.com/extensions/details/ublock/)                                                       | Browser extension      |
@@ -118,6 +122,7 @@ This is useful when we want to specify compatibility for a group of platforms, b
 | `adg_ext_any`         | Any AdGuard browser extension                                                       | `adg_ext_chromium`, `adg_ext_firefox`                           |
 | `adg_ext_chromium`    | AdGuard browser extension for Chromium-based browsers\*                             | `adg_ext_chrome`, `adg_ext_opera`, `adg_ext_edge`               |
 | `adg_safari_any`      | Any AdGuard Safari-like content blocker                                             | `adg_cb_ios`, `adg_cb_safari`                                   |
+| `adg_dns_any`         | Any AdGuard DNS product                                                             | `adg_dns_home`, `adg_dns_cloud`, `adg_dns_apps`                 |
 | `ubo_any`             | Any uBlock Origin browser extension                                                 | `ubo_ext_any`                                                   |
 | `ubo_ext_any`         | Any uBlock Origin browser extension                                                 | `ubo_ext_chromium`, `ubo_ext_firefox`                           |
 | `ubo_ext_chromium`    | uBlock Origin browser extension for Chromium-based browsers\*                       | `ubo_ext_chrome`, `ubo_ext_opera`, `ubo_ext_edge`               |
@@ -126,6 +131,12 @@ This is useful when we want to specify compatibility for a group of platforms, b
 | `abp_ext_chromium`    | Adblock Plus browser extension for Chromium-based browsers\*                        | `abp_ext_chrome`, `abp_ext_opera`, `abp_ext_edge`               |
 
 <!-- markdownlint-enable MD013 -->
+
+The DNS products of AdGuard filter DNS requests, and not web traffic, so they have their own rules. They are only in
+`adg_dns_any`: **`any` and `adg_any` do not contain them**, and neither does the result of `groupByProduct()`.
+
+DNS filter lists can have host rules, e.g. `127.0.0.1 example.org`. The parser reads them as host rules only with the
+`parseHostRules: true` option.
 
 \* Chromium-based browsers include Google Chrome, Microsoft Edge, Opera, Brave, Vivaldi, etc. See more details
 [here](<https://en.wikipedia.org/wiki/Chromium_(web_browser)>).
@@ -136,7 +147,7 @@ Platform expressions allow you to specify multiple platforms or exclude specific
 
 - **`|` (OR operator):** Combine multiple platforms. Example: `adg_os_any|ubo_ext_chrome` means AdGuard OS apps OR
   uBlock Origin for Chrome.
-- **`~` (NOT operator):** Exclude specific platforms. Example: `adg_any|~adg_cb_ios` means all AdGuard products
+- **`~` (NOT operator):** Exclude specific platforms. Example: `adg_any|~adg_cb_ios` means all platforms of `adg_any`
   EXCEPT AdGuard Content Blocker for iOS.
 
 These expressions are commonly used in compatibility data YAML files to define feature support across multiple
@@ -151,7 +162,8 @@ The programmatic API provides a type-safe way to query compatibility data using 
 The `Platform` class represents a hierarchical platform identifier with three levels:
 
 1. **Product** (`adg`, `ubo`, `abp`, or `any`): The adblocker product
-2. **Type** (`os`, `ext`, `cb`, or `any`): The platform type (OS app, browser extension, content blocker)
+2. **Type** (`os`, `ext`, `cb`, `dns`, or `any`): The platform type (OS app, browser extension, content blocker, DNS
+   product)
 3. **Specific** (e.g., `windows`, `chrome`, `ios`): The specific platform variant
 
 Each level can be wildcarded using `any` or omitted to create generic queries that match multiple platforms.
@@ -168,9 +180,9 @@ Platform.AdgOsAny        // { product: 'adg', type: 'os', specific: undefined }
 
 // Product wildcard: matches all platforms of this product
 Platform.AdgAny          // { product: 'adg', type: undefined, specific: undefined }
-                         // Matches: all AdGuard platforms
+                         // Matches: all AdGuard platforms, except for the DNS products
 
-// Full wildcard: matches any platform
+// Full wildcard: matches any platform, except for the DNS products
 Platform.Any             // { product: 'any', type: undefined, specific: undefined }
 ```
 
@@ -184,6 +196,7 @@ Platform.Any             // { product: 'any', type: undefined, specific: undefin
 | `toString(): string` | Convert to string (e.g., `'adg_os_windows'`) |
 | `matches(target: Platform): boolean` | Check if this platform matches target (wildcard matching) |
 | `isWildcard: boolean` | Check if platform contains wildcards |
+| `isDns: boolean` | Check if platform is a DNS product, or all of them |
 | `toHumanReadable(): string` | Get human-readable name |
 | `getAllConcretePlatforms(): Platform[]` | Get all non-wildcard platforms |
 
@@ -198,7 +211,7 @@ import { PlatformExpressionEvaluator } from '@adguard/agtree';
 
 // Evaluate expression with negation
 const platforms = PlatformExpressionEvaluator.evaluate('adg_any|~adg_cb_ios');
-// Returns: Array of all AdGuard platforms except adg_cb_ios
+// Returns: Array of all platforms of adg_any except adg_cb_ios
 
 // Optimize platform lists (collapse to wildcards when possible)
 const optimized = PlatformExpressionEvaluator.optimize([
@@ -212,7 +225,7 @@ const optimized = PlatformExpressionEvaluator.optimize([
 
 **Key features:**
 
-- **Wildcard expansion:** Expands wildcards like `adg_any` to all concrete AdGuard platforms
+- **Wildcard expansion:** Expands wildcards like `adg_any` to all of their concrete platforms
 - **Negation support:** Excludes specific platforms using `~` operator
 - **Optimization:** Collapses concrete platforms into wildcards when all members are present
 - **Validation:** Throws errors for invalid platform names or malformed expressions
@@ -242,7 +255,7 @@ All tables extend `CompatibilityTableBase` and provide the same core methods:
 | `queryAll(name: string, platform: Platform): T[]` | Query all matching data (handles wildcards) |
 | `getAll(platform: Platform): Map<string, T[]>` | Get all features for platform |
 | `getAllVariants(name: string): T[]` | Get all platform variants of feature |
-| `groupByProduct(): Map<AdblockProduct, Map<string, T[]>>` | Group all features by product |
+| `groupByProduct(): Map<AdblockProduct, Map<string, T[]>>` | Group all features by product, without the DNS products |
 | `translate(name: string, platform: Platform): T \| null` | Map a name or alias of any product onto the platform's entry |
 
 <!-- markdownlint-enable MD013 -->
@@ -464,7 +477,7 @@ const grouped = modifiersCompatibilityTable.groupByProduct();
 
 // Access AdGuard-specific modifiers
 const adgModifiers = grouped.get(AdblockProduct.Adg);
-// Returns: Map<string, ModifierData[]> with all AdGuard modifiers
+// Returns: Map<string, ModifierData[]> with all modifiers of adg_any
 
 // Access uBlock Origin-specific modifiers
 const uboModifiers = grouped.get(AdblockProduct.Ubo);

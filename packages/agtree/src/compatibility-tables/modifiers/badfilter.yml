@@ -8,5 +8,8 @@ common:
 adg_any|~adg_cb_android:
   docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#badfilter-modifier
 
+adg_dns_any:
+  docs: https://adguard-dns.io/kb/general/dns-filtering-syntax/#badfilter-modifier
+
 ubo_ext_any:
   docs: https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#badfilter

@@ -6,7 +6,7 @@ import isIp from 'is-ip';
 
 import { ModifierChecks } from '../compatibility-tables/modifier-checks';
 import { modifiersCompatibilityTable } from '../compatibility-tables/modifiers';
-import { type Platform, PlatformType, ProductCode } from '../compatibility-tables/platform';
+import { Platform, PlatformType, ProductCode } from '../compatibility-tables/platform';
 import { scriptletsCompatibilityTable } from '../compatibility-tables/scriptlets';
 import { hasManifestV3 } from '../compatibility-tables/utils/manifest-v3';
 import { DomainChecks } from '../compatibility-tables/validators/domain-checks';
@@ -258,6 +258,7 @@ export class RuleValidator {
 
         if (
             platform.product === ProductCode.Adg
+            && !platform.isDns
             && modifiers.length > 0
             && listStart.position < pattern.length
         ) {
@@ -270,6 +271,15 @@ export class RuleValidator {
             } else {
                 ctx.addWarningFromNode(message, rule);
             }
+        }
+
+        // The last `$` of a DNS rule is the start of the modifiers, and the apps drop a rule with another one
+        if (
+            platform.matches(Platform.AdgDnsApps)
+            && pattern.includes(DOLLAR_SIGN)
+            && !RegExpUtils.isRegexPattern(pattern)
+        ) {
+            ctx.addErrorFromNode(RULE_VALIDATION_MESSAGE.DOLLAR_SIGN_IN_DNS_PATTERN, rule.pattern);
         }
 
         RuleValidator.validateModifierCombinations(rule, names, platform, ctx);
@@ -328,16 +338,18 @@ export class RuleValidator {
         const isApp = platform.type === PlatformType.Os;
         const isExtension = platform.product === ProductCode.Adg && platform.type === PlatformType.Ext;
         const isUbo = platform.product === ProductCode.Ubo;
+        const includesDnsOfApps = platform.matches(Platform.AdgDnsApps);
 
         // https://adguard.com/kb/general/ad-filtering/create-own-filters/#domain-modifier
-        if (isApp || isUbo) {
+        if (isApp || isUbo || includesDnsOfApps) {
             const usedNames = new Set<string>();
 
             modifiers.forEach((modifier, index) => {
                 const name = modifiersCompatibilityTable.query(names[index], platform)?.name;
 
-                // uBlock Origin allows only `_` more than once
-                if (!name || (isUbo ? name === UNDERSCORE : !SINGLE_USE_MODIFIERS.has(name))) {
+                // uBlock Origin allows only `_` more than once. DNS filtering of the apps does not allow any modifier
+                // more than once
+                if (!name || (isUbo && name === UNDERSCORE) || (isApp && !SINGLE_USE_MODIFIERS.has(name))) {
                     return;
                 }
 
@@ -516,6 +528,11 @@ export class RuleValidator {
      * @param ctx Validation context to collect issues into.
      */
     private static validateCosmeticRule(rule: AnyCosmeticRule, platform: Platform, ctx: ValidationContext): void {
+        if (platform.isDns) {
+            ctx.addErrorFromNode(RULE_VALIDATION_MESSAGE.COSMETIC_RULE_FOR_DNS, rule);
+            return;
+        }
+
         const domains = rule.domains.children;
         const wholeRegexps = new Set(
             // A rule in the syntax of another product needs conversion

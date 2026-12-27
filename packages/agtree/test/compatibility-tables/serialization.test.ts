@@ -10,6 +10,7 @@ import {
     redirectsCompatibilityTableData,
     scriptletsCompatibilityTableData,
 } from '../../src/compatibility-tables/compatibility-table-data';
+import { Platform } from '../../src/compatibility-tables/platform';
 import { TrieNode } from '../../src/compatibility-tables/trie';
 import { type CompatibilityTable, type HybridCompatibilityTableRow } from '../../src/compatibility-tables/types';
 
@@ -26,15 +27,17 @@ const rebuildRows = <T>(
     table: CompatibilityTable<T>,
 ): Map<string, HybridCompatibilityTableRow<T>[]> => {
     const code = generateDataModuleCode(varName, serializeCompact(table))
+        .replace("import { Platform } from './platform';", '')
         .replace("import { TrieNode } from './trie';", '')
         .replace(`export const ${varName} = wrapper;`, 'return wrapper.rows;');
 
     // eslint-disable-next-line @typescript-eslint/no-implied-eval
-    const factory = new Function('TrieNode', code) as (
+    const factory = new Function('Platform', 'TrieNode', code) as (
+        platform: typeof Platform,
         trieNode: typeof TrieNode,
     ) => Map<string, HybridCompatibilityTableRow<T>[]>;
 
-    return factory(TrieNode);
+    return factory(Platform, TrieNode);
 };
 
 /**
@@ -61,7 +64,7 @@ const compareTables = <T extends object>(
             expect(Array.from(rebuiltRow.flatMap.keys()), `${label}: platforms for ${name}`)
                 .toEqual(Array.from(row.flatMap.keys()));
             expect(rebuiltRow.shared, `${label}: data for ${name}`).toEqual(row.shared);
-            expect(rebuiltRow.trie).toBeInstanceOf(TrieNode);
+            expect(rebuiltRow.trie, `${label}: trie for ${name}`).toStrictEqual(row.trie);
         });
     }
 };

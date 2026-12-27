@@ -98,7 +98,8 @@ where
     - A single specific platform (e.g., `[Platform.AdgExtChrome]`)
     - A single generic platform for one product (e.g., `[Platform.AdgAny]`, `[Platform.UboAny]`)
     - Multiple platforms from different products (e.g., `[Platform.AdgAny, Platform.UboAny]`) -
-      in this case validation is skipped and returns `{ valid: true }`
+      in this case validation is skipped and returns `{ valid: true }`. The DNS products (`Platform.AdgDnsAny`) count
+      as a separate product
 
 - `Modifier` is a [common parser type][parser-modifier-type]
 

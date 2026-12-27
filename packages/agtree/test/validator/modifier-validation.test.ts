@@ -5,7 +5,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { parseModifier } from '../../src/ast-utils/parsing';
-import { Platform } from '../../src/compatibility-tables';
+import { Platform, PlatformExpressionEvaluator } from '../../src/compatibility-tables';
 import { modifiersCompatibilityTable } from '../../src/compatibility-tables/modifiers';
 import { PlatformSpecific, PlatformType, ProductCode } from '../../src/compatibility-tables/platform';
 import { SpecificPlatform } from '../../src/compatibility-tables/platform-compat';
@@ -1914,6 +1914,52 @@ describe('characters of the modifier list in a value', () => {
     });
 });
 
+describe('several DNS products', () => {
+    const HOME = Platform.AdgDnsHome;
+    const CLOUD = Platform.AdgDnsCloud;
+    const APPS = Platform.AdgDnsApps;
+
+    test.each<[string, Platform[], boolean]>([
+        // Only AdGuard Home and AdGuard DNS read it as any TLD
+        ['denyallow=example.*', [HOME, CLOUD], true],
+        ['denyallow=example.*', [HOME, APPS], false],
+        ['denyallow=example.*', [HOME, CLOUD, APPS], false],
+        // Only the apps ignore the dot at the end
+        ['denyallow=example.com.', [APPS], true],
+        ['denyallow=example.com.', [CLOUD, APPS], false],
+        ['denyallow=example.com', [HOME, CLOUD, APPS], true],
+        ['important', [HOME, CLOUD, APPS], true],
+        ['third-party', [HOME, APPS], false],
+    ])('%s on [%s] is valid: %s, in any order', (raw, platforms, expected) => {
+        const modifier = parseModifier(raw);
+
+        expect(modifierValidator.validate(platforms, modifier).valid).toBe(expected);
+        expect(modifierValidator.validate([...platforms].reverse(), modifier).valid).toBe(expected);
+    });
+
+    test.each([
+        'badfilter',
+        'denyallow=example.com',
+        'denyallow=example.com.',
+        'denyallow=example.*',
+        'denyallow=a_b.com',
+        'denyallow=xn--a.com',
+        'domain=example.com',
+    ])('%s gives the same answer for all products as for `adg_dns_any`', (raw) => {
+        const modifier = parseModifier(raw);
+
+        expect(modifierValidator.validate(PlatformExpressionEvaluator.evaluate('adg_dns_any'), modifier).valid)
+            .toBe(modifierValidator.validate([Platform.AdgDnsAny], modifier).valid);
+    });
+
+    test('for the other products, the first platform decides', () => {
+        const modifier = parseModifier('cookie=/a$b/');
+
+        expect(modifierValidator.validate([Platform.AdgExtChrome, Platform.AdgOsWindows], modifier).valid).toBe(true);
+        expect(modifierValidator.validate([Platform.AdgOsWindows, Platform.AdgExtChrome], modifier).valid).toBe(false);
+    });
+});
+
 test.each([
     ['app=Example,App.exe', 'Example,App.exe'],
     ['app=com.example|,App.exe', ',App.exe'],
@@ -1959,6 +2005,8 @@ describe('validation is skipped for several products', () => {
         [Platform.AdgAny, Platform.AbpAny],
         [Platform.UboAny, Platform.AbpAny],
         [Platform.AdgAny, Platform.UboAny, Platform.AbpAny],
+        [Platform.AdgAny, Platform.AdgDnsAny],
+        [Platform.AdgDnsHome, Platform.AdgOsWindows],
     ];
 
     test.each<{ raw: string; isException?: boolean }>([
@@ -2159,6 +2207,16 @@ describe('value validators', () => {
         ['url', 'EMPTY_URL'],
     ])('%s reports an empty value', (name, issue) => {
         expect(getIssues(name, '')).toEqual([issue]);
+    });
+
+    test('pipe_separated_denyallow_domains reports a negated domain once for DNS products', () => {
+        const context = new ValidationContext();
+        validate('pipe_separated_denyallow_domains', '~a.com|b', context, Platform.AdgDnsHome);
+
+        expect(context.issues?.map(({ messageId, data }) => [messageId, data?.values])).toEqual([
+            ['NEGATED_DOMAIN_VALUES', ['a.com']],
+            ['INVALID_DOMAIN_LIST_VALUES', ['b']],
+        ]);
     });
 
     test.each([
