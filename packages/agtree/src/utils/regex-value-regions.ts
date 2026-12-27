@@ -396,7 +396,8 @@ export function findRegexValueRegion(
  *
  * A `$` in such a rule belongs to the regexp, even when a modifier name follows
  * it, e.g. in `/foo$bar=baz/`. A rule with one more `/`, such as
- * `/ads/$domain=/x/`, can end with a regexp value.
+ * `/ads/$domain=/x/`, can end with a regexp value. A `/` in a character class is
+ * a part of the regexp, e.g. in `/ads[/$a-z,]$/`.
  *
  * @param rule Rule text, or a source string containing the rule.
  * @param patternStart Start of the pattern, after the `@@`.
@@ -406,7 +407,7 @@ export function findRegexValueRegion(
  */
 export function isWholeRuleRegex(rule: string, patternStart: number, end: number): boolean {
     return isRegexPattern(rule, patternStart, end)
-        && findUnescapedSlash(rule, patternStart + 1, end) === end - 1;
+        && new RegexLiteralFinder().findClosingSlash(rule, patternStart + 1, end) === end - 1;
 }
 
 /**
@@ -416,6 +417,11 @@ export function isWholeRuleRegex(rule: string, patternStart: number, end: number
  * and is not inside a regexp value, a replacement, or a regexp pattern that ends
  * the rule. So the `$` characters in `example.org^$removeparam=/a$b/`,
  * `$replace=/(a)/$1/` and `/a$b/` are not taken for the separator.
+ *
+ * `NetworkRuleParser.findNetSeparator()` finds the same separator in the tokens
+ * of a rule. A change of one of them needs the same change in the other. They do
+ * not share the code, because this function has no tokens, and a rule has fewer
+ * tokens than characters, so the parser reads less.
  *
  * @param rule Network rule text.
  * @param end Index one past the last character to scan. Defaults to the end of
@@ -436,10 +442,20 @@ export function findNetworkRuleSeparatorIndex(rule: string, end: number = rule.l
     }
 
     let regions: readonly RegexValueRegion[] | null = null;
+    let hasSlashAfter = false;
 
     for (let i = end - 1; i >= patternStart; i -= 1) {
+        if (rule[i] === REGEX_MARKER) {
+            hasSlashAfter = true;
+        }
         if (rule[i] !== DOLLAR_SIGN || rule[i - 1] === BACKSLASH || !isModifierListStart(rule, i, end)) {
             continue;
+        }
+
+        // There is always a `/` after a `$` in a regexp value, so a `$` without a
+        // `/` after it is the separator, e.g. in `/\.js$/$script`
+        if (!hasSlashAfter) {
+            return i;
         }
 
         regions ??= collectRegexValueRegions(rule, 0, end);

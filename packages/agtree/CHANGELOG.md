@@ -463,6 +463,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - Commas in a regular expression no longer split a modifier list, e.g. in
   `$requestheader=x-name:/a{1,2}/`, `$domain=example.com|/a,b/,script` or
   `$removeparam=~/a,b/`.
+- A `$` in a network rule that is one regular expression no longer starts a
+  modifier list, e.g. in `/ads[/$a-z,]$/`.
 - A rule with a cosmetic separator inside a regular expression is parsed
   correctly, e.g. `||example.com^$removeparam=/a##b/` or `/a##b/i##.ad`.
 - `$replace`, `$urltransform` and `$uritransform` values end at the correct `/`,

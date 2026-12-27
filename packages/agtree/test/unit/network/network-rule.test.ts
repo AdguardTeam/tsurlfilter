@@ -26,6 +26,9 @@ describe('network rule nodes', () => {
         ['/foo$bar,baz/', '/foo$bar,baz/'],
         ['/foo$bar=baz/', '/foo$bar=baz/'],
         ['/banner/ ', '/banner/'],
+        ['/ads[/$a-z,]$/', '/ads[/$a-z,]$/'],
+        ['@@/ads[/$a-z,]$/', '/ads[/$a-z,]$/'],
+        ['/ads[/$domain=a.com]x$/', '/ads[/$domain=a.com]x$/'],
     ])('marks the pattern of %j as a regular expression', (input, pattern) => {
         expect(parseRule(input).pattern).toMatchObject({ value: pattern, kind: ValueKind.Regex });
     });
@@ -47,6 +50,12 @@ describe('network rule nodes', () => {
         ['||example.org^$replace=/foo/bar/i', [['replace', '/foo/bar/i']]],
         ['||example.org^$replace=/foo/bar/i,script', [['replace', '/foo/bar/i'], ['script', undefined]]],
         ['||example.org^$removeparam=/a=b/', [['removeparam', '/a=b/']]],
+        ['||example.org^$removeparam=/a$b=c/', [['removeparam', '/a$b=c/']]],
+        ['||example.org^$removeparam=/a$b=c/,script', [['removeparam', '/a$b=c/'], ['script', undefined]]],
+        ['/a$b=c/$removeparam=/a$b=c/', [['removeparam', '/a$b=c/']]],
+        ['/a$/$script,domain=example.com', [['script', undefined], ['domain', 'example.com']]],
+        ['/ads[/$]/$script', [['script', undefined]]],
+        ['/ads[/$domain=/x/', [['domain', '/x/']]],
     ])('splits the modifiers of %j into names and values', (input, expected) => {
         const modifiers = parseRule(input).modifiers?.children;
 

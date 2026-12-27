@@ -11,7 +11,12 @@ import { isRegexValueEnd, isStepEnd, skipRegexFlags } from '../utils/regex-patte
 import { collectRegexValueRegions, findRegexValueRegion, type RegexValueRegion } from '../utils/regex-value-regions';
 
 import type { ParserContext } from './context';
-import { endsRegexDomain, skipWs, tokenStart } from './context';
+import {
+    endsRegexDomain,
+    findLastToken,
+    skipWs,
+    tokenStart,
+} from './context';
 import { cosmeticSepStartIndex, findCosmeticSeparator } from './cosmetic-separator';
 import { findAdgModifierListEnd, hasAdgModifierList } from './misc/modifier-list-end';
 
@@ -189,7 +194,7 @@ export function findRuleSeparator(ctx: ParserContext, startTi: number, endTi: nu
     // A separator can belong to a regexp only if a `/` stands before it.
     while (sep !== -1) {
         const sepTi = cosmeticSepStartIndex(sep);
-        if (sepTi === domainsTi || types.lastIndexOf(TokenType.Slash, sepTi - 1) < domainsTi) {
+        if (findLastToken(ctx, domainsTi, sepTi, TokenType.Slash) === -1) {
             return sep;
         }
 

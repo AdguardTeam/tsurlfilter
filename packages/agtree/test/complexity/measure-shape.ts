@@ -98,7 +98,7 @@ export function getParserEntries(shape: ComplexityShape): ParserEntry[] {
  *
  * @returns Number of operations.
  */
-function countOperations(run: () => void): number {
+export function countOperations(run: () => void): number {
     let steps = 0;
     const searched = measureNativeSearches(() => {
         steps = measureOperations(run);

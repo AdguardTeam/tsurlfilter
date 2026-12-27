@@ -19,7 +19,12 @@ import {
     type RegexValueRegion,
 } from '../../utils/regex-value-regions';
 import type { ParserContext } from '../context';
-import { regionEquals, skipWs, tokenStart } from '../context';
+import {
+    findLastToken,
+    regionEquals,
+    skipWs,
+    tokenStart,
+} from '../context';
 import { rejectWhitespace } from '../misc/modifier';
 import { EMPTY_MODIFIER_LIST_ERROR, EMPTY_MODIFIER_NAME_ERROR, ModifierListParser } from '../misc/modifier-list';
 import { isPotentialNetModifier } from '../misc/shared';
@@ -37,32 +42,6 @@ import {
     NR_SEPARATOR_INDEX_OFFSET,
 } from './constants';
 import { NetworkRuleHeader } from './network-rule-header';
-
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-// Helper Functions
-// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-/**
- * Finds the last `$` in a range of tokens.
- *
- * The search stops at the start of the rule. `lastIndexOf` would go on
- * through the whole token buffer if the rule has no `$`.
- *
- * @param types Token types.
- * @param startTi First token index of the search.
- * @param endTi Exclusive end of the search.
- *
- * @returns Token index of the `$`, or `-1` if there is none.
- */
-function findLastDollar(types: Uint8Array, startTi: number, endTi: number): number {
-    for (let ti = endTi - 1; ti >= startTi; ti -= 1) {
-        if (types[ti] === TokenType.DollarSign) {
-            return ti;
-        }
-    }
-
-    return -1;
-}
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Network Rule Parser
@@ -197,7 +176,7 @@ export class NetworkRuleParser implements StructuralParser {
         const isWholeRegex = ti < endTi && types[ti] === TokenType.Slash
             && isWholeRuleRegex(source, patternStartIdx, ruleEndIdx);
         // A `$` in a rule that is one regexp belongs to the regexp
-        const lastDollarTi = isWholeRegex ? -1 : findLastDollar(types, ti, endTi);
+        const lastDollarTi = isWholeRegex ? -1 : findLastToken(ctx, ti, endTi, TokenType.DollarSign);
         const sepTi = NetworkRuleParser.findNetSeparator(ctx, ti, endTi, lastDollarTi);
 
         const separatorSourceIdx = sepTi !== -1 ? tokenStart(ctx, sepTi) : NO_VALUE;
@@ -256,6 +235,9 @@ export class NetworkRuleParser implements StructuralParser {
      * Finds the separator (`$`) of the modifier list: the last `$` that can start
      * a list and is not inside of a regexp value.
      *
+     * `findNetworkRuleSeparatorIndex()` finds the same separator in a text without
+     * tokens. A change of one of them needs the same change in the other.
+     *
      * @param ctx Parser context.
      * @param startTi First token index of the pattern.
      * @param endTi Exclusive end of the rule.
@@ -269,13 +251,13 @@ export class NetworkRuleParser implements StructuralParser {
         endTi: number,
         lastDollarTi: number,
     ): number {
-        const { types, ends, source } = ctx;
+        const { ends, source } = ctx;
         let regions: readonly RegexValueRegion[] | null = null;
         let ti = lastDollarTi;
 
         while (ti !== -1) {
             const offset = tokenStart(ctx, ti);
-            const previousTi = findLastDollar(types, startTi, ti);
+            const previousTi = findLastToken(ctx, startTi, ti, TokenType.DollarSign);
 
             // A `$` after a backslash is never the separator, e.g. in `/^\\$ja=/`
             if (source.charCodeAt(offset - 1) !== CHAR_BACKSLASH && isPotentialNetModifier(ctx, ti + 1, endTi)) {
@@ -285,10 +267,19 @@ export class NetworkRuleParser implements StructuralParser {
                     return ti;
                 }
 
-                // Collected once, because the search would be quadratic for a rule
-                // with many `$`. The source can be a whole filter list, so read
-                // only the rule.
-                regions ??= collectRegexValueRegions(source, tokenStart(ctx, startTi), ends[endTi - 1]);
+                // Both searches run once, because they would be quadratic for a rule
+                // with many `$`
+                if (regions === null) {
+                    // There is always a `/` after a `$` in a regexp value, so a `$`
+                    // without a `/` after it is the separator, e.g. in `/\.js$/$script`
+                    if (findLastToken(ctx, ti, endTi, TokenType.Slash) === -1) {
+                        return ti;
+                    }
+
+                    // The source can be a whole filter list, so read only the rule
+                    regions = collectRegexValueRegions(source, tokenStart(ctx, startTi), ends[endTi - 1]);
+                }
+
                 if (findRegexValueRegion(regions, offset) === undefined) {
                     return ti;
                 }

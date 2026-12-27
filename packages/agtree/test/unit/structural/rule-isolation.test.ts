@@ -25,6 +25,7 @@ const RULES = [
     '[$a]',
     '/a/',
     '/a##b/',
+    '/a$b,c/',
     '/a/$script',
     '||a^',
     '||a^$a',
