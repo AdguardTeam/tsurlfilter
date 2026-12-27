@@ -730,8 +730,8 @@ export interface CssInjectionRuleBody extends Node {
 export interface ScriptletInjectionRuleBody extends Node {
     type: 'ScriptletInjectionRuleBody';
     /**
-     * The calls. The first parameter of a call is the name. An exception without a name, such as `#@%#//scriptlet()`,
-     * has no call, and `#@%#//scriptlet('')` has one with an empty name.
+     * The calls. The first parameter of a call is the name. `##+js()`, `#@#+js()` and `#@%#//scriptlet()` have no call,
+     * and `#@%#//scriptlet('')` has one with an empty name.
      */
     children: ParameterList[];
     /** `true` only for `script:inject(…)`, the old spelling of `+js(…)`. */
@@ -1393,8 +1393,8 @@ export function parseCommentRule(source: string, options?: CommentRuleOptions): 
 // - The empty modifier list of a cosmetic rule: `parseModifierList` throws `EmptyModifier`.
 // - The body of an HTML filtering rule can have a doubled quote in an attribute value, and unbalanced brackets in its
 //   last raw argument. `parseCssSelectorList` refuses both.
-// - An exception can call no scriptlet: `#@%#//scriptlet()`. `parseScriptletCall` does not know that the rule is an
-//   exception, so it throws `EmptyScriptletCall`.
+// - The rules `##+js()`, `#@#+js()` and `#@%#//scriptlet()` have no scriptlet call. `parseScriptletCall` throws
+//   `EmptyScriptletCall` for their bodies.
 // - A rule keeps a list value as `Raw` without a check. So `$domain=a.com||b.com` is a valid rule for the parser, but
 //   `parseDomainList` throws `EmptyListItem`, and `validateModifier` and `validateRule` give `InvalidValue`.
 //
