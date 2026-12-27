@@ -47,7 +47,6 @@ const ROOT_ONLY_VALUES = [
     'NodeType',
     'OperatorValue',
     'ParserLimitError',
-    'QuoteType',
     'RuleKind',
     'RuleParser',
     'SyntaxErrorCode',
@@ -257,6 +256,54 @@ describe('checks of the contract', () => {
 
         expect(small.getFunctionsWithMutableResults(ContractEntry.Root)).toEqual([]);
         expect(small.getParametersForMutableNodes(ContractEntry.Root)).toEqual([]);
+    });
+
+    it.each([
+        ['a function', 'function write(node: Node): void;', 'write(node)'],
+        ['a method of a class', 'class Writer { write(node: Node): void; }', 'Writer.write(node)'],
+        ['a method of an interface', 'interface Writer { write(node: Node): void }', 'Writer.write(node)'],
+        ['a constructor', 'class Writer { constructor(node: Node); }', 'Writer.constructor(node)'],
+    ])('finds a parameter for a mutable node in %s', (_, declaration, expected) => {
+        const small = ContractModel.compile(`${nodes} export ${declaration}`);
+
+        expect(small.getParametersForMutableNodes(ContractEntry.Root)).toEqual([expected]);
+    });
+
+    it('lists every declaration and whether it is exported', () => {
+        const small = ContractModel.compile(`
+            export const First: 1;
+            declare const Second: 2;
+            declare class Third {}
+            interface Fourth {}
+            export function fifth(value: string): void;
+            export function fifth(value: number): void;
+            export type First = 1;
+        `);
+
+        expect(small.getDeclarations(ContractEntry.Root)).toEqual([
+            { name: 'First', isType: false, isExported: true },
+            { name: 'Second', isType: false, isExported: false },
+            { name: 'Third', isType: true, isExported: false },
+            { name: 'Third', isType: false, isExported: false },
+            { name: 'Fourth', isType: true, isExported: false },
+            { name: 'fifth', isType: false, isExported: true },
+            { name: 'First', isType: true, isExported: true },
+        ]);
+    });
+
+    it('tells which exports have a comment', () => {
+        const small = ContractModel.compile(`
+            /** With a comment. */
+            export const First: 1;
+            // No documentation
+            export const Second: 2;
+        `);
+        const exports = [...small.getExports(ContractEntry.Root)];
+
+        expect(exports.map(([name, { isDocumented }]) => [name, isDocumented])).toEqual([
+            ['First', true],
+            ['Second', false],
+        ]);
     });
 
     it.each([
