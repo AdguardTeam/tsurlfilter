@@ -482,6 +482,12 @@
             "issue": "v6-architecture"
         },
         {
+            "current": "src/compatibility-tables/validators/dns-checks.ts",
+            "target": "src/validator/values/dns-checks.ts",
+            "action": "move",
+            "issue": "v6-architecture"
+        },
+        {
             "current": "src/compatibility-tables/validators/domain-checks.ts",
             "target": "src/validator/values/domain-checks.ts",
             "action": "move",

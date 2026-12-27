@@ -116,6 +116,12 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - `Platform` has the MV3 versions of the browser extensions, e.g.
   `Platform.AdgExtChromeMv3` and `Platform.UboExtChromeMv3`. Their modifier
   compatibility data has only what they support, e.g. no `$redirect-rule`.
+- `Platform` has the DNS products of AdGuard: `Platform.AdgDnsHome` (AdGuard Home),
+  `Platform.AdgDnsCloud` (AdGuard DNS), `Platform.AdgDnsApps` (DNS filtering of
+  AdGuard apps) and `Platform.AdgDnsAny`. `Platform.Any` and `Platform.AdgAny` do not
+  contain them.
+- Modifier compatibility data of the DNS products for `$important`, `$badfilter`
+  and `$denyallow`.
 - More modifier aliases in the compatibility data, e.g. `$queryprune` for AdGuard
   and uBlock Origin, `$beacon` and `$responseheader` for uBlock Origin, and
   `$background` for Adblock Plus.

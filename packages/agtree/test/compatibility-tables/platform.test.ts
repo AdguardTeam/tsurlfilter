@@ -49,6 +49,9 @@ describe('Platform', () => {
             'abp_cb_ios',
             'adg_os_chrome',
             'adg_cb_chrome',
+            'adg_dns_windows',
+            'adg_os_home',
+            'ubo_dns_home',
         ])('should throw on the non-existent platform %s', (str) => {
             expect(() => Platform.parse(str)).toThrow('Platform does not exist');
         });
@@ -91,6 +94,49 @@ describe('Platform', () => {
             expect(safariAny.matches(Platform.AdgCbSafari)).toBe(true);
             expect(safariAny.matches(Platform.AdgCbAndroid)).toBe(false);
             expect(safariAny.matches(Platform.AdgOsMac)).toBe(false);
+        });
+    });
+
+    describe('DNS products', () => {
+        const DNS_PRODUCTS = [Platform.AdgDnsHome, Platform.AdgDnsCloud, Platform.AdgDnsApps];
+
+        it.each([
+            ['adg_dns_home', Platform.AdgDnsHome, 'AdGuard Home'],
+            ['adg_dns_cloud', Platform.AdgDnsCloud, 'AdGuard DNS'],
+            ['adg_dns_apps', Platform.AdgDnsApps, 'DNS filtering of AdGuard apps'],
+            ['adg_dns_any', Platform.AdgDnsAny, 'Any AdGuard DNS product'],
+        ])('%s has a code and a name', (id, platform, name) => {
+            expect(platform.toString()).toBe(id);
+            expect(Platform.parse(id).toString()).toBe(id);
+            expect(platform.toHumanReadable()).toBe(name);
+            expect(platform.isDns).toBe(true);
+        });
+
+        it('are only the platforms with this type', () => {
+            expect(Platform.getAllConcretePlatforms().filter(({ isDns }) => isDns).map(String).sort())
+                .toEqual(DNS_PRODUCTS.map(String).sort());
+            expect([Platform.Any, Platform.AdgAny, Platform.AdgOsAny].map(({ isDns }) => isDns))
+                .toEqual([false, false, false]);
+        });
+
+        it('match only the wildcard of the DNS products', () => {
+            const wildcards = [
+                Platform.Any,
+                Platform.AdgAny,
+                Platform.AdgOsAny,
+                Platform.AdgExtAny,
+                Platform.UboAny,
+                Platform.AbpAny,
+            ];
+
+            for (const platform of [...DNS_PRODUCTS, Platform.AdgDnsAny]) {
+                expect(wildcards.filter((wildcard) => wildcard.matches(platform))).toEqual([]);
+                expect(Platform.AdgDnsAny.matches(platform)).toBe(true);
+            }
+
+            expect(Platform.AdgDnsAny.matches(Platform.AdgOsWindows)).toBe(false);
+            expect(Platform.AdgDnsHome.matches(Platform.AdgDnsHome)).toBe(true);
+            expect(Platform.AdgDnsHome.matches(Platform.AdgDnsCloud)).toBe(false);
         });
     });
 });

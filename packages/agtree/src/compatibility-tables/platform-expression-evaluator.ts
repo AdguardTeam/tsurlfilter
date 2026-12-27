@@ -298,10 +298,10 @@ export class PlatformExpressionEvaluator {
      * @returns Optimized array.
      */
     private static optimizeProducts(platforms: Platform[]): Platform[] {
-        // Group by product
+        // Group by product. The wildcard of a product does not match its DNS products
         const byProduct = new Map<string, Platform[]>();
 
-        for (const platform of platforms) {
+        for (const platform of platforms.filter(({ isDns }) => !isDns)) {
             if (!byProduct.has(platform.product)) {
                 byProduct.set(platform.product, []);
             }
@@ -353,6 +353,6 @@ export class PlatformExpressionEvaluator {
             result.push(...productPlatforms);
         }
 
-        return result;
+        return [...result, ...platforms.filter(({ isDns }) => isDns)];
     }
 }

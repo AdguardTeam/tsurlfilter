@@ -28,6 +28,8 @@ const LABELS = {
     'Adblock Plus / AdBlock': ['Chromium', 'Firefox'],
 };
 
+const DNS_LABELS = ['AdGuard Home', 'AdGuard DNS', 'DNS filtering of AdGuard apps'];
+
 type CompatibilityEntityData = Pick<BaseCompatibilityDataSchema, 'name' | 'aliases' | 'docs'>;
 
 /**
@@ -177,6 +179,21 @@ const getRowsByProduct = <T extends CompatibilityTableBase<BaseCompatibilityData
 };
 
 /**
+ * Helper function to get the rows of the DNS products.
+ *
+ * @returns Rows with a cell for each DNS product.
+ */
+const getDnsRows = (): string[][] => {
+    const names = [...modifiersCompatibilityTable.getAll(Platform.AdgDnsAny).values()].flat().map(({ name }) => name);
+
+    return [...new Set(names)].sort().map((name) => (
+        [Platform.AdgDnsHome, Platform.AdgDnsCloud, Platform.AdgDnsApps].map((platform) => (
+            getNameWithAliases(getFirstCompatibleEntity(modifiersCompatibilityTable, name, platform))
+        ))
+    ));
+};
+
+/**
  * Helper function to get the markdown file content.
  *
  * @param title Title of the markdown file.
@@ -269,6 +286,18 @@ const writeMarkdownFile = async <T extends CompatibilityTableBase<BaseCompatibil
 };
 
 /**
+ * Helper function to write the markdown file of the modifiers of the DNS products.
+ */
+const writeDnsMarkdownFile = async (): Promise<void> => {
+    const title = 'DNS Modifiers Compatibility Table';
+    const filePath = path.join(WIKI_PATH, 'dns-modifiers-compatibility-table.md');
+
+    console.log(`Creating ${title}...`);
+    await writeFile(filePath, getMarkdownFileContent(title, markdownTable([DNS_LABELS, ...getDnsRows()])), 'utf8');
+    console.log(`${title} has been saved to ${filePath}`);
+};
+
+/**
  * Main function.
  */
 const main = async (): Promise<void> => {
@@ -297,6 +326,8 @@ const main = async (): Promise<void> => {
         path.join(WIKI_PATH, 'modifiers-compatibility-table-extended.md'),
         true,
     );
+
+    await writeDnsMarkdownFile();
 
     await writeMarkdownFile(
         'Scriptlets Compatibility Table',

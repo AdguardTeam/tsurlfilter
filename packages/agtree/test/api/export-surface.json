@@ -420,6 +420,10 @@
                     "AdgCbAny",
                     "AdgCbIos",
                     "AdgCbSafari",
+                    "AdgDnsAny",
+                    "AdgDnsApps",
+                    "AdgDnsCloud",
+                    "AdgDnsHome",
                     "AdgExtAny",
                     "AdgExtChrome",
                     "AdgExtChromeMv3",
@@ -453,6 +457,7 @@
                 ],
                 "instance": [
                     "getProductEnum",
+                    "isDns",
                     "isProduct",
                     "isWildcard",
                     "matches",

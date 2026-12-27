@@ -391,7 +391,8 @@ export abstract class CompatibilityTableBase<T extends BaseCompatibilityDataSche
     }
 
     /**
-     * Groups all features by adblocker product.
+     * Groups all features by adblocker product. Entries of the DNS products are left out, use {@link getAll} with
+     * {@link Platform.AdgDnsAny} for them.
      *
      * @returns Map of products to their feature maps.
      */
@@ -427,8 +428,8 @@ export abstract class CompatibilityTableBase<T extends BaseCompatibilityDataSche
                     const platform = Platform.parse(platformStr);
 
                     const productEnum = platform.getProductEnum();
-                    if (productEnum === WILDCARD_ANY) {
-                        continue; // Skip wildcard
+                    if (productEnum === WILDCARD_ANY || platform.isDns) {
+                        continue; // Skip wildcard and DNS products
                     }
                     const product: AdblockProduct = productEnum;
 

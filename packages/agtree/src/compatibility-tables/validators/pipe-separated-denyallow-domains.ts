@@ -4,18 +4,58 @@
 
 import { parseDomainList } from '../../ast-utils/parsing';
 import { type DomainList } from '../../nodes';
-import { PIPE, WILDCARD } from '../../utils/constants';
+import { NEGATION_MARKER, PIPE, WILDCARD } from '../../utils/constants';
 import { DomainUtils } from '../../utils/domain';
 import { getErrorMessage } from '../../utils/error';
 import { Platform } from '../platform';
 
+import { DnsChecks } from './dns-checks';
 import { DomainChecks } from './domain-checks';
 import { ValueIssueId } from './messages';
 import { type ValidationContext, type Validator } from './types';
 
 /**
+ * Adds the issues of the items.
+ *
+ * @param ctx Validation context to collect issues into.
+ * @param negatedItems Items with `~`.
+ * @param invalidItems Invalid items.
+ */
+const addIssues = (ctx: ValidationContext, negatedItems: string[], invalidItems: string[]): void => {
+    if (negatedItems.length > 0) {
+        ctx.addError(ValueIssueId.NegatedDomainValues, { values: negatedItems });
+    }
+
+    if (invalidItems.length > 0) {
+        ctx.addError(ValueIssueId.InvalidDomainListValues, { values: invalidItems });
+    }
+};
+
+/**
+ * Validates the domains for the DNS products.
+ *
+ * @param value String value to validate.
+ * @param ctx Validation context to collect issues into.
+ * @param platform DNS product, or all of them.
+ */
+const validateForDns = (value: string, ctx: ValidationContext, platform: Platform): void => {
+    const items = DnsChecks.splitList(value, platform);
+
+    if (items.length === 0) {
+        ctx.addError(ValueIssueId.EmptyDomainList);
+        return;
+    }
+
+    addIssues(
+        ctx,
+        items.filter((item) => item.startsWith(NEGATION_MARKER)).map((item) => item.slice(NEGATION_MARKER.length)),
+        items.filter((item) => !item.startsWith(NEGATION_MARKER) && !DnsChecks.isValidDomain(item, platform)),
+    );
+};
+
+/**
  * Validates pipe_separated_denyallow_domains format.
- * Used for $denyallow modifier. Does not allow wildcards or negation.
+ * Used for $denyallow modifier. Does not allow negation, and allows wildcards only for some DNS products.
  *
  * @param value String value to validate.
  * @param ctx Validation context to collect issues into.
@@ -28,6 +68,11 @@ const validatePipeSeparatedDenyAllowDomains = (
 ): void => {
     if (!value) {
         ctx.addError(ValueIssueId.EmptyDomainList);
+        return;
+    }
+
+    if (platform.isDns) {
+        validateForDns(value, ctx, platform);
         return;
     }
 
@@ -64,13 +109,7 @@ const validatePipeSeparatedDenyAllowDomains = (
         }
     }
 
-    if (negatedItems.length > 0) {
-        ctx.addError(ValueIssueId.NegatedDomainValues, { values: negatedItems });
-    }
-
-    if (invalidItems.length > 0) {
-        ctx.addError(ValueIssueId.InvalidDomainListValues, { values: invalidItems });
-    }
+    addIssues(ctx, negatedItems, invalidItems);
 };
 
 /**

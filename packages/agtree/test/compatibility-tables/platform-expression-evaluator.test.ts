@@ -101,6 +101,17 @@ describe('PlatformExpressionEvaluator', () => {
             expect(resultStrings).not.toContain('adg_ext_chrome');
         });
 
+        it('should expand adg_dns_any to the DNS products', () => {
+            expect(PlatformExpressionEvaluator.evaluate('adg_dns_any').map(String).sort())
+                .toEqual(['adg_dns_apps', 'adg_dns_cloud', 'adg_dns_home']);
+            expect(PlatformExpressionEvaluator.evaluate('adg_dns_any|~adg_dns_apps').map(String).sort())
+                .toEqual(['adg_dns_cloud', 'adg_dns_home']);
+        });
+
+        it.each(['adg_any', 'any'])('should not add the DNS products to %s', (expression) => {
+            expect(PlatformExpressionEvaluator.evaluate(expression).filter(({ isDns }) => isDns)).toEqual([]);
+        });
+
         it('should throw for expression with only negation', () => {
             expect(() => PlatformExpressionEvaluator.evaluate('~adg_os_windows')).toThrow(
                 'must contain at least one positive',
@@ -264,6 +275,17 @@ describe('PlatformExpressionEvaluator', () => {
             expect(result).toHaveLength(1);
             expect(result[0].toString()).toBe('adg_any');
             expect(result[0].isWildcard).toBe(true);
+        });
+
+        it.each([
+            ['adg_any|adg_dns_any', ['adg_any', 'adg_dns_any']],
+            ['adg_any|adg_dns_home', ['adg_any', 'adg_dns_home']],
+            ['adg_dns_any', ['adg_dns_any']],
+            ['adg_dns_any|~adg_dns_home', ['adg_dns_apps', 'adg_dns_cloud']],
+        ])('should keep the DNS products apart: %s', (expression, expected) => {
+            const platforms = PlatformExpressionEvaluator.evaluate(expression);
+
+            expect(PlatformExpressionEvaluator.optimize(platforms).map(String).sort()).toEqual(expected);
         });
 
         it('should optimize all uBlock Origin platforms to product wildcard', () => {

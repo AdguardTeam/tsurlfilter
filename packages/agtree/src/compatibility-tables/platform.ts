@@ -28,6 +28,7 @@ export enum PlatformType {
     Cb = 'cb',
     Ext = 'ext',
     Safari = 'safari',
+    Dns = 'dns',
     Any = 'any',
 }
 
@@ -54,6 +55,9 @@ export enum PlatformSpecific {
     OperaMv3 = 'opera_mv3',
     EdgeMv3 = 'edge_mv3',
     FirefoxMv3 = 'firefox_mv3',
+    Home = 'home',
+    Cloud = 'cloud',
+    Apps = 'apps',
 }
 
 /**
@@ -180,7 +184,7 @@ export class Platform {
     public readonly product: ProductCode;
 
     /**
-     * Platform type (os, cb, ext, or undefined for wildcard).
+     * Platform type (os, cb, ext, dns, or undefined for wildcard).
      */
     public readonly type?: PlatformType;
 
@@ -231,6 +235,16 @@ export class Platform {
     }
 
     /**
+     * Checks if this platform filters DNS requests. Such a platform has its own rules, so only wildcards with the type
+     * `dns` match it.
+     *
+     * @returns True for a DNS product of AdGuard and for `adg_dns_any`.
+     */
+    public get isDns(): boolean {
+        return this.type === PlatformType.Dns;
+    }
+
+    /**
      * Converts platform to string key format.
      * Result is cached for performance.
      *
@@ -274,10 +288,11 @@ export class Platform {
     }
 
     /**
-     * Converts platform to path array for trie navigation.
+     * Converts platform to path array for trie navigation. The DNS products are not below their product, so a query for
+     * the whole product does not find them.
      * Result is cached for performance.
      *
-     * @returns Path array (e.g., ['adg', 'os', 'windows']).
+     * @returns Path array (e.g., ['adg', 'os', 'windows'] or ['adg_dns', 'home']).
      */
     public toPath(): string[] {
         // Return cached value if available
@@ -291,10 +306,14 @@ export class Platform {
         if (this.product === ProductCode.Any) {
             path.push(WILDCARD_ANY);
         } else {
-            path.push(this.product);
+            if (this.isDns) {
+                path.push(`${this.product}${PLATFORM_SEPARATOR}${PlatformType.Dns}`);
+            } else {
+                path.push(this.product);
 
-            if (this.type) {
-                path.push(this.type);
+                if (this.type) {
+                    path.push(this.type);
+                }
             }
 
             if (this.specific) {
@@ -308,16 +327,16 @@ export class Platform {
 
     /**
      * Checks if this platform matches another platform.
-     * Wildcards match their children.
+     * Wildcards match their children, but `any` and `adg_any` do not match the DNS products.
      *
      * @param target Platform to check against.
      *
      * @returns True if this platform matches the target.
      */
     public matches(target: Platform): boolean {
-        // 'any' matches everything
+        // 'any' matches everything that filters web pages
         if (this.product === ProductCode.Any) {
-            return true;
+            return !target.isDns;
         }
 
         // Product must match
@@ -343,7 +362,7 @@ export class Platform {
 
         // If we don't specify type, we match all types
         if (!this.type) {
-            return true;
+            return !target.isDns;
         }
 
         // Type must match
@@ -400,6 +419,7 @@ export class Platform {
             [PlatformType.Cb]: 'Content Blocker',
             [PlatformType.Ext]: 'Browser Extension',
             [PlatformType.Safari]: 'Safari Content Blocker',
+            [PlatformType.Dns]: 'DNS product',
             [PlatformType.Any]: 'Any platform',
         };
 
@@ -424,8 +444,15 @@ export class Platform {
             [PlatformSpecific.OperaMv3]: 'Opera MV3',
             [PlatformSpecific.EdgeMv3]: 'Edge MV3',
             [PlatformSpecific.FirefoxMv3]: 'Firefox MV3',
+            [PlatformSpecific.Home]: 'AdGuard Home',
+            [PlatformSpecific.Cloud]: 'AdGuard DNS',
+            [PlatformSpecific.Apps]: 'DNS filtering of AdGuard apps',
         };
         const specificName = specificDisplayNames[this.specific];
+
+        if (this.isDns) {
+            return specificName;
+        }
 
         return `${productName} ${typeName} for ${specificName}`;
     }
@@ -634,6 +661,21 @@ export class Platform {
     public static readonly AdgCbSafari = new Platform(ProductCode.Adg, PlatformType.Cb, PlatformSpecific.Safari);
 
     /**
+     * AdGuard Home.
+     */
+    public static readonly AdgDnsHome = new Platform(ProductCode.Adg, PlatformType.Dns, PlatformSpecific.Home);
+
+    /**
+     * AdGuard DNS, public and private.
+     */
+    public static readonly AdgDnsCloud = new Platform(ProductCode.Adg, PlatformType.Dns, PlatformSpecific.Cloud);
+
+    /**
+     * DNS filtering of AdGuard apps, which does not use the engine for web pages.
+     */
+    public static readonly AdgDnsApps = new Platform(ProductCode.Adg, PlatformType.Dns, PlatformSpecific.Apps);
+
+    /**
      * UBlock Origin for Chrome platform.
      */
     public static readonly UboExtChrome = new Platform(ProductCode.Ubo, PlatformType.Ext, PlatformSpecific.Chrome);
@@ -763,7 +805,12 @@ export class Platform {
     static readonly AdgExtAny = new Platform(ProductCode.Adg, PlatformType.Ext);
 
     /**
-     * AdGuard for any platform (wildcard).
+     * DNS products of AdGuard (wildcard), which {@link Platform.AdgAny} and {@link Platform.Any} do not match.
+     */
+    static readonly AdgDnsAny = new Platform(ProductCode.Adg, PlatformType.Dns);
+
+    /**
+     * AdGuard for any platform (wildcard), except for the DNS products.
      */
     static readonly AdgAny = new Platform(ProductCode.Adg);
 
@@ -788,7 +835,7 @@ export class Platform {
     static readonly AbpAny = new Platform(ProductCode.Abp);
 
     /**
-     * Any product on any platform (wildcard).
+     * Any product on any platform (wildcard), except for the DNS products.
      */
     static readonly Any = new Platform(ProductCode.Any);
 }

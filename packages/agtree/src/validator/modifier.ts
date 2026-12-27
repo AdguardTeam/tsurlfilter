@@ -150,8 +150,9 @@ const validateForSpecificProduct = (
     }
 
     // Detect if multiple products are specified. `Platform.Any` spans all
-    // products, so it is treated like a multi-product set.
-    const uniqueProducts = new Set(platforms.map((p) => p.product));
+    // products, so it is treated like a multi-product set. The DNS products
+    // of AdGuard count as a product of their own, like in the tables.
+    const uniqueProducts = new Set(platforms.map((platform) => platform.toPath()[0]));
     if (uniqueProducts.size > 1 || uniqueProducts.has(ProductCode.Any)) {
         // Multiple products specified, skip validation
         return { valid: true };
