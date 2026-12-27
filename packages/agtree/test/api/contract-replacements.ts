@@ -175,7 +175,7 @@ export const REPLACED_SYMBOLS: readonly ReplacedSymbol[] = [
     },
     {
         symbol: 'CosmeticRule',
-        consumers: [Consumer.DnrRulesets],
+        consumers: [Consumer.DnrRulesets, Consumer.Aglint],
         replacements: ['AnyCosmeticRule', 'CosmeticRuleBase'],
     },
     {
@@ -293,7 +293,8 @@ export const REPLACED_SYMBOLS: readonly ReplacedSymbol[] = [
         symbol: 'GenericPlatform',
         consumers: [Consumer.Scriptlets, Consumer.Aglint],
         replacements: ['ProductCode', 'ProductGroup'],
-        note: 'A check takes one product. A query of a table takes a product or a group.',
+        note: 'A check takes one product. A query of a table takes a product or a group. There is no group for Safari, '
+            + 'for Chromium and for all products, so a consumer lists their `ProductCode` values itself.',
     },
     {
         symbol: 'Hint',
@@ -359,7 +360,13 @@ export const REPLACED_SYMBOLS: readonly ReplacedSymbol[] = [
     },
     {
         symbol: 'NetworkRuleType',
-        consumers: [Consumer.Tsurlfilter, Consumer.Tswebextension, Consumer.DnrConverter, Consumer.Scriptlets],
+        consumers: [
+            Consumer.Tsurlfilter,
+            Consumer.Tswebextension,
+            Consumer.DnrConverter,
+            Consumer.Scriptlets,
+            Consumer.Aglint,
+        ],
         replacements: ['NetworkRuleType'],
     },
     {
@@ -484,7 +491,13 @@ export const REPLACED_SYMBOLS: readonly ReplacedSymbol[] = [
     },
     {
         symbol: 'RuleGenerator',
-        consumers: [Consumer.Tsurlfilter, Consumer.Tswebextension, Consumer.DnrConverter, Consumer.Scriptlets],
+        consumers: [
+            Consumer.Tsurlfilter,
+            Consumer.Tswebextension,
+            Consumer.DnrConverter,
+            Consumer.Scriptlets,
+            Consumer.Aglint,
+        ],
         replacements: ['generateRule'],
     },
     {

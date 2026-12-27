@@ -418,9 +418,9 @@ export const GUARANTEES = {
         state: GuaranteeState.Planned,
     },
     'generator.text': {
-        text: 'generateRule() gives the trimmed text of host rules, plain comments, JavaScript rules and cosmetic '
-            + 'rules with unparsed CSS, except for whitespace at the ends of a CSS part, and nested :not(…) around '
-            + 'an operator of uBlock Origin',
+        text: 'generateRule() gives the trimmed text of network rules and plain comments, and also of JavaScript rules '
+            + 'and cosmetic rules with unparsed CSS, except for the whitespace and the nested :not(…) that its comment '
+            + 'names',
         file: 'test/api/generator.test.ts',
         state: GuaranteeState.Planned,
     },
@@ -843,7 +843,8 @@ export const GUARANTEES = {
         state: GuaranteeState.Planned,
     },
     'tooling.products': {
-        text: 'The products and groups are the ones of 5.x, with the same names',
+        text: 'Every product of 5.x keeps its name, and so do the groups, except for those of Safari, of Chromium and '
+            + 'of all products, which 6.0.0 does not have',
         file: 'test/api/tooling.test.ts',
         state: GuaranteeState.Planned,
     },

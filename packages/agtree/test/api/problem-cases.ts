@@ -37,6 +37,24 @@ type NameOf<T extends RuleProblem> = T extends RuleProblem ? { kind: T['kind']; 
 export type ProblemName = NameOf<RuleProblem>;
 
 /**
+ * Kind and code of a problem as text, for example `Modifier Unknown`. The cases below use it. So they do not depend on
+ * the names in {@link PROBLEM_NAMES}, and the test compares both.
+ */
+type ProblemText<T extends RuleProblem = RuleProblem> = T extends RuleProblem ? `${T['kind']} ${T['code']}` : never;
+
+/**
+ * Reads the kind and the code of a problem.
+ *
+ * @param text Kind and code.
+ *
+ * @returns Both parts.
+ */
+function parseProblemName(text: ProblemText): ProblemName {
+    const [kind, code] = text.split(' ');
+    return { kind, code } as ProblemName;
+}
+
+/**
  * A rule with exactly one problem that the validator of 5.x does not report.
  */
 export type NewProblemCase = ProblemName & {
@@ -205,7 +223,7 @@ export const MESSAGES_WITHOUT_EXAMPLE: readonly string[] = [
  * @param rule Rule with the call.
  * @param product Name of the product, `null` for all products together.
  * @param message Message of 5.x.
- * @param name Kind and code. Optional, by default the first ones of the message.
+ * @param name Kind and code in 6.0.0.
  *
  * @returns The case.
  */
@@ -213,10 +231,10 @@ function scriptletProblem(
     rule: string,
     product: ValidationPlatform | null,
     message: ScriptletMessage,
-    name: ProblemName = SCRIPTLET_PROBLEM_NAMES[message][0],
+    name: ProblemText,
 ): ScriptletProblemCase {
     return {
-        rule, product, message, ...name,
+        rule, product, message, ...parseProblemName(name),
     };
 }
 
@@ -224,21 +242,62 @@ function scriptletProblem(
  * Scriptlet calls with exactly one problem.
  */
 export const SCRIPTLET_PROBLEM_CASES: readonly ScriptletProblemCase[] = [
-    scriptletProblem('##+js(set-constant, foo)', UboExtChrome, ScriptletMessage.MissingRequiredParameters),
-    scriptletProblem('##+js(set-constant, , true)', UboExtChrome, ScriptletMessage.MissingRequiredParameters),
-    scriptletProblem('##+js(json-edit, foo, stackNeedle)', UboExtChrome, ScriptletMessage.InvalidTokenPair),
-    scriptletProblem('##+js(json-edit, foo, unknown, value)', UboExtChrome, ScriptletMessage.UnknownToken),
+    scriptletProblem(
+        '##+js(set-constant, foo)',
+        UboExtChrome,
+        ScriptletMessage.MissingRequiredParameters,
+        'ScriptletParameters MissingParameter',
+    ),
+    scriptletProblem(
+        '##+js(set-constant, , true)',
+        UboExtChrome,
+        ScriptletMessage.MissingRequiredParameters,
+        'ScriptletParameters MissingParameter',
+    ),
+    scriptletProblem(
+        '##+js(json-edit, foo, stackNeedle)',
+        UboExtChrome,
+        ScriptletMessage.InvalidTokenPair,
+        'ScriptletParameters MissingParameter',
+    ),
+    scriptletProblem(
+        '##+js(json-edit, foo, unknown, value)',
+        UboExtChrome,
+        ScriptletMessage.UnknownToken,
+        'ScriptletParameters InvalidParameterValue',
+    ),
     scriptletProblem(
         '##+js(json-prune, a, , , logstack, invalid)',
         UboExtChrome,
         ScriptletMessage.InvalidTokenValue,
+        'ScriptletParameters InvalidParameterValue',
     ),
-    scriptletProblem('##+js(nowebrtc, foo)', UboExtChrome, ScriptletMessage.TooManyParameters),
-    scriptletProblem('#$#abort-on-iframe-property-read', AbpExtChrome, ScriptletMessage.TooFewParameters),
-    scriptletProblem("#%#//scriptlet('')", AdgExtChrome, ScriptletMessage.NameMissing),
-    scriptletProblem('##+js(log-eval)', UboExtChrome, ScriptletMessage.NotSupported),
-    scriptletProblem('##+js(unknown)', UboExtChrome, ScriptletMessage.NotSupported, UNKNOWN_SCRIPTLET),
-    scriptletProblem('##+js(unknown)', null, ScriptletMessage.NotFound),
+    scriptletProblem(
+        '##+js(nowebrtc, foo)',
+        UboExtChrome,
+        ScriptletMessage.TooManyParameters,
+        'ScriptletParameters TooManyParameters',
+    ),
+    scriptletProblem(
+        '#$#abort-on-iframe-property-read',
+        AbpExtChrome,
+        ScriptletMessage.TooFewParameters,
+        'ScriptletParameters MissingParameter',
+    ),
+    scriptletProblem(
+        "#%#//scriptlet('')",
+        AdgExtChrome,
+        ScriptletMessage.NameMissing,
+        'ScriptletName UnknownScriptlet',
+    ),
+    scriptletProblem(
+        '##+js(log-eval)',
+        UboExtChrome,
+        ScriptletMessage.NotSupported,
+        'ScriptletName ScriptletNotSupported',
+    ),
+    scriptletProblem('##+js(unknown)', UboExtChrome, ScriptletMessage.NotSupported, 'ScriptletName UnknownScriptlet'),
+    scriptletProblem('##+js(unknown)', null, ScriptletMessage.NotFound, 'ScriptletName UnknownScriptlet'),
 ];
 
 /**
@@ -247,8 +306,8 @@ export const SCRIPTLET_PROBLEM_CASES: readonly ScriptletProblemCase[] = [
  * @param rule Text of the rule.
  * @param product Name of the product.
  * @param message Name of the message in 5.x.
+ * @param name Kind and code in 6.0.0.
  * @param severity Weight of the problem. Optional, by default an error.
- * @param name Kind and code. Optional, by default the first ones of the message.
  *
  * @returns The case.
  */
@@ -256,11 +315,11 @@ function problem(
     rule: string,
     product: ValidationPlatform,
     message: MessageName,
+    name: ProblemText,
     severity = ValidationVerdict.Error,
-    name: ProblemName = PROBLEM_NAMES[message][0],
 ): ProblemCase {
     return {
-        rule, product, message: MESSAGES[message], severity, ...name,
+        rule, product, message: MESSAGES[message], severity, ...parseProblemName(name),
     };
 }
 
@@ -274,15 +333,21 @@ const DOMAIN_WITH_PATH = String.raw`/^example\.(org|com)(\/|$)/##.ad`;
  */
 export const PROBLEM_CASES: readonly ProblemCase[] = [
     // The name, or the use of the modifier
-    problem('||example.com^$unknown', AdgExtChrome, 'NOT_EXISTENT'),
-    problem('||example.com^$_a', AdgExtChrome, 'INVALID_NOOP'),
-    problem('||example.com^$SCRIPT', AdgExtChrome, 'NAME_CASE_SENSITIVE'),
-    problem('||example.com^$SCRIPT', AdgOsWindows, 'NAME_NOT_LOWER_CASE', ValidationVerdict.Warning),
-    problem('||example.com^$app=a', AdgExtChrome, 'NOT_SUPPORTED'),
-    problem('||example.com^$object-subrequest', AdgExtChrome, 'REMOVED'),
-    problem('@@||example.com^$all', AdgExtChrome, 'BLOCK_ONLY'),
-    problem('||example.com^$elemhide', AdgExtChrome, 'EXCEPTION_ONLY'),
-    problem('||example.com^$~important', AdgExtChrome, 'NOT_NEGATABLE_MODIFIER'),
+    problem('||example.com^$unknown', AdgExtChrome, 'NOT_EXISTENT', 'Modifier Unknown'),
+    problem('||example.com^$_a', AdgExtChrome, 'INVALID_NOOP', 'Modifier Unknown'),
+    problem('||example.com^$SCRIPT', AdgExtChrome, 'NAME_CASE_SENSITIVE', 'ModifierName ModifierNameCase'),
+    problem(
+        '||example.com^$SCRIPT',
+        AdgOsWindows,
+        'NAME_NOT_LOWER_CASE',
+        'ModifierName ModifierNameCase',
+        ValidationVerdict.Warning,
+    ),
+    problem('||example.com^$app=a', AdgExtChrome, 'NOT_SUPPORTED', 'Modifier NotSupported'),
+    problem('||example.com^$object-subrequest', AdgExtChrome, 'REMOVED', 'Modifier Removed'),
+    problem('@@||example.com^$all', AdgExtChrome, 'BLOCK_ONLY', 'Modifier BlockOnly'),
+    problem('||example.com^$elemhide', AdgExtChrome, 'EXCEPTION_ONLY', 'Modifier ExceptionOnly'),
+    problem('||example.com^$~important', AdgExtChrome, 'NOT_NEGATABLE_MODIFIER', 'Modifier NotNegatable'),
     {
         rule: '||example.com^$mp4',
         product: AdgExtChrome,
@@ -294,71 +359,131 @@ export const PROBLEM_CASES: readonly ProblemCase[] = [
     },
 
     // The value of a modifier
-    problem('||example.com^$domain', AdgExtChrome, 'VALUE_REQUIRED'),
-    problem('||example.com^$script=a', AdgExtChrome, 'VALUE_FORBIDDEN'),
-    problem('||example.com^$redirect=unknown', AdgExtChrome, 'VALUE_INVALID'),
-    problem('||example.com^$method=unknown', AdgExtChrome, 'INVALID_LIST_VALUES'),
-    problem('||example.com^$method=get|~post', AdgExtChrome, 'MIXED_NEGATIONS'),
-    problem('*$denyallow=~a.com,domain=b.com', AdgExtChrome, 'NOT_NEGATABLE_VALUE'),
-    problem('||example.com^$csp=unknown a', AdgExtChrome, 'INVALID_CSP_DIRECTIVES'),
-    problem('||example.com^$csp=report-uri /a', AdgExtChrome, 'FORBIDDEN_CSP_DIRECTIVE'),
-    problem("||example.com^$csp='default-src' a", AdgExtChrome, 'NO_CSP_DIRECTIVE_QUOTE'),
-    problem('||example.com^$csp=default-src', AbpExtChrome, 'NO_CSP_VALUE'),
-    problem('||example.com^$permissions=camera', AdgExtChrome, 'INVALID_PERMISSION_DIRECTIVE'),
-    problem('||example.com^$permissions=camera=("a")', AdgExtChrome, 'INVALID_PERMISSION_ORIGINS'),
-    problem('||example.com^$permissions=camera=(a)', AdgExtChrome, 'INVALID_PERMISSION_ORIGIN_QUOTES'),
-    problem('||example.com^$referrerpolicy=unknown', AdgOsWindows, 'INVALID_REFERRER_POLICY_DIRECTIVE'),
-    problem('||example.com^$removeparam=/[/', AdgExtChrome, 'INVALID_REMOVEPARAM_REGEXP'),
-    problem('||example.com^$replace=/a,b/c/', AdgOsWindows, 'UNESCAPED_COMMA'),
-    problem('||example.com^$replace=/a,b/c/', AdgExtFirefox, 'UNESCAPED_COMMA', ValidationVerdict.Warning),
-    problem('||example.com^$cookie=a$.b,domain=/x$/', AdgOsWindows, 'DOLLAR_SIGN'),
-    problem('||example.com^$domain=/a/', AdgExtChromeMv3, 'MANIFEST_V3_VALUES'),
-    problem('||example.com^$domain=/a/', AdgCbSafari, 'SAFARI_DOMAIN_REGEXP', ValidationVerdict.Warning),
-    problem('||example.com^$header=a,removeheader=request:x-id', AdgExtChrome, 'HEADER_WITH_REQUEST_HEADER'),
+    problem('||example.com^$domain', AdgExtChrome, 'VALUE_REQUIRED', 'Modifier ValueRequired'),
+    problem('||example.com^$script=a', AdgExtChrome, 'VALUE_FORBIDDEN', 'Modifier ValueForbidden'),
+    problem('||example.com^$redirect=unknown', AdgExtChrome, 'VALUE_INVALID', 'Modifier InvalidValue'),
+    problem('||example.com^$method=unknown', AdgExtChrome, 'INVALID_LIST_VALUES', 'Modifier InvalidValue'),
+    problem('||example.com^$method=get|~post', AdgExtChrome, 'MIXED_NEGATIONS', 'Modifier InvalidValue'),
+    problem('*$denyallow=~a.com,domain=b.com', AdgExtChrome, 'NOT_NEGATABLE_VALUE', 'Modifier InvalidValue'),
+    problem('||example.com^$csp=unknown a', AdgExtChrome, 'INVALID_CSP_DIRECTIVES', 'Modifier InvalidValue'),
+    problem('||example.com^$csp=report-uri /a', AdgExtChrome, 'FORBIDDEN_CSP_DIRECTIVE', 'Modifier InvalidValue'),
+    problem("||example.com^$csp='default-src' a", AdgExtChrome, 'NO_CSP_DIRECTIVE_QUOTE', 'Modifier InvalidValue'),
+    problem('||example.com^$csp=default-src', AbpExtChrome, 'NO_CSP_VALUE', 'Modifier InvalidValue'),
+    problem('||example.com^$permissions=camera', AdgExtChrome, 'INVALID_PERMISSION_DIRECTIVE', 'Modifier InvalidValue'),
+    problem(
+        '||example.com^$permissions=camera=("a")',
+        AdgExtChrome,
+        'INVALID_PERMISSION_ORIGINS',
+        'Modifier InvalidValue',
+    ),
+    problem(
+        '||example.com^$permissions=camera=(a)',
+        AdgExtChrome,
+        'INVALID_PERMISSION_ORIGIN_QUOTES',
+        'Modifier InvalidValue',
+    ),
+    problem(
+        '||example.com^$referrerpolicy=unknown',
+        AdgOsWindows,
+        'INVALID_REFERRER_POLICY_DIRECTIVE',
+        'Modifier InvalidValue',
+    ),
+    problem('||example.com^$removeparam=/[/', AdgExtChrome, 'INVALID_REMOVEPARAM_REGEXP', 'Modifier InvalidValue'),
+    problem('||example.com^$replace=/a,b/c/', AdgOsWindows, 'UNESCAPED_COMMA', 'ModifierValue UnescapedComma'),
+    problem(
+        '||example.com^$replace=/a,b/c/',
+        AdgExtFirefox,
+        'UNESCAPED_COMMA',
+        'ModifierValue UnescapedComma',
+        ValidationVerdict.Warning,
+    ),
+    problem('||example.com^$cookie=a$.b,domain=/x$/', AdgOsWindows, 'DOLLAR_SIGN', 'ModifierValue UnescapedDollarSign'),
+    problem('||example.com^$domain=/a/', AdgExtChromeMv3, 'MANIFEST_V3_VALUES', 'ModifierValue ForbiddenValue'),
+    problem(
+        '||example.com^$domain=/a/',
+        AdgCbSafari,
+        'SAFARI_DOMAIN_REGEXP',
+        'ModifierValue ForbiddenValue',
+        ValidationVerdict.Warning,
+    ),
+    problem(
+        '||example.com^$header=a,removeheader=request:x-id',
+        AdgExtChrome,
+        'HEADER_WITH_REQUEST_HEADER',
+        'ModifierValue ForbiddenValue',
+    ),
 
     // Several modifiers
-    problem('||example.com^$cookie=a,script', AdgOsWindows, 'CONFLICTS_WITH'),
-    problem(
-        '||example.com^$permissions=camera=(),third-party',
-        AdgExtChrome,
-        'CONFLICTS_WITH',
-        ValidationVerdict.Error,
-        ONLY_WITH,
-    ),
-    problem('||example.com^$script,script', UboExtChrome, 'REPEATED_MODIFIER'),
-    problem('*$script,denyallow=example.com', UboExtChrome, 'DENYALLOW_WITHOUT_DOMAIN'),
+    problem('||example.com^$cookie=a,script', AdgOsWindows, 'CONFLICTS_WITH', 'Combination Conflict'),
+    problem('||example.com^$permissions=camera=(),third-party', AdgExtChrome, 'CONFLICTS_WITH', 'Combination OnlyWith'),
+    problem('||example.com^$script,script', UboExtChrome, 'REPEATED_MODIFIER', 'Combination Duplicate'),
+    problem('*$script,denyallow=example.com', UboExtChrome, 'DENYALLOW_WITHOUT_DOMAIN', 'Combination MissingModifier'),
 
     // The pattern
-    problem('||example.com^$denyallow=a.com,domain=b.com', AdgOsWindows, 'DENYALLOW_PATTERN'),
-    problem('example.com^$network', AdgOsWindows, 'INVALID_NETWORK_PATTERN'),
-    problem('||example.com^$match-case', UboExtChrome, 'MATCH_CASE_WITHOUT_REGEXP'),
-    problem('||example.com/$script/a', AdgExtChrome, 'MODIFIER_IN_PATTERN', ValidationVerdict.Warning),
-    problem('||example.com/a b', AdgExtChrome, 'PATTERN_WHITESPACE', ValidationVerdict.Warning),
-    problem('/ads$/$domain=/x$/,script', AdgOsWindows, 'DOLLAR_SIGN_IN_PATTERN'),
-    problem('/ads$/$domain=/x$/,script', AdgExtChrome, 'DOLLAR_SIGN_IN_PATTERN', ValidationVerdict.Warning),
-    problem(String.raw`/ads/$domain=/example\.org$/`, AdgOsWindows, 'READ_AS_REGEXP'),
-    problem(String.raw`/ads/$domain=/example\.org$/`, AdgExtChrome, 'READ_AS_REGEXP', ValidationVerdict.Warning),
+    problem(
+        '||example.com^$denyallow=a.com,domain=b.com',
+        AdgOsWindows,
+        'DENYALLOW_PATTERN',
+        'Pattern PatternNotAllowed',
+    ),
+    problem('example.com^$network', AdgOsWindows, 'INVALID_NETWORK_PATTERN', 'Pattern PatternNotAllowed'),
+    problem('||example.com^$match-case', UboExtChrome, 'MATCH_CASE_WITHOUT_REGEXP', 'Pattern PatternNotAllowed'),
+    problem(
+        '||example.com/$script/a',
+        AdgExtChrome,
+        'MODIFIER_IN_PATTERN',
+        'Pattern PossibleModifier',
+        ValidationVerdict.Warning,
+    ),
+    problem(
+        '||example.com/a b',
+        AdgExtChrome,
+        'PATTERN_WHITESPACE',
+        'Pattern WhitespaceInPattern',
+        ValidationVerdict.Warning,
+    ),
+    problem('/ads$/$domain=/x$/,script', AdgOsWindows, 'DOLLAR_SIGN_IN_PATTERN', 'Pattern UnescapedDollarSign'),
+    problem(
+        '/ads$/$domain=/x$/,script',
+        AdgExtChrome,
+        'DOLLAR_SIGN_IN_PATTERN',
+        'Pattern UnescapedDollarSign',
+        ValidationVerdict.Warning,
+    ),
+    problem(String.raw`/ads/$domain=/example\.org$/`, AdgOsWindows, 'READ_AS_REGEXP', 'Pattern ReadAsRegex'),
+    problem(
+        String.raw`/ads/$domain=/example\.org$/`,
+        AdgExtChrome,
+        'READ_AS_REGEXP',
+        'Pattern ReadAsRegex',
+        ValidationVerdict.Warning,
+    ),
 
     // The domains. Only the browser extension accepts the domain with a path, the others reject it
-    problem(DOMAIN_WITH_PATH, AdgExtChrome, 'PATH_NOT_SEPARATED', ValidationVerdict.Warning),
-    problem(DOMAIN_WITH_PATH, AdgOsWindows, 'INVALID_DOMAIN'),
-    problem(DOMAIN_WITH_PATH, UboExtChrome, 'INVALID_DOMAIN'),
+    problem(DOMAIN_WITH_PATH, AdgExtChrome, 'PATH_NOT_SEPARATED', 'Domain PathNotSeparated', ValidationVerdict.Warning),
+    problem(DOMAIN_WITH_PATH, AdgOsWindows, 'INVALID_DOMAIN', 'Domain InvalidDomain'),
+    problem(DOMAIN_WITH_PATH, UboExtChrome, 'INVALID_DOMAIN', 'Domain InvalidDomain'),
 
     // The body
-    problem('example.com$$div:contains(ad) > span', AdgOsWindows, 'CONTENT_BEFORE_CHILD'),
-    problem('example.com$$div[max-length="5"] > span', AdgOsWindows, 'CONTENT_BEFORE_CHILD'),
-    problem('example.com##+js(unknown)', UboExtChrome, 'UNKNOWN_SCRIPTLET'),
     problem(
-        'example.com##+js(log-eval)',
-        UboExtChrome,
-        'UNKNOWN_SCRIPTLET',
-        ValidationVerdict.Error,
-        UNSUPPORTED_SCRIPTLET,
+        'example.com$$div:contains(ad) > span',
+        AdgOsWindows,
+        'CONTENT_BEFORE_CHILD',
+        'PseudoClass MisplacedCondition',
     ),
+    problem(
+        'example.com$$div[max-length="5"] > span',
+        AdgOsWindows,
+        'CONTENT_BEFORE_CHILD',
+        'PseudoClass MisplacedCondition',
+    ),
+    problem('example.com##+js(unknown)', UboExtChrome, 'UNKNOWN_SCRIPTLET', 'ScriptletName UnknownScriptlet'),
+    problem('example.com##+js(log-eval)', UboExtChrome, 'UNKNOWN_SCRIPTLET', 'ScriptletName ScriptletNotSupported'),
     problem(
         'example.com##+js(nowebrtc):matches-path(/a)',
         UboExtChrome,
         'SCRIPTLET_SUFFIX_NOT_APPLIED',
+        'PseudoClass SuffixIgnored',
         ValidationVerdict.Warning,
     ),
 ];
@@ -378,11 +503,32 @@ const REJECTED_CONDITIONS: readonly ConditionCase[] = [
 ];
 
 /**
- * Problems of these conditions.
+ * Rules with a problem that has no message in 5.x: these conditions, a form that Adblock Plus does not read, a
+ * pseudo-class that only Adblock Plus has, and damaged CSS.
  */
-export const NEW_PROBLEM_CASES: readonly NewProblemCase[] = REJECTED_CONDITIONS.map(([rule, product]) => ({
-    rule, product, severity: ValidationVerdict.Error, kind: 'PseudoClass', code: 'InvalidConditionValue',
-}));
+export const NEW_PROBLEM_CASES: readonly NewProblemCase[] = [
+    ...REJECTED_CONDITIONS.map(([rule, product]) => ({
+        rule, product, severity: ValidationVerdict.Error, ...parseProblemName('PseudoClass InvalidConditionValue'),
+    })),
+    {
+        rule: 'example.com##.ad:style(color: red)',
+        product: AbpExtChrome,
+        severity: ValidationVerdict.Error,
+        ...parseProblemName('Syntax SyntaxNotSupported'),
+    },
+    {
+        rule: 'example.com#?#.ad:-abp-properties(color: red)',
+        product: UboExtChrome,
+        severity: ValidationVerdict.Error,
+        ...parseProblemName('PseudoClass PseudoClassNotSupported'),
+    },
+    {
+        rule: 'example.com##.ad >',
+        product: AdgExtChrome,
+        severity: ValidationVerdict.Error,
+        ...parseProblemName('Css DanglingCombinator'),
+    },
+];
 
 /**
  * Conditions of HTML filtering rules that the product accepts, although another product can reject them.

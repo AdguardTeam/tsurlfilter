@@ -1,14 +1,23 @@
+import { readdirSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 import { describe, expect, it } from 'vitest';
 
 import { modifiersCompatibilityTable } from '../../src/compatibility-tables/modifiers';
 import { Platform } from '../../src/compatibility-tables/platform';
 import { RULE_VALIDATION_MESSAGE } from '../../src/validator/constants';
-import { type ValidationPlatform } from '../cases/_schema';
+import { ValidationPlatform } from '../cases/_schema';
 
 import { COMBINATION_CASES, CombinationVerdict, REPEATED_DOMAIN_CASES } from './combination-cases';
 import { ContractEntry } from './contract-entries';
 import { ContractModel } from './contract-model';
 import { validateText } from './validator-v5';
+
+/**
+ * Compatibility tables of the modifiers, one file for each modifier.
+ */
+const MODIFIERS_DIRECTORY = fileURLToPath(new URL('../../src/compatibility-tables/modifiers', import.meta.url));
 
 /**
  * Gives the verdict of the compatibility tables of 5.x.
@@ -43,6 +52,21 @@ describe('combinations with a negated modifier', () => {
 
         expect(verdicts).toEqual(expect.arrayContaining(Object.values(CombinationVerdict)));
         expect(products).toEqual(expect.arrayContaining(COMBINATION_CASES.map(({ product }) => product)));
+    });
+
+    it('has a case for every modifier that conflicts with ~script', () => {
+        const products = Object.values(ValidationPlatform).map((product) => Platform[product]);
+        const names = readdirSync(MODIFIERS_DIRECTORY)
+            .filter((file) => file.endsWith('.yml'))
+            .map((file) => path.basename(file, '.yml'))
+            .filter((name) => products.some((product) => (
+                modifiersCompatibilityTable.findConflicts(name, ['~script'], product).length > 0
+            )));
+        const examples = COMBINATION_CASES
+            .filter(({ modifiers, verdict }) => modifiers[1] === '~script' && verdict !== CombinationVerdict.Ok)
+            .map(({ modifiers }) => modifiers[0]);
+
+        expect(examples.sort()).toEqual(names.sort());
     });
 
     it.each(COMBINATION_CASES)('$product: $modifiers gives $verdict', ({ product, modifiers, verdict }) => {

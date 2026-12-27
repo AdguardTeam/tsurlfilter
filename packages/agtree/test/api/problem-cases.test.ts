@@ -8,6 +8,8 @@ import { RULE_VALIDATION_MESSAGE, VALIDATION_ERROR_PREFIX } from '../../src/vali
 import { type ValidationPlatform } from '../cases/_schema';
 import { parseAst } from '../helpers/parse';
 
+import { ContractEntry } from './contract-entries';
+import { ContractModel } from './contract-model';
 import {
     ACCEPTED_CONDITIONS,
     MESSAGES_WITHOUT_EXAMPLE,
@@ -73,6 +75,19 @@ describe('names of the problems of a rule', () => {
         expect(listPairs(SCRIPTLET_PROBLEM_CASES.map((example) => [example.message, [example]]))).toEqual(
             listPairs(names.filter(([message]) => !MESSAGES_WITHOUT_EXAMPLE.includes(message))),
         );
+    });
+
+    it.each(['kind', 'code'] as const)('has an example for every %s of the contract', (field) => {
+        const name = field === 'kind' ? 'RuleProblemKind' : 'RuleProblemCode';
+        const values = [...ContractModel.load().getValueSet(ContractEntry.Root, name).values()];
+        const examples = [...PROBLEM_CASES, ...NEW_PROBLEM_CASES, ...SCRIPTLET_PROBLEM_CASES];
+        const used = new Set<string | number>(examples.map((example) => example[field]));
+
+        expect(values.filter((value) => !used.has(value))).toEqual([]);
+    });
+
+    it.each(NEW_PROBLEM_CASES)('$product: $rule is no problem in 5.x', ({ rule, product }) => {
+        expect(validateText(rule, product)).toEqual([]);
     });
 
     it.each(SCRIPTLET_PROBLEM_CASES)('$product: $rule gives $message', ({ rule, product, message }) => {
