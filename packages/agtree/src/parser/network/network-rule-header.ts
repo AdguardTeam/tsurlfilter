@@ -17,8 +17,8 @@ import {
  */
 export class NetworkRuleHeader {
     /**
-     * Writes the header of a rule without modifiers. `ModifierListParser` sets the
-     * number of modifiers for the other rules.
+     * Writes the header with `0` modifiers. If the rule has a modifier list,
+     * `ModifierListParser` sets the number after this.
      *
      * @param data Buffer of the parser context.
      * @param offset Offset of the record in the buffer.

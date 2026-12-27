@@ -1,7 +1,7 @@
 /**
- * @file Fast path for plain network rules, i.e. rules that end with a `^` and have
- * no `$`, `#` or line break, e.g. `||example.com^`. More than a third of the rules
- * in the AdGuard Base filter are like this.
+ * @file Fast path for plain network rules, i.e. rules that end with a `^`, do not
+ * start with a `!` and have no `$`, `#` or line break, e.g. `||example.com^`. More
+ * than a third of the rules in the AdGuard Base filter are like this.
  */
 
 import { CHAR_AT_SIGN, CHAR_CARET, CHAR_EXCLAMATION_MARK } from '../../tokenizer/char-codes';

@@ -124,10 +124,10 @@ The same `Tokenizer` instance is reused across calls — both typed arrays are
 overwritten in-place each time.
 
 A plain network rule, e.g. `||example.com^`, usually skips this stage and the next
-one. Such a rule ends with a `^` and has no `$`, `#` or line break.
-`PlainNetworkRuleFastPath` writes the same `ctx.data` directly from the text, and
-`ctx.tokenCount` is `0`. The rule still has its tokens if it is longer than the
-token buffer, with the `ignoreNetwork` option, and in `parseRange()`.
+one. Such a rule ends with a `^`, does not start with a `!` and has no `$`, `#` or
+line break. `PlainNetworkRuleFastPath` writes the same `ctx.data` directly from the
+text, and `ctx.tokenCount` is `0`. The rule still has its tokens if it is longer
+than the token buffer, with the `ignoreNetwork` option, and in `parseRange()`.
 
 ---
 
