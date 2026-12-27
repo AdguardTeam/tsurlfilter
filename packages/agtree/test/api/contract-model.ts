@@ -2,6 +2,8 @@
  * @file Reads the declarations in `contract/` with the TypeScript compiler, for the checks in this directory.
  */
 
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -86,11 +88,14 @@ export class ContractModel {
     private readonly files = new Map<ContractEntry, ts.SourceFile>();
 
     /**
-     * Compiles the contract files.
+     * Compiles declaration files.
+     *
+     * @param declarations Path of the file by entry, relative to the package or absolute.
      */
-    private constructor() {
-        const files = Object.entries(CONTRACT_FILES) as [ContractEntry, string][];
-        const program = ts.createProgram(files.map(([, file]) => path.join(PACKAGE_DIRECTORY, file)), {
+    private constructor(declarations: Readonly<Partial<Record<ContractEntry, string>>>) {
+        const files = Object.entries(declarations)
+            .map(([entry, file]) => [entry as ContractEntry, path.resolve(PACKAGE_DIRECTORY, file)] as const);
+        const program = ts.createProgram(files.map(([, file]) => file), {
             strict: true,
             target: ts.ScriptTarget.ES2022,
             moduleResolution: ts.ModuleResolutionKind.Bundler,
@@ -99,7 +104,7 @@ export class ContractModel {
         });
         this.checker = program.getTypeChecker();
         for (const [entry, file] of files) {
-            const sourceFile = program.getSourceFile(path.join(PACKAGE_DIRECTORY, file));
+            const sourceFile = program.getSourceFile(file);
             if (!sourceFile) {
                 throw new Error(`Missing contract file: ${file}`);
             }
@@ -108,13 +113,31 @@ export class ContractModel {
     }
 
     /**
-     * Returns the model. It is compiled once per test file.
+     * Returns the model of the contract. It is compiled once per test file.
      *
      * @returns The model.
      */
     public static load(): ContractModel {
-        ContractModel.instance ??= new ContractModel();
+        ContractModel.instance ??= new ContractModel(CONTRACT_FILES);
         return ContractModel.instance;
+    }
+
+    /**
+     * Compiles a small contract, to test the checks.
+     *
+     * @param source Declarations of the root entry.
+     *
+     * @returns The model.
+     */
+    public static compile(source: string): ContractModel {
+        const directory = mkdtempSync(path.join(tmpdir(), 'agtree-contract-'));
+        try {
+            const file = path.join(directory, 'index.d.ts');
+            writeFileSync(file, source);
+            return new ContractModel({ [ContractEntry.Root]: file });
+        } finally {
+            rmSync(directory, { recursive: true, force: true });
+        }
     }
 
     /**
@@ -262,7 +285,8 @@ export class ContractModel {
     }
 
     /**
-     * Finds the nodes of the contract in a type.
+     * Finds the nodes of the contract in a type. It also looks into aliases and interfaces, but not into their
+     * methods: a method that returns a new node does not need one.
      *
      * @param type Type as written.
      *
@@ -271,19 +295,26 @@ export class ContractModel {
     private getNodeUsages(type: ts.TypeNode | undefined): Set<NodeUsage> {
         const result = new Set<NodeUsage>();
         const node = this.checker.getDeclaredTypeOfSymbol(this.getSymbol(ContractEntry.Root, 'Node'));
+        const visited = new Set<ts.Declaration>();
         const visit = (item: ts.Node): void => {
-            if (ts.isTypeReferenceNode(item)) {
-                if (item.typeName.getText() === 'DeepReadonly') {
+            if (ts.isMethodSignature(item)) {
+                return;
+            }
+            if (ts.isTypeReferenceNode(item) || ts.isExpressionWithTypeArguments(item)) {
+                const name = ts.isTypeReferenceNode(item) ? item.typeName : item.expression;
+                if (name.getText() === 'DeepReadonly') {
                     result.add(NodeUsage.Readonly);
                     return;
                 }
-                const reference = this.checker.getTypeFromTypeNode(item);
-                if (reference.isTypeParameter()) {
-                    reference.symbol.declarations?.filter(ts.isTypeParameterDeclaration).forEach(({ constraint }) => {
-                        this.getNodeUsages(constraint).forEach((usage) => result.add(usage));
-                    });
-                } else if (this.checker.isTypeAssignableTo(reference, node)) {
+                const reference = this.checker.getTypeAtLocation(item);
+                // The constraint of a type parameter says whether its nodes are readonly
+                if (!reference.isTypeParameter() && this.checker.isTypeAssignableTo(reference, node)) {
                     result.add(NodeUsage.Mutable);
+                } else {
+                    this.getTypeDeclarations(name).filter((found) => !visited.has(found)).forEach((found) => {
+                        visited.add(found);
+                        visit(found);
+                    });
                 }
             }
             ts.forEachChild(item, visit);
@@ -292,6 +323,39 @@ export class ContractModel {
             visit(type);
         }
         return result;
+    }
+
+    /**
+     * Returns the declarations of an alias, an interface or a type parameter.
+     *
+     * @param name Name in a type.
+     *
+     * @returns Declarations, empty for a class.
+     */
+    private getTypeDeclarations(name: ts.Node): ts.Declaration[] {
+        const symbol = this.checker.getSymbolAtLocation(name);
+        const declarations = symbol ? this.resolve(symbol).declarations ?? [] : [];
+        return declarations.filter((declaration) => (
+            ts.isTypeAliasDeclaration(declaration)
+            || ts.isInterfaceDeclaration(declaration)
+            || ts.isTypeParameterDeclaration(declaration)
+        ));
+    }
+
+    /**
+     * Returns the values of `type` of all nodes in a union.
+     *
+     * @param name Name of the union in the root entry.
+     *
+     * @returns Names of the node types.
+     */
+    public getUnionTypes(name: string): string[] {
+        const union = this.checker.getDeclaredTypeOfSymbol(this.getSymbol(ContractEntry.Root, name));
+        return (union.isUnion() ? union.types : [union]).flatMap((member) => {
+            const property = this.checker.getPropertyOfType(member, 'type');
+            const type = property && this.checker.getTypeOfSymbol(property);
+            return type?.isStringLiteral() ? [type.value] : [];
+        });
     }
 
     /**
@@ -333,19 +397,27 @@ export class ContractModel {
      *
      * @param symbol Symbol of the constant.
      *
-     * @returns Values by member name, `null` for a value that is no object with only literals.
+     * @returns Values by member name, `null` for a value that is no object with literals.
+     *
+     * @throws If only some members are literals, or if they are strings and numbers.
      */
     private readValueSet(symbol: ts.Symbol): Map<string, string | number> | null {
         const result = new Map<string, string | number>();
         const type = this.checker.getTypeOfSymbol(symbol);
-        for (const member of (type.flags & ts.TypeFlags.Object) !== 0 ? type.getProperties() : []) {
+        const members = (type.flags & ts.TypeFlags.Object) !== 0 ? type.getProperties() : [];
+        for (const member of members) {
             const memberType = this.checker.getTypeOfSymbol(member);
-            if (!memberType.isStringLiteral() && !memberType.isNumberLiteral()) {
-                return null;
+            if (memberType.isStringLiteral() || memberType.isNumberLiteral()) {
+                result.set(member.name, memberType.value);
             }
-            result.set(member.name, memberType.value);
         }
-        return result.size > 0 ? result : null;
+        if (result.size === 0) {
+            return null;
+        }
+        if (result.size < members.length || new Set([...result.values()].map((value) => typeof value)).size > 1) {
+            throw new Error(`Every member of ${symbol.name} must be a literal of the same type`);
+        }
+        return result;
     }
 
     /**

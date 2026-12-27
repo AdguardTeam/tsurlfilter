@@ -183,9 +183,10 @@ export function convertFilterList(text: string, options?: ListConversionOptions)
 export function convertRuleText(text: string): RuleTextConversion;
 
 /**
- * Converts a node. It never throws because of the rule and never changes the input. To AdGuard syntax it converts the
- * generated text, read with the default options, so `syntax` of the node does not matter. To uBlock Origin syntax, a
- * rule with a `CssInvalid` is `Invalid`. A node that `generateRule` refuses is a `TypeError`.
+ * Converts a node. It never changes the input. It never throws because of the rule, except for a node that
+ * `generateRule` refuses, which is a `TypeError`. To AdGuard syntax it converts the generated text, read with the
+ * default options, so `syntax` of the node does not matter. To uBlock Origin syntax, a rule with a `CssInvalid` is
+ * `Invalid`.
  */
 export function convertRule(node: DeepReadonly<AnyRule>, target: ConversionTarget): RuleNodeConversion;
 

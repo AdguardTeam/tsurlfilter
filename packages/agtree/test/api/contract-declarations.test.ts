@@ -166,6 +166,17 @@ describe('contract of 6.0.0', () => {
         expect(other).toEqual([]);
     });
 
+    it.each([
+        ['CommentRuleType', 'AnyCommentRule'],
+        ['CosmeticRuleType', 'AnyCosmeticRule'],
+        ['NetworkRuleType', 'AnyNetworkRule'],
+        ['NodeType', 'AnyNode'],
+    ])('%s has the types of %s', (values, union) => {
+        const types = [...model.getValueSet(ContractEntry.Root, values).values()];
+
+        expect(types.sort()).toEqual(model.getUnionTypes(union).sort());
+    });
+
     it.each(['ModifierId', 'ProductCode'])('%s has only numbers', (name) => {
         const values = [...model.getValueSet(ContractEntry.Vocabulary, name).values()];
 
@@ -203,5 +214,57 @@ describe('contract of 6.0.0', () => {
         const entries: string[] = Object.values(ContractEntry);
 
         expect(OLD_ENTRIES.filter((entry) => !entries.includes(entry))).toEqual(REMOVED_ENTRIES);
+    });
+});
+
+describe('checks of the contract', () => {
+    const nodes = `
+        type DeepReadonly<T> = { readonly [K in keyof T]: DeepReadonly<T[K]> };
+        export interface Node { type: string }
+    `;
+
+    it.each([
+        ['a node', 'type Result = Node;'],
+        ['a list', 'type Result = readonly Node[];'],
+        ['a field', 'interface Result { value: Node }'],
+        ['a field of a field', 'interface Result { value: Inner } interface Inner { value?: Node }'],
+        ['a base interface', 'interface Result extends Base<string> {} interface Base<T> { value: Node; text: T }'],
+        ['a type argument', 'interface Result extends Base<Node> {} interface Base<T> { value: T }'],
+        ['an interface that contains itself', 'interface Result { next: Result; value: Node }'],
+    ])('finds a mutable node in %s', (_, declaration) => {
+        const small = ContractModel.compile(`
+            ${nodes}
+            export ${declaration}
+            export function read(node: DeepReadonly<Node>): Result;
+            export function write(result: Result): void;
+        `);
+
+        expect(small.getFunctionsWithMutableResults(ContractEntry.Root)).toEqual(['read']);
+        expect(small.getParametersForMutableNodes(ContractEntry.Root)).toEqual(['write(result)']);
+    });
+
+    it.each([
+        ['a readonly field', 'interface Result { value: DeepReadonly<Node> }'],
+        ['a method', 'interface Result { create(): Node }'],
+        ['no node', 'interface Result { value: string }'],
+    ])('finds no mutable node in %s', (_, declaration) => {
+        const small = ContractModel.compile(`
+            ${nodes}
+            export ${declaration}
+            export function read(node: DeepReadonly<Node>): Result;
+            export function write(result: Result): void;
+        `);
+
+        expect(small.getFunctionsWithMutableResults(ContractEntry.Root)).toEqual([]);
+        expect(small.getParametersForMutableNodes(ContractEntry.Root)).toEqual([]);
+    });
+
+    it.each([
+        'readonly A: 1; readonly B: number',
+        "readonly A: 1; readonly B: 'B'",
+    ])('refuses the value set { %s }', (members) => {
+        const small = ContractModel.compile(`export const Values: { ${members} };`);
+
+        expect(() => small.getValueSets(ContractEntry.Root)).toThrow('Values must be a literal of the same type');
     });
 });

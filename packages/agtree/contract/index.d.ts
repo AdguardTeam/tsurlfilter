@@ -57,6 +57,7 @@ export {
     listConversionToText,
     parseConversionSourceMap,
     type ConversionDiagnostic,
+    type ConversionOutcomeBase,
     type ListConversion,
     type ListConversionOptions,
     type RuleNodeConversion,
@@ -1390,8 +1391,10 @@ export function parseCommentRule(source: string, options?: CommentRuleOptions): 
 // - Operators of uBlock Origin: no function reads them, and the range of a selector list or of a scriptlet body
 //   contains them.
 // - The empty modifier list of a cosmetic rule: `parseModifierList` throws `EmptyModifier`.
-// - The last raw argument in the body of an HTML filtering rule can have unbalanced brackets. `parseCssSelectorList`
-//   refuses them.
+// - The body of an HTML filtering rule can have a doubled quote in an attribute value, and unbalanced brackets in its
+//   last raw argument. `parseCssSelectorList` refuses both.
+// - An exception can call no scriptlet: `#@%#//scriptlet()`. `parseScriptletCall` does not know that the rule is an
+//   exception, so it throws `EmptyScriptletCall`.
 // - A rule keeps a list value as `Raw` without a check. So `$domain=a.com||b.com` is a valid rule for the parser, but
 //   `parseDomainList` throws `EmptyListItem`, and `validateModifier` and `validateRule` give `InvalidValue`.
 //
@@ -1413,8 +1416,8 @@ export interface FragmentOptions {
 
 /** Options of {@link parseDomainList}. */
 export interface DomainListOptions extends FragmentOptions {
-    /** Default `,`. */
-    separator?: DomainListSeparator;
+    /** Required, because a wrong one gives wrong domains without an error. For a `Raw` of a modifier it is `|`. */
+    separator: DomainListSeparator;
 }
 
 /** Options of {@link parseScriptletCall}. */
@@ -1430,7 +1433,7 @@ export function parseModifier(source: string, options?: FragmentOptions): Modifi
 export function parseModifierList(source: string, options?: FragmentOptions): ModifierList;
 
 /** Parses the domains of a cosmetic rule or of a modifier. */
-export function parseDomainList(source: string, options?: DomainListOptions): DomainList;
+export function parseDomainList(source: string, options: DomainListOptions): DomainList;
 
 /** Parses the value of `$app`. */
 export function parseAppList(source: string, options?: FragmentOptions): AppList;
@@ -1466,8 +1469,8 @@ export function parseNetworkPattern(source: string, options?: FragmentOptions): 
 // - A line break in a rule, or in the `text` of its `raws`. But `generateRule` writes the `raw` of an `InvalidRule` as
 //   it is.
 // - Text in quotes that ends before its closing quote, for example `a'b` in single quotes, or after it, with an odd
-//   number of `\` at its end. `QuoteUtils.quoteAndEscape` escapes the quotes, but not the `\`. A doubled quote in an
-//   attribute value of an AdGuard HTML filtering rule is allowed.
+//   number of `\` at its end. `QuoteUtils.escapeUnescapedOccurrences` escapes the quotes, but not the `\`. A
+//   doubled quote in an attribute value of an AdGuard HTML filtering rule is allowed.
 // - The closing mark in the text of a `CssComment`.
 //
 // No other text is checked. For example, the consumer has to escape a `,` in the value of a modifier, else another
@@ -1558,8 +1561,8 @@ export const RuleProblemCode: {
     /** Kind `ScriptletName`: only other products know the name. */
     readonly ScriptletNotSupported: 'ScriptletNotSupported';
     /**
-     * Kind `ScriptletParameters`: a required parameter is absent or empty, or the last name of the `name, value` pairs
-     * of uBlock Origin has no value. One problem per call, and `node` is the {@link ParameterList}.
+     * Kind `ScriptletParameters`: a required parameter is omitted, or the last name of the `name, value` pairs of
+     * uBlock Origin has no value. One problem per call, and `node` is the {@link ParameterList}.
      * `scriptletsCompatibilityTable` has the names of the parameters.
      */
     readonly MissingParameter: 'MissingParameter';
@@ -1626,7 +1629,10 @@ export type RuleProblemCode = typeof RuleProblemCode[keyof typeof RuleProblemCod
 /** Common fields of the problems. */
 export interface RuleProblemBase {
     readonly severity: RuleProblemSeverity;
-    /** Its range is that of the problem. For a {@link CssInvalid} it is the range of `error`. */
+    /**
+     * Its range is that of the problem. For a {@link CssInvalid} it is the range of `error`. For a wrong value of a
+     * modifier it is the whole value, also if only one item of a list is wrong.
+     */
     readonly node: DeepReadonly<AnyNode>;
     /** The second modifier of a {@link CombinationProblem}, `null` for `MissingModifier` and every other problem. */
     readonly related: DeepReadonly<AnyNode> | null;
@@ -1713,7 +1719,7 @@ export type WalkAction = typeof WalkAction[keyof typeof WalkAction];
  * @param index Index in that field, `null` when the field is no list.
  * @param context The `context` of the options.
  */
-export type WalkCallback<N, C, R> = (
+export type NodeCallback<N, C, R> = (
     node: N,
     parent: N | null,
     key: string | null,
@@ -1722,10 +1728,10 @@ export type WalkCallback<N, C, R> = (
 ) => R;
 
 /** Function that {@link walk} calls. */
-export type WalkVisitor<N, C = undefined> = WalkCallback<N, C, WalkAction | void>;
+export type WalkVisitor<N, C = undefined> = NodeCallback<N, C, WalkAction | void>;
 
 /** Test for the `find` functions. */
-export type WalkPredicate<N, C = undefined> = WalkCallback<N, C, boolean>;
+export type WalkPredicate<N, C = undefined> = NodeCallback<N, C, boolean>;
 
 /** Options of {@link walk}. `context` is required unless its type is `undefined`. */
 export type WalkOptions<N, C = undefined> = {
@@ -1948,7 +1954,8 @@ export class RegExpUtils {
 
     /**
      * Regular expression source for the pattern of a network rule, with the meaning of `||`, `|`, `^` and `*`. For a
-     * pattern that is a regular expression, it is the text between the two `/`.
+     * pattern that is a regular expression, it is the text between the two `/`. The patterns `||`, `|`, `*` and `''`
+     * give `.*`, which matches every address.
      */
     static patternToRegexp(pattern: string): string;
 
@@ -2067,7 +2074,7 @@ export interface VariadicParameterData {
 
 /** Data of a scriptlet parameter at a fixed place. */
 export interface ScriptletParameterData extends VariadicParameterData {
-    /** Whether the parameter must be there. An empty one counts as absent. */
+    /** Whether the parameter must be there. An omitted one counts as absent, `''` with quotes does not. */
     readonly required: boolean;
 }
 
