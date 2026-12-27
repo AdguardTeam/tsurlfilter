@@ -7,12 +7,12 @@
 
 import { type SyntaxErrorCode } from './index';
 
-/** Parts of a modifier value. Their ranges contain neither the `/` around them nor a `~`. */
+/** Parts of a modifier value. Their ranges leave out the `/` around them and the `~` at the start of the value. */
 export const ValuePart: {
     readonly Pattern: 'Pattern';
     readonly Replacement: 'Replacement';
     readonly Flags: 'Flags';
-    /** The whole value of `$removeparam`, if it is no regular expression. */
+    /** Value of `$removeparam` without the `~`, if it is no regular expression. */
     readonly Literal: 'Literal';
 };
 export type ValuePart = typeof ValuePart[keyof typeof ValuePart];

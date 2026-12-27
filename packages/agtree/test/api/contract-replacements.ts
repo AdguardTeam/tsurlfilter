@@ -622,8 +622,8 @@ export const REPLACED_SYMBOLS: readonly ReplacedSymbol[] = [
         symbol: 'getModifierAliases',
         consumers: [Consumer.DnrConverter],
         replacements: ['getModifierAliases'],
-        note: 'The aliases of `modifiersCompatibilityTable` are no replacement, because the converter also writes '
-            + 'other modifiers as the given one, such as `inline-font` as `csp`.',
+        note: 'It also returns the names from the compatibility tables, such as `strict3p`. The tables alone are no '
+            + 'replacement, because they do not know that `inline-font` becomes `csp`.',
     },
     {
         symbol: 'getPlatformsByProduct',

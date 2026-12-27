@@ -438,13 +438,13 @@ export const GUARANTEES = {
     },
     'generator.text-checks': {
         text: 'The generator throws a TypeError for a line break in a rule, for quoted text that does not end at its '
-            + 'closing quote, and for the closing mark in a CssComment, and writes every other text as it is',
+            + 'closing quote, and for the closing mark in a CssComment; it writes other text as it is',
         file: 'test/api/generator.test.ts',
         state: GuaranteeState.Planned,
     },
     'converter.modifier-aliases': {
-        text: 'getModifierAliases() returns exactly the modifiers that the conversion to AdGuard syntax writes as the '
-            + 'given one',
+        text: 'getModifierAliases() returns exactly the modifiers that the conversion to AdGuard syntax replaces with '
+            + 'the given one or its negation',
         file: 'test/equivalence/converter-apis.test.ts',
         state: GuaranteeState.Planned,
     },

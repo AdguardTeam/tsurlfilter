@@ -31,6 +31,36 @@ import {
 import { isResourceName, ResourceKind } from '../vocabulary';
 
 /**
+ * Kinds of the data that the factory returns.
+ */
+enum FactoryResultKind {
+    /**
+     * Network rule without nodes.
+     */
+    Network = 'network',
+
+    /**
+     * Cosmetic rule without nodes.
+     */
+    Cosmetic = 'cosmetic',
+
+    /**
+     * Node of a host rule.
+     */
+    Host = 'host',
+
+    /**
+     * Node of a network rule.
+     */
+    NetworkNode = 'network-node',
+
+    /**
+     * Node of a cosmetic rule.
+     */
+    CosmeticNode = 'cosmetic-node',
+}
+
+/**
  * Domain of a cosmetic rule or of a modifier.
  */
 interface DomainData {
@@ -57,7 +87,7 @@ interface NetworkRuleData {
     /**
      * Kind of the data.
      */
-    kind: 'network';
+    kind: FactoryResultKind.Network;
 
     /**
      * Whether the rule starts with `@@`.
@@ -87,7 +117,7 @@ interface CosmeticRuleData {
     /**
      * Kind of the data.
      */
-    kind: 'cosmetic';
+    kind: FactoryResultKind.Cosmetic;
 
     /**
      * Whether the separator is one of an exception.
@@ -119,9 +149,9 @@ interface CosmeticRuleData {
  * Data of a rule that is built from its node.
  */
 type NodeData =
-    | { kind: 'host'; node: HostRule }
-    | { kind: 'network-node'; node: NetworkRule; pattern: string }
-    | { kind: 'cosmetic-node'; node: AnyCosmeticRule; content: string };
+    | { kind: FactoryResultKind.Host; node: HostRule }
+    | { kind: FactoryResultKind.NetworkNode; node: NetworkRule; pattern: string }
+    | { kind: FactoryResultKind.CosmeticNode; node: AnyCosmeticRule; content: string };
 
 /**
  * What the factory gives to the constructors of the rules.
@@ -217,8 +247,8 @@ export class RuleFactorySketch {
     private static fromHostCandidate(cursor: NetworkCursor): NodeData {
         const node = materialize(cursor);
         return node.type === NodeType.HostRule
-            ? { kind: 'host', node }
-            : { kind: 'network-node', node, pattern: generateNetworkPattern(node.pattern) };
+            ? { kind: FactoryResultKind.Host, node }
+            : { kind: FactoryResultKind.NetworkNode, node, pattern: generateNetworkPattern(node.pattern) };
     }
 
     /**
@@ -245,7 +275,7 @@ export class RuleFactorySketch {
             }
         }
         return {
-            kind: 'network',
+            kind: FactoryResultKind.Network,
             exception: cursor.isException,
             pattern: cursor.pattern(),
             options,
@@ -289,7 +319,7 @@ export class RuleFactorySketch {
         const { source, separatorStart, separatorEnd } = cursor;
         const isScriptlet = cursor.ruleType === CosmeticRuleType.ScriptletInjectionRule;
         return {
-            kind: 'cosmetic',
+            kind: FactoryResultKind.Cosmetic,
             exception: cursor.isException,
             extendedCssSeparator: source.slice(separatorStart, separatorEnd).includes('?'),
             domains: Array.from({ length: cursor.domainCount }, (_, i) => ({
@@ -355,7 +385,7 @@ export class RuleFactorySketch {
      */
     private static fromCosmeticNode(cursor: CosmeticCursor): NodeData {
         const node = materialize(cursor);
-        return { kind: 'cosmetic-node', node, content: generateCosmeticRuleBody(node) };
+        return { kind: FactoryResultKind.CosmeticNode, node, content: generateCosmeticRuleBody(node) };
     }
 }
 

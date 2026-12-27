@@ -68,14 +68,14 @@ const ROOT_ONLY_VALUES = [
 ];
 
 /**
- * Finds the names that occur more than once.
+ * Finds the items that occur more than once.
  *
- * @param names Names to check.
+ * @param items Items to check.
  *
  * @returns The second and every further occurrence.
  */
-function getDuplicates(names: readonly string[]): string[] {
-    return names.filter((name, index) => names.indexOf(name) !== index);
+function getDuplicates<T>(items: readonly T[]): T[] {
+    return items.filter((item, index) => items.indexOf(item) !== index);
 }
 
 describe('contract of 6.0.0', () => {
@@ -106,6 +106,12 @@ describe('contract of 6.0.0', () => {
 
     it.each(ENTRIES)('%s accepts readonly nodes wherever it takes a node', (entry) => {
         expect(model.getParametersForMutableNodes(entry)).toEqual([]);
+    });
+
+    it('returns mutable nodes for readonly ones only from the functions that copy', () => {
+        const names = ENTRIES.flatMap((entry) => model.getFunctionsWithMutableResults(entry));
+
+        expect(names).toEqual(['cloneNode', 'detachNode']);
     });
 
     it('assigns every value of the root entry to a place', () => {
@@ -139,7 +145,9 @@ describe('contract of 6.0.0', () => {
     });
 
     it('has only DomainItemKind in both the root entry and the cursor entry', () => {
-        const shared = [...model.getExports(ContractEntry.Cursor).keys()].filter((name) => root.has(name));
+        const shared = [...model.getExports(ContractEntry.Cursor)]
+            .filter(([name]) => root.has(name))
+            .map(([name, { isValue }]) => (isValue ? name : `type ${name}`));
 
         expect(shared).toEqual(['DomainItemKind']);
     });
@@ -149,6 +157,7 @@ describe('contract of 6.0.0', () => {
         ['CosmeticRuleType', 'NodeType'],
         ['NetworkRuleType', 'NodeType'],
         ['Dialect', 'AdblockSyntax'],
+        ['ConversionTarget', 'Dialect'],
     ])('%s has only members of %s', (part, whole) => {
         const members = model.getValueSet(ContractEntry.Root, whole);
         const other = [...model.getValueSet(ContractEntry.Root, part)]
@@ -157,11 +166,18 @@ describe('contract of 6.0.0', () => {
         expect(other).toEqual([]);
     });
 
-    it.each(['ModifierId', 'ProductCode'])('%s has another number for each member', (name) => {
+    it.each(['ModifierId', 'ProductCode'])('%s has only numbers', (name) => {
         const values = [...model.getValueSet(ContractEntry.Vocabulary, name).values()];
 
         expect(values.filter((value) => typeof value !== 'number')).toEqual([]);
-        expect(new Set(values).size).toBe(values.length);
+    });
+
+    it.each(ENTRIES)('%s gives each member of a value set its own value', (entry) => {
+        const duplicates = [...model.getValueSets(entry)].flatMap(([name, members]) => (
+            getDuplicates([...members.values()]).map((value) => `${name}: ${value}`)
+        ));
+
+        expect(duplicates).toEqual([]);
     });
 
     it('has a ModifierId for every modifier of the compatibility tables', () => {

@@ -68,8 +68,8 @@ export const ModifierValueKind: {
     /** Value of a modifier with the grammar `DomainList` or `PipeList` of `./vocabulary`, also with a single item. */
     readonly List: 'List';
     /**
-     * Text with `'`, `"` or a backtick at both ends: `$removeparam='a'`. The range of the value includes the quotes.
-     * Only uBlock Origin gives them a meaning.
+     * Text with the same quote at both ends (`'`, `"` or a backtick): `$removeparam='a'`. The range of the value
+     * includes the quotes. Only uBlock Origin gives them a meaning.
      */
     readonly Quoted: 'Quoted';
 };
