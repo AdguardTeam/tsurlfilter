@@ -59,7 +59,7 @@ packages/agtree/
 ├── vitest.config.ts            # Vitest config
 ├── .eslintrc.cjs               # ESLint config
 ├── .markdownlint.json          # Markdownlint config
-├── tsconfig*.json              # TypeScript configs (base, build, contract, main)
+├── tsconfig*.json              # TypeScript configs (base, bench, build, contract, main, mjs)
 └── package.json
 ```
 

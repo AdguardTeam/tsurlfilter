@@ -47,7 +47,6 @@ import {
     type ParserLimits,
     type QuoteType,
     type RawRule,
-    type Rule,
     type SyntaxErrorCode,
 } from './index';
 
@@ -62,11 +61,16 @@ export { DomainItemKind } from './index';
 export const ModifierValueKind: {
     /** No value. */
     readonly None: 'None';
+    /** Any other text: `noopjs` in `$redirect=noopjs`. */
     readonly Plain: 'Plain';
     /** `/…/`, with or without flags. */
     readonly Regex: 'Regex';
     /** Value of a modifier with the grammar `DomainList` or `PipeList` of `./vocabulary`, also with a single item. */
     readonly List: 'List';
+    /**
+     * Text with `'`, `"` or a backtick at both ends: `$removeparam='a'`. The range of the value includes the quotes.
+     * Only uBlock Origin gives them a meaning.
+     */
     readonly Quoted: 'Quoted';
 };
 export type ModifierValueKind = typeof ModifierValueKind[keyof typeof ModifierValueKind];
@@ -170,7 +174,7 @@ export interface InvalidCursor extends CursorBase {
 export interface SkippedCursor extends CursorBase {
     readonly kind: 'Skipped';
     /** Equals `RawRule.kind` of the node. */
-    readonly skippedKind: 'Network' | 'Cosmetic';
+    readonly skippedKind: RawRule['kind'];
 }
 
 /** Any cursor on a valid rule. */
@@ -183,6 +187,7 @@ export type RuleCursor = NetworkCursor | CosmeticCursor | CommentCursor | EmptyC
 export class StructuralParser {
     constructor(limits?: ParserLimits);
 
+    /** Reads one rule. An invalid rule is an exception, because only a scanner returns an {@link InvalidCursor}. */
     parse(source: string, options?: ParseOptions): RuleCursor | SkippedCursor;
 
     /** Drops the reference to the source and shrinks the buffers. The parser can be used again. */
@@ -219,7 +224,7 @@ export function materialize(cursor: NetworkCursor): AnyNetworkRule;
 export function materialize(cursor: CosmeticCursor): AnyCosmeticRule;
 export function materialize(cursor: CommentCursor): AnyCommentRule;
 export function materialize(cursor: EmptyCursor): EmptyRule;
-export function materialize(cursor: RuleCursor): Exclude<Rule, RawRule>;
+export function materialize(cursor: RuleCursor): AnyNetworkRule | AnyCosmeticRule | AnyCommentRule | EmptyRule;
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Readers

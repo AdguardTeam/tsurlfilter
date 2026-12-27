@@ -151,21 +151,30 @@ export function decodeCssIdent(text: string): string;
 // Options
 // ---------------------------------------------------------------------------------------------------------------------
 
-/** Limits. A value out of range is a `RangeError`. */
-export interface CssLimits {
+/** Limit of all functions and readers. A value out of range is a `RangeError`. */
+export interface CssTokenLimit {
     /** Default 4,194,304, highest value 16,777,215. */
     maxTokens?: number;
+}
+
+/** Limits for text with blocks. A value out of range is a `RangeError`. */
+export interface CssLimits extends CssTokenLimit {
     /** Blocks inside blocks. Default 256, highest value 512. */
     maxDepth?: number;
 }
 
-/** Options of the readers. */
-export interface CssReaderOptions extends CssLimits {
+/** Options of {@link CssTokenReader} and {@link CssSelectorListReader}. */
+export interface CssReaderOptions extends CssTokenLimit {
+    dialect: CssDialect;
+}
+
+/** Options of {@link CssStylesheetReader}. */
+export interface CssStylesheetReaderOptions extends CssLimits {
     dialect: CssDialect;
 }
 
 /** Options that all parse functions of this entry have. */
-export interface CssFragmentOptions extends FragmentOptions, Pick<CssLimits, 'maxTokens'> {}
+export interface CssFragmentOptions extends FragmentOptions, CssTokenLimit {}
 
 /** Options of {@link parseCssSelectorList}. */
 export interface CssSelectorListOptions extends CssFragmentOptions {
@@ -203,12 +212,14 @@ export function parseCssStylesheet(source: string, options: CssStylesheetOptions
 // ---------------------------------------------------------------------------------------------------------------------
 // Readers
 //
-// The parameters `i` (item), `e` (error), `c` (comment), `s` (selector) and `p` (part) are indexes from 0.
+// The parameters `i` (item), `e` (error), `c` (comment), `s` (selector) and `p` (part) are indexes from 0. `start` has
+// the default 0, `end` the default `source.length`, and `relative` the default `false`. `relative` allows a combinator
+// at the start of a selector, as in `CssSelectorListOptions`.
 // ---------------------------------------------------------------------------------------------------------------------
 
 /** Reads tokens. */
 export class CssTokenReader {
-    constructor(options: Omit<CssReaderOptions, 'maxDepth'>);
+    constructor(options: CssReaderOptions);
 
     open(source: string, start?: number, end?: number): void;
 
@@ -232,7 +243,7 @@ export class CssTokenReader {
 
 /** Reads stylesheets and the contents of blocks. Damaged text is an `Invalid` item, and reading goes on after it. */
 export class CssStylesheetReader {
-    constructor(options: CssReaderOptions);
+    constructor(options: CssStylesheetReaderOptions);
 
     /** Returns the first error, or `null`. The items are there in both cases. */
     readStylesheet(source: string, start?: number, end?: number): SyntaxErrorCode | null;
@@ -250,7 +261,7 @@ export class CssStylesheetReader {
 
     itemDepth(i: number): number;
 
-    /** The next item that is not inside item `i`. */
+    /** The next item that is not inside item `i`, `itemCount` after the last one. */
     nextItem(i: number): number;
 
     itemStart(i: number): number;
@@ -307,7 +318,7 @@ export class CssStylesheetReader {
 
 /** Reads selector lists. After an error there are no parts. */
 export class CssSelectorListReader {
-    constructor(options: Omit<CssReaderOptions, 'maxDepth'>);
+    constructor(options: CssReaderOptions);
 
     /** Returns the error, or `null`. */
     readSelectorList(source: string, start?: number, end?: number, relative?: boolean): SyntaxErrorCode | null;
