@@ -134,8 +134,8 @@ export interface CosmeticCursor extends CursorBase {
     domainKind(i: number): DomainItemKind;
     /**
      * Calls of a scriptlet rule. Only a chain of Adblock Plus snippets has more than one, and `materialize` separates
-     * them. An exception without a name, such as `#@%#//scriptlet()`, has none. In a rule that is no scriptlet rule,
-     * the accessors of calls and arguments are a `TypeError`.
+     * them. `##+js()`, `#@#+js()` and `#@%#//scriptlet()` have none. In a rule that is no scriptlet rule, the accessors
+     * of calls and arguments are a `TypeError`.
      */
     readonly callCount: number;
     /** Arguments of all calls of a scriptlet rule, in order. The first one of each call is the name. */
