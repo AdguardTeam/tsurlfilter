@@ -346,61 +346,91 @@ export class ContractModel {
     }
 
     /**
-     * Finds the nodes of the contract in a type. It also looks into aliases and interfaces, but not into their
-     * methods: a method that returns a new node does not need one.
+     * Finds the nodes of the contract in a type. It also looks into the fields of its objects and into the parameters
+     * and results of their methods.
      *
-     * @param type Type as written.
+     * @param typeNode Type as written.
      *
      * @returns Kinds of nodes in it, empty for a type without nodes.
      */
-    private getNodeUsages(type: ts.TypeNode | undefined): Set<NodeUsage> {
+    private getNodeUsages(typeNode: ts.TypeNode | undefined): Set<NodeUsage> {
         const result = new Set<NodeUsage>();
         const node = this.checker.getDeclaredTypeOfSymbol(this.getSymbol(ContractEntry.Root, 'Node'));
-        const visited = new Set<ts.Declaration>();
-        const visit = (item: ts.Node): void => {
-            if (ts.isMethodSignature(item)) {
+        const visited = new Set<ts.Type>();
+        const visit = (type: ts.Type): void => {
+            if (visited.has(type)) {
                 return;
             }
-            if (ts.isTypeReferenceNode(item) || ts.isExpressionWithTypeArguments(item)) {
-                const name = ts.isTypeReferenceNode(item) ? item.typeName : item.expression;
-                if (name.getText() === 'DeepReadonly') {
-                    result.add(NodeUsage.Readonly);
-                    return;
+            visited.add(type);
+            if (type.isUnionOrIntersection()) {
+                type.types.forEach(visit);
+            } else if ((type.flags & ts.TypeFlags.Instantiable) !== 0) {
+                // A type parameter, or a type that depends on one: its constraint says which nodes it can have
+                const constraint = this.checker.getBaseConstraintOfType(type);
+                if (constraint) {
+                    visit(constraint);
                 }
-                const reference = this.checker.getTypeAtLocation(item);
-                // The constraint of a type parameter says whether its nodes are readonly
-                if (!reference.isTypeParameter() && this.checker.isTypeAssignableTo(reference, node)) {
-                    result.add(NodeUsage.Mutable);
+            } else if ((type.flags & ts.TypeFlags.Object) !== 0) {
+                if (this.checker.isTypeAssignableTo(type, node)) {
+                    result.add(ContractModel.isReadonlyMapping(type) ? NodeUsage.Readonly : NodeUsage.Mutable);
                 } else {
-                    this.getTypeDeclarations(name).filter((found) => !visited.has(found)).forEach((found) => {
-                        visited.add(found);
-                        visit(found);
-                    });
+                    this.getPartsOfObject(type as ts.ObjectType).forEach(visit);
                 }
             }
-            ts.forEachChild(item, visit);
         };
-        if (type) {
-            visit(type);
+        if (typeNode) {
+            visit(this.checker.getTypeFromTypeNode(typeNode));
         }
         return result;
     }
 
     /**
-     * Returns the declarations of an alias, an interface or a type parameter.
+     * Checks whether a type is the result of `DeepReadonly`. The checker ignores `readonly` when it compares types, so
+     * only the declaration of the mapped type tells this.
      *
-     * @param name Name in a type.
+     * @param type Type of an object.
      *
-     * @returns Declarations, empty for a class.
+     * @returns Whether the type makes all its fields readonly.
      */
-    private getTypeDeclarations(name: ts.Node): ts.Declaration[] {
-        const symbol = this.checker.getSymbolAtLocation(name);
-        const declarations = symbol ? this.resolve(symbol).declarations ?? [] : [];
-        return declarations.filter((declaration) => (
-            ts.isTypeAliasDeclaration(declaration)
-            || ts.isInterfaceDeclaration(declaration)
-            || ts.isTypeParameterDeclaration(declaration)
+    private static isReadonlyMapping(type: ts.Type): boolean {
+        return (type.getSymbol()?.declarations ?? []).some((declaration) => (
+            ts.isMappedTypeNode(declaration) && declaration.readonlyToken?.kind === ts.SyntaxKind.ReadonlyKeyword
         ));
+    }
+
+    /**
+     * Returns the types that an object consists of.
+     *
+     * @param type Type of the object.
+     *
+     * @returns Types of its fields, and of the parameters and results of its functions. For a list or another generic
+     * type of the standard library, only its type arguments.
+     */
+    private getPartsOfObject(type: ts.ObjectType): readonly ts.Type[] {
+        const isReference = (type.objectFlags & ts.ObjectFlags.Reference) !== 0;
+        if (isReference && !this.isDeclaredInContract(type)) {
+            return this.checker.getTypeArguments(type as ts.TypeReference);
+        }
+        return [
+            ...type.getProperties().map((property) => this.checker.getTypeOfSymbol(property)),
+            ...this.checker.getIndexInfosOfType(type).map((info) => info.type),
+            ...type.getCallSignatures().flatMap((signature) => [
+                ...signature.getParameters().map((parameter) => this.checker.getTypeOfSymbol(parameter)),
+                signature.getReturnType(),
+            ]),
+        ];
+    }
+
+    /**
+     * Checks whether a contract file declares a type.
+     *
+     * @param type Type to check.
+     *
+     * @returns `false` for a type of the standard library and for a tuple.
+     */
+    private isDeclaredInContract(type: ts.Type): boolean {
+        const files = new Set(this.files.values());
+        return (type.getSymbol()?.declarations ?? []).some((declaration) => files.has(declaration.getSourceFile()));
     }
 
     /**
@@ -409,12 +439,19 @@ export class ContractModel {
      * @param name Name of the union in the root entry.
      *
      * @returns Names of the node types.
+     *
+     * @throws If a member of the union has no single value for `type`.
      */
     public getUnionTypes(name: string): string[] {
         const union = this.checker.getDeclaredTypeOfSymbol(this.getSymbol(ContractEntry.Root, name));
-        return (union.isUnion() ? union.types : [union]).flatMap((member) => (
-            ContractModel.getLiterals(this.checker.getTypeOfSymbol(this.getProperty(member, 'type')))
-        ));
+        return (union.isUnion() ? union.types : [union]).map((member) => {
+            const property = this.checker.getPropertyOfType(member, 'type');
+            const type = property && this.checker.getTypeOfSymbol(property);
+            if (!type?.isStringLiteral()) {
+                throw new Error(`${this.checker.typeToString(member)} in ${name} has no single value for \`type\``);
+            }
+            return type.value;
+        });
     }
 
     /**
@@ -456,9 +493,10 @@ export class ContractModel {
      *
      * @param symbol Symbol of the constant.
      *
-     * @returns Values by member name, `null` for a value that is no object with literals.
+     * @returns Values by member name, `null` for a value that is no object with literals and has no type with the same
+     * name.
      *
-     * @throws If only some members are literals, or if they are strings and numbers.
+     * @throws If a member is no literal, or if the members are strings and numbers.
      */
     private readValueSet(symbol: ts.Symbol): Map<string, string | number> | null {
         const result = new Map<string, string | number>();
@@ -470,10 +508,11 @@ export class ContractModel {
                 result.set(member.name, memberType.value);
             }
         }
-        if (result.size === 0) {
+        if (result.size === 0 && (symbol.flags & ts.SymbolFlags.TypeAlias) === 0) {
             return null;
         }
-        if (result.size < members.length || new Set([...result.values()].map((value) => typeof value)).size > 1) {
+        const kinds = new Set([...result.values()].map((value) => typeof value));
+        if (result.size < members.length || kinds.size !== 1) {
             throw new Error(`Every member of ${symbol.name} must be a literal of the same type`);
         }
         return result;

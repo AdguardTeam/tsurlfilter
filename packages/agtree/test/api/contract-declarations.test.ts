@@ -230,6 +230,15 @@ describe('checks of the contract', () => {
         ['a base interface', 'interface Result extends Base<string> {} interface Base<T> { value: Node; text: T }'],
         ['a type argument', 'interface Result extends Base<Node> {} interface Base<T> { value: T }'],
         ['an interface that contains itself', 'interface Result { next: Result; value: Node }'],
+        ['the result of a method', 'interface Result { getOwner(): Node }'],
+        ['a parameter of a function', 'interface Result { change: (node: Node) => void }'],
+        ['a class', 'class Result { value: Node; }'],
+        ['a method of a class', 'class Result { getOwner(): Node; }'],
+        ['a tuple', 'type Result = [string, Node];'],
+        ['a map', 'type Result = ReadonlyMap<string, Node>;'],
+        ['an index signature', 'interface Result { [name: string]: Node }'],
+        ['an indexed type', "type Result = Inner['value']; interface Inner { value: Node }"],
+        ['the default of a type parameter', 'type Result = Inner; interface Inner<T = Node> { value: T }'],
     ])('finds a mutable node in %s', (_, declaration) => {
         const small = ContractModel.compile(`
             ${nodes}
@@ -244,7 +253,14 @@ describe('checks of the contract', () => {
 
     it.each([
         ['a readonly field', 'interface Result { value: DeepReadonly<Node> }'],
-        ['a method', 'interface Result { create(): Node }'],
+        ['a method with a readonly result', 'interface Result { getOwner(): DeepReadonly<Node> }'],
+        ['an alias for a readonly node', 'type Result = DeepReadonly<Node>;'],
+        ['a field of a node', "interface Result { value: Node['type'] }"],
+        ['the names of the fields', 'interface Result { value: keyof Node }'],
+        [
+            'a type parameter with another default',
+            'type Result = Inner<DeepReadonly<Node>>; interface Inner<T = Node> { value: T }',
+        ],
         ['no node', 'interface Result { value: string }'],
     ])('finds no mutable node in %s', (_, declaration) => {
         const small = ContractModel.compile(`
@@ -309,9 +325,30 @@ describe('checks of the contract', () => {
     it.each([
         'readonly A: 1; readonly B: number',
         "readonly A: 1; readonly B: 'B'",
+        'readonly A: number; readonly B: number',
+        '',
     ])('refuses the value set { %s }', (members) => {
-        const small = ContractModel.compile(`export const Values: { ${members} };`);
+        const small = ContractModel.compile(`
+            export const Values: { ${members} };
+            export type Values = typeof Values[keyof typeof Values];
+        `);
 
         expect(() => small.getValueSets(ContractEntry.Root)).toThrow('Values must be a literal of the same type');
+    });
+
+    it('does not take a constant without a type for a value set', () => {
+        const small = ContractModel.compile('export const values: { readonly A: number };');
+
+        expect(small.getValueSets(ContractEntry.Root)).toEqual(new Map());
+    });
+
+    it.each(['string', "'A' | 'B'"])('refuses a union with a member whose type is %s', (type) => {
+        const small = ContractModel.compile(`
+            interface First { type: 'First' }
+            interface Second { type: ${type} }
+            export type Both = First | Second;
+        `);
+
+        expect(() => small.getUnionTypes('Both')).toThrow('Second in Both has no single value for `type`');
     });
 });
