@@ -240,8 +240,8 @@ export interface CombinationResult {
 }
 
 /**
- * Checks the modifiers of a rule against each other. The order of the modifiers does not change the verdict. The pair
- * with the lowest `first`, then the lowest `second`, is reported.
+ * Checks the modifiers of a rule against each other. The order of two modifiers does not change their verdict. If
+ * several pairs have a problem, the one with the lowest `first`, then the lowest `second`, is reported.
  *
  * A negated modifier can have another verdict:
  *
