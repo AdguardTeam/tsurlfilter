@@ -8,15 +8,8 @@ import { CHAR_AT_SIGN, CHAR_CARET, CHAR_EXCLAMATION_MARK } from '../../tokenizer
 import type { ParserContext } from '../context';
 import { initParserContext } from '../context';
 
-import {
-    NO_VALUE,
-    NR_FLAG_EXCEPTION,
-    NR_FLAGS_OFFSET,
-    NR_MODIFIER_COUNT_OFFSET,
-    NR_PATTERN_END_OFFSET,
-    NR_PATTERN_START_OFFSET,
-    NR_SEPARATOR_INDEX_OFFSET,
-} from './constants';
+import { NO_VALUE, NR_FLAG_EXCEPTION } from './constants';
+import { NetworkRuleHeader } from './network-rule-header';
 import type { SeparatorFinder } from './separator-finder';
 
 /**
@@ -70,14 +63,9 @@ export class PlainNetworkRuleFastPath {
 
         initParserContext(ctx, source, null, start);
 
-        // The same header as in `NetworkRuleParser`. One function for both would make
-        // a plain rule about 3 % slower.
-        const { data } = ctx;
-        data[NR_FLAGS_OFFSET] = isException ? NR_FLAG_EXCEPTION : 0;
-        data[NR_PATTERN_START_OFFSET] = isException ? start + 2 : start;
-        data[NR_PATTERN_END_OFFSET] = end;
-        data[NR_SEPARATOR_INDEX_OFFSET] = NO_VALUE;
-        data[NR_MODIFIER_COUNT_OFFSET] = 0;
+        const flags = isException ? NR_FLAG_EXCEPTION : 0;
+        const patternStart = isException ? start + 2 : start;
+        NetworkRuleHeader.write(ctx.data, 0, flags, patternStart, end, NO_VALUE);
 
         return true;
     }

@@ -1442,6 +1442,12 @@
             "issue": "v6-architecture"
         },
         {
+            "current": "src/parser/network/network-rule-header.ts",
+            "target": "src/structural/network/network-rule-header.ts",
+            "action": "rename",
+            "issue": "v6-architecture"
+        },
+        {
             "current": "src/parser/network/plain-network-rule.ts",
             "target": "src/structural/network/plain-network-rule.ts",
             "action": "rename",

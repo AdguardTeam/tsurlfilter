@@ -1,5 +1,4 @@
 /* eslint-disable no-bitwise */
-/* eslint-disable no-param-reassign */
 
 /**
  * @file Network rule parser.
@@ -32,12 +31,12 @@ import {
     NR_FLAG_PATTERN_REGEX,
     NR_FLAGS_OFFSET,
     NR_MIN_DATA_SLOTS,
-    NR_MODIFIER_COUNT_OFFSET,
     NR_MODIFIER_RECORDS_OFFSET,
     NR_PATTERN_END_OFFSET,
     NR_PATTERN_START_OFFSET,
     NR_SEPARATOR_INDEX_OFFSET,
 } from './constants';
+import { NetworkRuleHeader } from './network-rule-header';
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Helper Functions
@@ -177,7 +176,6 @@ export class NetworkRuleParser implements StructuralParser {
      */
     public static parse(ctx: ParserContext, startTi = 0, endTi = ctx.tokenCount, dataOffset = 0): void {
         const { types, ends, source } = ctx;
-        const d = ctx.data;
 
         let ti = skipWs(ctx, startTi, endTi);
         let flags = 0;
@@ -206,11 +204,11 @@ export class NetworkRuleParser implements StructuralParser {
         const patternEndIdx = sepTi !== -1 ? separatorSourceIdx : ruleEndIdx;
         const isRegex = isWholeRegex || isRegexPattern(source, patternStartIdx, patternEndIdx);
 
-        // `PlainNetworkRuleFastPath` writes the same header
-        d[dataOffset + NR_FLAGS_OFFSET] = isRegex ? flags | NR_FLAG_PATTERN_REGEX : flags;
-        d[dataOffset + NR_PATTERN_START_OFFSET] = patternStartIdx;
-        d[dataOffset + NR_PATTERN_END_OFFSET] = patternEndIdx;
-        d[dataOffset + NR_SEPARATOR_INDEX_OFFSET] = separatorSourceIdx;
+        if (isRegex) {
+            flags |= NR_FLAG_PATTERN_REGEX;
+        }
+
+        NetworkRuleHeader.write(ctx.data, dataOffset, flags, patternStartIdx, patternEndIdx, separatorSourceIdx);
 
         // Parse modifiers (if separator found)
         if (sepTi !== -1) {
@@ -219,8 +217,6 @@ export class NetworkRuleParser implements StructuralParser {
             }
             ModifierListParser.parse(ctx, sepTi + 1, dataOffset + NR_MODIFIER_RECORDS_OFFSET, dataOffset, endTi);
         } else {
-            d[dataOffset + NR_MODIFIER_COUNT_OFFSET] = 0;
-
             // No separator was found, but a non-regex rule can still end with
             // a `$` that only pretends to start a modifier list
             // (`||example.com^$`, `||example.com^$,`, `||example.com^$~`). 4.x
