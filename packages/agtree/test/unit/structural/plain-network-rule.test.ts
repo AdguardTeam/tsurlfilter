@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { ParserCapacity } from '../../../src/ast-builder/capacity';
 import { RuleParserPipeline } from '../../../src/ast-builder/rule-parser';
 import { FilterListScanner } from '../../../src/filter-list/scanner';
+import { MAX_TOKEN_CAPACITY } from '../../../src/limits';
 import {
     createParserContext,
     CTX_STATUS_OK,
@@ -25,6 +26,11 @@ import { filterListScannerTestAccess, poison, ruleParserTestAccess } from '../..
 import { uniqueFixtureLines } from '../../state/fixtures';
 
 import { createTokenizedContext } from './tokenized-context';
+
+/**
+ * Initial number of tokens in the tests with buffers that grow.
+ */
+const TOKEN_CAPACITY = 16;
 
 /**
  * Structural data of a rule.
@@ -225,6 +231,27 @@ describe('plain network rules', () => {
         expect(ctx.tokenCount).toBe(0);
         expect(isHostCandidate).toBe(false);
         expect(isHostRuleCandidate(ctx)).toBe(false);
+    });
+
+    it.each([
+        ['a line break', `${'-'.repeat(TOKEN_CAPACITY)}\n`],
+        ['too many tokens', '-'.repeat(MAX_TOKEN_CAPACITY + 1)],
+    ])('have no tokens after the buffers grew for a rule with %s', (_, invalidRule) => {
+        const parser = new RuleParserPipeline({ tokenCapacity: TOKEN_CAPACITY });
+
+        expect(() => parser.parse(`${invalidRule}-`)).toThrow();
+        expect(parser.parseStructural('||example.com^').ctx.tokenCount).toBe(0);
+    });
+
+    it('have no tokens in a list after the buffers grew for an invalid rule', () => {
+        const scanner = new FilterListScanner({ tokenCapacity: TOKEN_CAPACITY });
+        const tokenCounts: number[] = [];
+
+        scanner.scan(`${'-'.repeat(MAX_TOKEN_CAPACITY + 1)}\n||example.com^`, (_kind, _start, _end, ctx) => {
+            tokenCounts.push(ctx.tokenCount);
+        }, () => {}, () => {});
+
+        expect(tokenCounts).toEqual([0]);
     });
 
     it('make the reader of the last rule stale', () => {

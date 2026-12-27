@@ -165,17 +165,20 @@ function runLiveParserScenario(name: string, nextSource: string): RetentionScena
 }
 
 /**
- * Scans a long list, and then a list with a plain rule. The scanner stays alive.
+ * Scans a long list, and then a list that needs no tokens. The scanner stays
+ * alive.
+ *
+ * @param name Scenario name.
+ * @param nextSource Second list.
  *
  * @returns Retention observations.
  */
-function runLiveScannerScenario(): RetentionScenario {
-    const name = 'live scanner';
+function runLiveScannerScenario(name: string, nextSource: string): RetentionScenario {
     const parts = markerParts(name);
     const scanner = new FilterListScanner();
     liveObjects.push(scanner);
     scanner.scan(`! ${parts.join('')}${'x'.repeat(SOURCE_SIZE)}`, () => {}, () => {});
-    scanner.scan('||example.com^', () => {}, () => {});
+    scanner.scan(nextSource, () => {}, () => {});
     return { name, markerParts: parts, references: [] };
 }
 
@@ -325,7 +328,9 @@ beforeAll(async () => {
         runScannerThrowScenario,
         () => runLiveParserScenario('live parser with a plain rule', '||example.com^'),
         () => runLiveParserScenario('live parser with a blank text', ' '),
-        runLiveScannerScenario,
+        () => runLiveScannerScenario('live scanner with a plain rule', '||example.com^'),
+        () => runLiveScannerScenario('live scanner with an empty list', ''),
+        () => runLiveScannerScenario('live scanner with a blank list', '\n\n'),
     ]) {
         // Each shared-singleton scenario must be measured before the next parse.
         // eslint-disable-next-line no-await-in-loop
@@ -356,7 +361,7 @@ describe('source and buffer retention', () => {
             .map((scenario) => scenario.name);
 
         // Keeps the parsers and the scanners alive until here
-        expect(liveObjects).toHaveLength(3);
+        expect(liveObjects).toHaveLength(5);
         expect(known.sourceMarkers.scenarios).toHaveLength(known.sourceMarkers.count);
         expect(
             retained,

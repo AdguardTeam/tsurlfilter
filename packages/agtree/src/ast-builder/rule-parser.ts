@@ -40,6 +40,7 @@ import {
     CTX_STATUS_OVERFLOW,
     initParserContext,
     resetCtxData,
+    updateTokenArrays,
 } from '../parser/context';
 import type { ParserContext } from '../parser/context';
 import {
@@ -413,6 +414,7 @@ export class RuleParserPipeline {
         try {
             this.tokenizer.tokenizeRange(source, start, end, this.grow);
         } catch (error: unknown) {
+            updateTokenArrays(this.ctx, this.tokenizer);
             // A text with several lines can have too many tokens for one rule
             const lineEnd = findLineEnd(source, start);
             throw lineEnd < end ? createLineBreakError(source, lineEnd) : error;
@@ -422,6 +424,7 @@ export class RuleParserPipeline {
         // here would only make the parsing of a rule slower
         const { lineBreakOffset } = this.tokenizer;
         if (lineBreakOffset !== -1) {
+            updateTokenArrays(this.ctx, this.tokenizer);
             throw createLineBreakError(source, lineBreakOffset);
         }
 

@@ -34,6 +34,7 @@ import {
     CTX_STATUS_OVERFLOW,
     initParserContext,
     resetCtxData,
+    updateTokenArrays,
 } from '../parser/context';
 import type { ParserContext } from '../parser/context';
 import { DEFAULT_DOMAIN_CAPACITY, DEFAULT_MODIFIER_CAPACITY } from '../parser/cosmetic/constants';
@@ -113,7 +114,7 @@ export type ScanErrorCallback = (
  *
  * Owns a `Tokenizer` and `ParserContext`, processes the source line by line,
  * and invokes a callback for each rule with `ctx.data` populated. Every rule is
- * tokenized separately, so it is read exactly as if it was parsed alone. Only the
+ * parsed separately, so it is read exactly as if it was parsed alone. Only the
  * first `ctx.tokenCount` tokens in the buffers belong to the rule. A plain network
  * rule usually has none, see `PlainNetworkRuleFastPath`.
  *
@@ -205,6 +206,11 @@ export class FilterListScanner {
         onRuleError?: ScanErrorCallback,
         options?: RuleParserOptions,
     ): void {
+        // Release the last list. A list with only blank lines and plain network
+        // rules needs no tokens, so it does not replace the text of the tokenizer.
+        initParserContext(this.ctx, source, null);
+        this.tokenizer.source = '';
+
         const { length } = source;
         // Not shared between the scans, because a callback can start another one
         const separatorFinder = new SeparatorFinder(source);
@@ -254,8 +260,6 @@ export class FilterListScanner {
                 !options?.ignoreNetwork
                 && PlainNetworkRuleFastPath.tryParse(ctx, source, start, end, separatorFinder)
             ) {
-                // The tokenizer did not get this rule, so it can still have the last list
-                tokenizer.source = '';
                 onRule(RuleKind.Network, lineStart, lineEnd, ctx);
                 return;
             }
@@ -271,6 +275,7 @@ export class FilterListScanner {
 
             onRule(kind, lineStart, lineEnd, ctx);
         } catch (error: unknown) {
+            updateTokenArrays(ctx, tokenizer);
             if (!onRuleError) {
                 throw error;
             }

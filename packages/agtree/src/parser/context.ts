@@ -338,6 +338,18 @@ export function growCtxRegion(
 }
 
 /**
+ * Gives the context the current token arrays of its tokenizer. A tokenizer that
+ * grows creates new ones, and the old ones can be empty after that.
+ *
+ * @param ctx Parser context.
+ * @param tokenizer Tokenizer that feeds the context.
+ */
+export function updateTokenArrays(ctx: ParserContext, tokenizer: Tokenizer): void {
+    ctx.types = tokenizer.types;
+    ctx.ends = tokenizer.ends;
+}
+
+/**
  * Shrink `ctx.data` back to the supplied default capacities and release what
  * the context holds on to from the last parse.
  *
@@ -373,8 +385,7 @@ export function resetCtxData(
     }
 
     if (tokenizer) {
-        ctx.types = tokenizer.types;
-        ctx.ends = tokenizer.ends;
+        updateTokenArrays(ctx, tokenizer);
     }
 
     // Release the buffer of a long rule
