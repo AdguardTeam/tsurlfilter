@@ -114,9 +114,8 @@ export function generateDataModuleCode<T>(varName: string, jsonData: CompactTabl
     const jsonString = JSON.stringify(JSON.stringify(jsonData));
 
     return `
+import { Platform } from './platform';
 import { TrieNode } from './trie';
-
-const PLATFORM_SEPARATOR = '_';
 
 /**
  * Freezes an object and everything reachable through its properties.
@@ -138,9 +137,8 @@ function deepFreeze(object) {
  *
  * Trie is not serialized into the compact format (it would duplicate all data).
  * Instead it is rebuilt at runtime from the flatMap, which already holds the
- * canonical platform-string → data-object mapping. Splitting on '_' recovers
- * the path segments (e.g. 'adg_os_windows' → ['adg', 'os', 'windows']) that
- * TrieNode.insert() expects — the same convention used by Platform.toPath().
+ * canonical platform-string → data-object mapping. The table loader and the
+ * queries use the same path, Platform.toPath().
  *
  * @param flatMap Map of platform strings to data objects.
  * @returns Populated TrieNode.
@@ -148,8 +146,7 @@ function deepFreeze(object) {
 function buildTrie(flatMap) {
     const trie = new TrieNode();
     for (const [platformStr, dataObj] of flatMap.entries()) {
-        const path = platformStr.split(PLATFORM_SEPARATOR);
-        trie.insert(path, dataObj);
+        trie.insert(Platform.parse(platformStr).toPath(), dataObj);
     }
     return trie;
 }
@@ -175,8 +172,6 @@ function deserialize(json) {
         }
 
         // Rebuild trie from flatMap (trie is not serialized to avoid duplicating data).
-        // Platform strings like 'adg_os_windows' are split on '_' to recover
-        // the path segments expected by TrieNode, matching Platform.toPath().
         const trie = buildTrie(flatMap);
 
         // Freeze the data objects handed out by the table queries and the row

@@ -123,43 +123,22 @@ const validateAgainstData = (
 };
 
 /**
- * Fully checks whether the given `modifier` is valid for specified platforms:
- * is it supported by the product, deprecated, assignable, negatable, etc.
+ * Checks a modifier for one platform: is it supported, removed, deprecated, assignable, negatable, etc.
  *
- * @param platforms Platforms to check the modifier for. Can be a specific platform (e.g., [AdgExtChrome])
- * or a generic platform for a single product (e.g., [AdgAny]).
- * If multiple products are specified (e.g., [AdgAny, UboAny]), validation is skipped and returns valid.
- * `Platform.Any` spans all products, so it is treated the same way.
+ * @param platform Platform to validate against.
  * @param modifier Parsed modifier AST node.
  * @param isException Whether the modifier is used in exception rule.
- * Needed to check whether the modifier is allowed only in blocking or exception rules.
  * @param isDollarSignAllowed Whether a `$` in the value is not a problem, because of the rest of the rule.
  *
  * @returns Result of modifier validation.
  */
-const validateForSpecificProduct = (
-    platforms: Platform[],
+const validateForPlatform = (
+    platform: Platform,
     modifier: Modifier,
     isException: boolean,
     isDollarSignAllowed: boolean,
 ): ValidationResult => {
     const modifierName = modifier.name.value;
-
-    if (platforms.length === 0) {
-        throw new Error('At least one platform must be specified for validation');
-    }
-
-    // Detect if multiple products are specified. `Platform.Any` spans all
-    // products, so it is treated like a multi-product set. The DNS products
-    // of AdGuard count as a product of their own, like in the tables.
-    const uniqueProducts = new Set(platforms.map((platform) => platform.toPath()[0]));
-    if (uniqueProducts.size > 1 || uniqueProducts.has(ProductCode.Any)) {
-        // Multiple products specified, skip validation
-        return { valid: true };
-    }
-
-    // Use the first platform for validation (all are same product)
-    const platform = platforms[0];
     const specificBlockerData = modifiersCompatibilityTable.query(modifierName, platform);
 
     // if no specific blocker data is found
@@ -186,6 +165,49 @@ const validateForSpecificProduct = (
     }
 
     return result;
+};
+
+/**
+ * Fully checks whether the given `modifier` is valid for specified platforms:
+ * is it supported by the product, deprecated, assignable, negatable, etc.
+ *
+ * @param platforms Platforms to check the modifier for. Can be a specific platform (e.g., [AdgExtChrome])
+ * or a generic platform for a single product (e.g., [AdgAny]).
+ * If multiple products are specified (e.g., [AdgAny, UboAny]), validation is skipped and returns valid.
+ * `Platform.Any` spans all products, so it is treated the same way.
+ * @param modifier Parsed modifier AST node.
+ * @param isException Whether the modifier is used in exception rule.
+ * Needed to check whether the modifier is allowed only in blocking or exception rules.
+ * @param isDollarSignAllowed Whether a `$` in the value is not a problem, because of the rest of the rule.
+ *
+ * @returns Result of modifier validation.
+ */
+const validateForSpecificProduct = (
+    platforms: Platform[],
+    modifier: Modifier,
+    isException: boolean,
+    isDollarSignAllowed: boolean,
+): ValidationResult => {
+    if (platforms.length === 0) {
+        throw new Error('At least one platform must be specified for validation');
+    }
+
+    // Detect if multiple products are specified. `Platform.Any` spans all
+    // products, so it is treated like a multi-product set. The DNS products
+    // of AdGuard count as a product of their own, like in the tables.
+    const uniqueProducts = new Set(platforms.map((platform) => platform.toPath()[0]));
+    if (uniqueProducts.size > 1 || uniqueProducts.has(ProductCode.Any)) {
+        // Multiple products specified, skip validation
+        return { valid: true };
+    }
+
+    // The first platform is enough, because all are the same product. Only the DNS products do not read the values in
+    // the same way, so a value must be valid for each of them.
+    const results = (platforms[0].isDns ? platforms : platforms.slice(0, 1)).map((platform) => (
+        validateForPlatform(platform, modifier, isException, isDollarSignAllowed)
+    ));
+
+    return results.find(({ valid }) => !valid) ?? results[0];
 };
 
 /**
@@ -261,7 +283,8 @@ class ModifierValidator {
      *
      * @returns Result of modifier validation.
      *
-     * @note For single product: validates using first platform's compatibility data.
+     * @note For single product: validates using first platform's compatibility data. For several DNS products, a
+     * value must be valid for each of them.
      * If multiple products are specified (e.g., [AdgAny, UboAny]) or the global
      * `Platform.Any` wildcard is used, validation is skipped and returns valid.
      */

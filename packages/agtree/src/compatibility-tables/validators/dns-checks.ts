@@ -3,18 +3,13 @@
  */
 
 import { ANY_TLD_SUFFIX, DOT, PIPE } from '../../utils/constants';
+import { isHostname } from '../../utils/hostname';
 import { Platform, PlatformSpecific } from '../platform';
 
 /**
- * Length of the longest domain in DNS, without the dot at its end.
+ * Matches a domain with an `xn--` label that is too short for AdGuard Home and AdGuard DNS. It needs 8 characters.
  */
-const MAX_DOMAIN_LENGTH = 253;
-
-/**
- * Matches a domain as AdGuard Home and AdGuard DNS read it: labels of ASCII letters, digits and `-`, and a TLD that
- * starts and ends with a letter.
- */
-const DOMAIN = /^(?:[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?\.)*[a-z][a-z\d-]{0,61}[a-z]$/i;
+const SHORT_XN_LABEL = /(?:^|\.)xn--[^.]{0,3}(?:\.|$)/;
 
 /**
  * Checks of the values that only the DNS products read.
@@ -35,7 +30,8 @@ export class DnsChecks {
     }
 
     /**
-     * Checks a domain of a `$denyallow` list.
+     * Checks a domain of a `$denyallow` list. The products compare it with the domain of a request in lower case, and
+     * do not ignore the letter case.
      *
      * @see {@link https://adguard-dns.io/kb/general/dns-filtering-syntax/#denyallow-modifier}
      *
@@ -45,17 +41,33 @@ export class DnsChecks {
      * @returns `true` if the platform can use the domain, `false` otherwise.
      */
     public static isValidDomain(domain: string, platform: Platform): boolean {
-        let name = domain;
-
-        if (domain.endsWith(ANY_TLD_SUFFIX) && !platform.matches(Platform.AdgDnsApps)) {
-            // Only AdGuard Home and AdGuard DNS read `example.*`
-            name = `${domain.slice(0, -ANY_TLD_SUFFIX.length)}.com`;
-        } else if (domain.endsWith(DOT) && DnsChecks.isApps(platform)) {
-            // Only the apps ignore the dot at the end
-            name = domain.slice(0, -DOT.length);
+        if (domain !== domain.toLowerCase()) {
+            return false;
         }
 
-        return name.length <= MAX_DOMAIN_LENGTH && DOMAIN.test(name);
+        if (DnsChecks.isApps(platform)) {
+            // Only the apps ignore the dot at the end
+            return DnsChecks.isDnsName(domain.endsWith(DOT) ? domain.slice(0, -DOT.length) : domain);
+        }
+
+        if (domain.endsWith(ANY_TLD_SUFFIX)) {
+            // Only AdGuard Home and AdGuard DNS read `example.*`, and they do not check the name before the `*`
+            return !platform.matches(Platform.AdgDnsApps)
+                && DnsChecks.isDnsName(`${domain.slice(0, -ANY_TLD_SUFFIX.length)}.com`);
+        }
+
+        return isHostname(domain) && !SHORT_XN_LABEL.test(domain);
+    }
+
+    /**
+     * Checks a name that can have a `_`, unlike the name of a host.
+     *
+     * @param name Name to check.
+     *
+     * @returns `true` if the name can exist in DNS, e.g. `_dmarc.example.com`, `false` otherwise.
+     */
+    private static isDnsName(name: string): boolean {
+        return isHostname(name.replace(/_/g, 'a'));
     }
 
     /**

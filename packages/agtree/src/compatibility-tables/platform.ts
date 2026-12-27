@@ -360,7 +360,7 @@ export class Platform {
             return target.specific === PlatformSpecific.Ios || target.specific === PlatformSpecific.Safari;
         }
 
-        // If we don't specify type, we match all types
+        // If we don't specify type, we match all types, except for DNS
         if (!this.type) {
             return !target.isDns;
         }
@@ -545,9 +545,9 @@ export class Platform {
                 }
             }
 
-            // Sort for consistent ordering
+            // Sort for consistent ordering. The first `localeCompare()` call is slow, and the keys do not need it
             Platform.concretePlatformsCache = platforms.sort(
-                (a, b) => a.toString().localeCompare(b.toString()),
+                (a, b) => (a.toString() < b.toString() ? -1 : 1),
             );
         }
 

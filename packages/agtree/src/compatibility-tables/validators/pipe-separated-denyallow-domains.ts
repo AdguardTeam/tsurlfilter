@@ -18,7 +18,7 @@ import { type ValidationContext, type Validator } from './types';
  * Adds the issues of the items.
  *
  * @param ctx Validation context to collect issues into.
- * @param negatedItems Items with `~`.
+ * @param negatedItems Negated items, without their `~`.
  * @param invalidItems Invalid items.
  */
 const addIssues = (ctx: ValidationContext, negatedItems: string[], invalidItems: string[]): void => {

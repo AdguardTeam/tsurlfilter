@@ -9,7 +9,7 @@ import { PLATFORM_SEPARATOR, PlatformExpressionEvaluator } from '../platform-exp
 /**
  * Parses a raw platform expression (potentially multiple platforms separated by |).
  * Supports multiple platforms in YAML keys (e.g., 'adg_os_any|adg_ext_any').
- * Supports negation (e.g., 'adg_any|~adg_cb_android' means all AdGuard except CB on Android).
+ * Supports negation (e.g., 'adg_any|~adg_cb_android' means all of `adg_any` except CB on Android).
  *
  * @param rawPlatforms Raw platform string, e.g. 'adg_safari_any|adg_os_any' or 'adg_any|~adg_cb_android'.
  *

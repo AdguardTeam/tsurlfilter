@@ -91,7 +91,7 @@ The following specific platforms are supported:
 | `adg_cb_safari`       | <img src="https://cdn.adguard.com/website/github.com/AGLint/adg_logo.svg" alt="AdGuard logo" width="14px"> [AdGuard Content Blocker for Safari](https://adguard.com/adguard-safari/overview.html)                                              | Content blocker        |
 | `adg_dns_home`        | <img src="https://cdn.adguard.com/website/github.com/AGLint/adg_logo.svg" alt="AdGuard logo" width="14px"> [AdGuard Home](https://adguard.com/adguard-home/overview.html)                                                                      | DNS product            |
 | `adg_dns_cloud`       | <img src="https://cdn.adguard.com/website/github.com/AGLint/adg_logo.svg" alt="AdGuard logo" width="14px"> [AdGuard DNS](https://adguard-dns.io/)                                                                                              | DNS product            |
-| `adg_dns_apps`        | <img src="https://cdn.adguard.com/website/github.com/AGLint/adg_logo.svg" alt="AdGuard logo" width="14px"> DNS filtering of the AdGuard apps                                                                                                   | DNS product            |
+| `adg_dns_apps`        | <img src="https://cdn.adguard.com/website/github.com/AGLint/adg_logo.svg" alt="AdGuard logo" width="14px"> DNS filtering of AdGuard apps                                                                                                   | DNS product            |
 | `ubo_ext_chrome`      | <img src="https://cdn.adguard.com/website/github.com/AGLint/ubo_logo.svg" alt="uBlock logo" width="14px"> [uBlock Origin for Google Chrome](https://chrome.google.com/webstore/detail/ublock-origin/cjpalhdlnbpafiamejdnhcphjbkeiagm)          | Browser extension      |
 | `ubo_ext_firefox`     | <img src="https://cdn.adguard.com/website/github.com/AGLint/ubo_logo.svg" alt="uBlock logo" width="14px"> [uBlock Origin for Mozilla Firefox](https://addons.mozilla.org/addon/ublock-origin/)                                                 | Browser extension      |
 | `ubo_ext_opera`       | <img src="https://cdn.adguard.com/website/github.com/AGLint/ubo_logo.svg" alt="uBlock logo" width="14px"> [uBlock Origin for Opera](https://addons.opera.com/extensions/details/ublock/)                                                       | Browser extension      |
@@ -147,7 +147,7 @@ Platform expressions allow you to specify multiple platforms or exclude specific
 
 - **`|` (OR operator):** Combine multiple platforms. Example: `adg_os_any|ubo_ext_chrome` means AdGuard OS apps OR
   uBlock Origin for Chrome.
-- **`~` (NOT operator):** Exclude specific platforms. Example: `adg_any|~adg_cb_ios` means all AdGuard products
+- **`~` (NOT operator):** Exclude specific platforms. Example: `adg_any|~adg_cb_ios` means all platforms of `adg_any`
   EXCEPT AdGuard Content Blocker for iOS.
 
 These expressions are commonly used in compatibility data YAML files to define feature support across multiple
@@ -211,7 +211,7 @@ import { PlatformExpressionEvaluator } from '@adguard/agtree';
 
 // Evaluate expression with negation
 const platforms = PlatformExpressionEvaluator.evaluate('adg_any|~adg_cb_ios');
-// Returns: Array of all AdGuard platforms except adg_cb_ios
+// Returns: Array of all platforms of adg_any except adg_cb_ios
 
 // Optimize platform lists (collapse to wildcards when possible)
 const optimized = PlatformExpressionEvaluator.optimize([
@@ -225,7 +225,7 @@ const optimized = PlatformExpressionEvaluator.optimize([
 
 **Key features:**
 
-- **Wildcard expansion:** Expands wildcards like `adg_any` to all concrete AdGuard platforms
+- **Wildcard expansion:** Expands wildcards like `adg_any` to all of their concrete platforms
 - **Negation support:** Excludes specific platforms using `~` operator
 - **Optimization:** Collapses concrete platforms into wildcards when all members are present
 - **Validation:** Throws errors for invalid platform names or malformed expressions
@@ -477,7 +477,7 @@ const grouped = modifiersCompatibilityTable.groupByProduct();
 
 // Access AdGuard-specific modifiers
 const adgModifiers = grouped.get(AdblockProduct.Adg);
-// Returns: Map<string, ModifierData[]> with all AdGuard modifiers
+// Returns: Map<string, ModifierData[]> with all modifiers of adg_any
 
 // Access uBlock Origin-specific modifiers
 const uboModifiers = grouped.get(AdblockProduct.Ubo);

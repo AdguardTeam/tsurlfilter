@@ -11,7 +11,7 @@ import { Platform, type SpecificPlatformType, type SpecificProductCode } from '.
 export const PLATFORM_SEPARATOR = '|';
 
 /**
- * Platform negation character, e.g. 'adg_any|~adg_cb_android' means any AdGuard product except
+ * Platform negation character, e.g. 'adg_any|~adg_cb_android' means any platform of `adg_any` except
  * content blocker on Android.
  *
  * @note Negation is supported via the Platform.negated flag.
@@ -39,7 +39,7 @@ const PLATFORM_NEGATION = '~';
  *
  * // Complex expression
  * PlatformExpressionEvaluator.evaluate('adg_any|~adg_cb_any');
- * // Returns: all AdGuard platforms except content blockers
+ * // Returns: all platforms of `adg_any` except content blockers
  * ```
  */
 export class PlatformExpressionEvaluator {
@@ -285,7 +285,7 @@ export class PlatformExpressionEvaluator {
             }
         }
 
-        // Try product-level optimization (e.g., all adg platforms -> adg_any)
+        // Try product-level optimization (e.g., all platforms of adg_any -> adg_any)
         return this.optimizeProducts(result);
     }
 

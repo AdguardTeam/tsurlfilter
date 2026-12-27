@@ -5,8 +5,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { parseModifier } from '../../src/ast-utils/parsing';
-import { Platform } from '../../src/compatibility-tables';
-import { ModifierChecks } from '../../src/compatibility-tables/modifier-checks';
+import { Platform, PlatformExpressionEvaluator } from '../../src/compatibility-tables';
 import { modifiersCompatibilityTable } from '../../src/compatibility-tables/modifiers';
 import { PlatformSpecific, PlatformType, ProductCode } from '../../src/compatibility-tables/platform';
 import { SpecificPlatform } from '../../src/compatibility-tables/platform-compat';
@@ -1915,31 +1914,49 @@ describe('characters of the modifier list in a value', () => {
     });
 });
 
-describe('characters of the modifier list in a value for DNS products', () => {
+describe('several DNS products', () => {
     const HOME = Platform.AdgDnsHome;
     const CLOUD = Platform.AdgDnsCloud;
     const APPS = Platform.AdgDnsApps;
-    const ANY = Platform.AdgDnsAny;
+
+    test.each<[string, Platform[], boolean]>([
+        // Only AdGuard Home and AdGuard DNS read it as any TLD
+        ['denyallow=example.*', [HOME, CLOUD], true],
+        ['denyallow=example.*', [HOME, APPS], false],
+        ['denyallow=example.*', [HOME, CLOUD, APPS], false],
+        // Only the apps ignore the dot at the end
+        ['denyallow=example.com.', [APPS], true],
+        ['denyallow=example.com.', [CLOUD, APPS], false],
+        ['denyallow=example.com', [HOME, CLOUD, APPS], true],
+        ['important', [HOME, CLOUD, APPS], true],
+        ['third-party', [HOME, APPS], false],
+    ])('%s on [%s] is valid: %s, in any order', (raw, platforms, expected) => {
+        const modifier = parseModifier(raw);
+
+        expect(modifierValidator.validate(platforms, modifier).valid).toBe(expected);
+        expect(modifierValidator.validate([...platforms].reverse(), modifier).valid).toBe(expected);
+    });
 
     test.each([
-        ['a,b', "','", [HOME, CLOUD, APPS, ANY]],
-        ['a$b', "'$'", [HOME, CLOUD, APPS, ANY]],
-        ['a$b,c$d', "'$', ','", [HOME, CLOUD, APPS, ANY]],
-        // The apps have no escapes
-        [String.raw`a\,b`, "','", [APPS, ANY]],
-        [String.raw`a\$b`, "'$'", [APPS, ANY]],
-        ['a', '', []],
-    ])('%s: %s on [%s]', (value, characters, expected) => {
-        const modifier = parseModifier(`cookie=${value}`);
+        'badfilter',
+        'denyallow=example.com',
+        'denyallow=example.com.',
+        'denyallow=example.*',
+        'denyallow=a_b.com',
+        'denyallow=xn--a.com',
+        'domain=example.com',
+    ])('%s gives the same answer for all products as for `adg_dns_any`', (raw) => {
+        const modifier = parseModifier(raw);
 
-        for (const platform of [HOME, CLOUD, APPS, ANY]) {
-            const problems = expected.includes(platform) ? [{
-                message: `${VALIDATION_ERROR_PREFIX.DNS_LIST_CHARACTERS}: 'cookie': ${characters}`,
-                isWarning: false,
-            }] : [];
+        expect(modifierValidator.validate(PlatformExpressionEvaluator.evaluate('adg_dns_any'), modifier).valid)
+            .toBe(modifierValidator.validate([Platform.AdgDnsAny], modifier).valid);
+    });
 
-            expect(ModifierChecks.checkListCharacters(modifier, platform)).toEqual(problems);
-        }
+    test('for the other products, the first platform decides', () => {
+        const modifier = parseModifier('cookie=/a$b/');
+
+        expect(modifierValidator.validate([Platform.AdgExtChrome, Platform.AdgOsWindows], modifier).valid).toBe(true);
+        expect(modifierValidator.validate([Platform.AdgOsWindows, Platform.AdgExtChrome], modifier).valid).toBe(false);
     });
 });
 

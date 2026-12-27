@@ -159,27 +159,30 @@ Validates domain names for the `$denyallow` modifier.
 
 - Valid domain names and hostnames, in any letter case. For AdGuard apps, they can
   be at most 255 bytes long
+- For the DNS products of AdGuard: only lowercase names of at most 253 characters
 - IPv6 addresses in brackets, except for the DNS products of AdGuard
-- For AdGuard Home and AdGuard DNS: wildcard TLD (e.g., `example.*`)
-- For DNS filtering of AdGuard apps: a dot at the end (e.g., `example.com.`), empty items, and spaces around an item
+- For AdGuard Home and AdGuard DNS: wildcard TLD (e.g., `example.*`). A name with it can have a `_`
+- For DNS filtering of AdGuard apps: names with a `_`, a dot at the end (e.g., `example.com.`), empty items, and spaces
+  around an item
 
 **Does not support:**
 
 - Negation (`~`)
 - Wildcards (`*`)
 - Wildcard TLD (e.g., `example.*`) for the other products
+- `xn--` labels with less than 8 characters, for AdGuard Home and AdGuard DNS
 - Regex patterns
 
 **Valid examples:**
 
 - `example.com`
 - `example.com|example.org`
-- `[::1]` (IPv6 address)
+- `[::1]` (IPv6 address), except for the DNS products
 
 **Invalid examples:**
 
 - `~example.com` (negation not allowed)
-- `example.*` (wildcards not allowed)
+- `example.*` (wildcards not allowed), except for AdGuard Home and AdGuard DNS
 
 ---
 

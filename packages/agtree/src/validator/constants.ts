@@ -4,7 +4,6 @@
 export const VALIDATION_ERROR_PREFIX = {
     BLOCK_ONLY: 'Only blocking rules may contain the modifier',
     CONFLICTS_WITH: 'Modifier conflicts with',
-    DNS_LIST_CHARACTERS: 'DNS products read these characters in the value as a part of the modifier list',
     DOLLAR_SIGN: 'AdGuard apps read `$` as the start of the modifiers in the value of the modifier',
     EXCEPTION_ONLY: 'Only exception rules may contain the modifier',
     FORBIDDEN_CSP_DIRECTIVE: 'CSP directive that sends reports is forbidden for the modifier',
@@ -53,6 +52,7 @@ export const RULE_VALIDATION_MESSAGE = {
     COSMETIC_RULE_FOR_DNS: 'DNS products do not support cosmetic rules',
     DENYALLOW_PATTERN: 'The pattern of a `$denyallow` rule must not target a domain',
     DENYALLOW_WITHOUT_DOMAIN: 'A `$denyallow` rule must have a `$domain` modifier',
+    DOLLAR_SIGN_IN_DNS_PATTERN: 'DNS filtering of AdGuard apps does not support `$` in the pattern',
     DOLLAR_SIGN_IN_PATTERN: 'AdGuard apps read `$` as the start of the modifiers in the pattern',
     HEADER_WITH_REQUEST_HEADER: 'A `$header` rule can remove only response headers',
     INVALID_DOMAIN: 'Invalid domain',

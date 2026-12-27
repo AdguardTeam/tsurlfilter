@@ -63,6 +63,12 @@ describe('Platform', () => {
         });
     });
 
+    it('lists the concrete platforms in the order of their strings', () => {
+        const keys = Platform.getAllConcretePlatforms().map(String);
+
+        expect(keys).toEqual([...keys].sort());
+    });
+
     describe('toString', () => {
         it('should serialize platforms correctly', () => {
             expect(Platform.AdgOsWindows.toString()).toBe('adg_os_windows');

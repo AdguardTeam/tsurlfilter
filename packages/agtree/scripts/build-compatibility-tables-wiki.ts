@@ -4,6 +4,7 @@
 
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { ensureDir } from 'fs-extra';
 import { markdownTable } from 'markdown-table';
@@ -17,10 +18,7 @@ import { type BaseCompatibilityDataSchema } from '../src/compatibility-tables/sc
 import { scriptletsCompatibilityTable } from '../src/compatibility-tables/scriptlets';
 import { EMPTY, NEWLINE } from '../src/utils/constants';
 
-// eslint-disable-next-line no-underscore-dangle, @typescript-eslint/naming-convention
-const __dirname = path.dirname(new URL(import.meta.url).pathname);
-
-const WIKI_PATH = path.join(__dirname, '../src/compatibility-tables/wiki');
+const WIKI_PATH = fileURLToPath(new URL('../src/compatibility-tables/wiki', import.meta.url));
 
 const LABELS = {
     AdGuard: ['CoreLibs', 'Chromium', 'Firefox', 'Safari CB', 'Android CB'],
@@ -287,10 +285,11 @@ const writeMarkdownFile = async <T extends CompatibilityTableBase<BaseCompatibil
 
 /**
  * Helper function to write the markdown file of the modifiers of the DNS products.
+ *
+ * @param filePath File path to save the markdown file.
  */
-const writeDnsMarkdownFile = async (): Promise<void> => {
+const writeDnsMarkdownFile = async (filePath: string): Promise<void> => {
     const title = 'DNS Modifiers Compatibility Table';
-    const filePath = path.join(WIKI_PATH, 'dns-modifiers-compatibility-table.md');
 
     console.log(`Creating ${title}...`);
     await writeFile(filePath, getMarkdownFileContent(title, markdownTable([DNS_LABELS, ...getDnsRows()])), 'utf8');
@@ -298,42 +297,46 @@ const writeDnsMarkdownFile = async (): Promise<void> => {
 };
 
 /**
- * Main function.
+ * Writes all pages of the wiki.
+ *
+ * @param directory Directory of the pages.
  */
-const main = async (): Promise<void> => {
+export const buildWiki = async (directory: string): Promise<void> => {
     console.log('Building compatibility tables for the wiki...');
 
     console.log('Ensuring the wiki directory exists...');
-    await ensureDir(WIKI_PATH);
+    await ensureDir(directory);
 
     console.log('Generating compatibility tables...');
 
     await writeMarkdownFile(
         'Redirects Compatibility Table',
         redirectsCompatibilityTable,
-        path.join(WIKI_PATH, 'redirects-compatibility-table.md'),
+        path.join(directory, 'redirects-compatibility-table.md'),
     );
 
     await writeMarkdownFile(
         'Modifiers Compatibility Table',
         modifiersCompatibilityTable,
-        path.join(WIKI_PATH, 'modifiers-compatibility-table.md'),
+        path.join(directory, 'modifiers-compatibility-table.md'),
     );
 
     await writeMarkdownFile(
         'Modifiers Compatibility Table',
         modifiersCompatibilityTable,
-        path.join(WIKI_PATH, 'modifiers-compatibility-table-extended.md'),
+        path.join(directory, 'modifiers-compatibility-table-extended.md'),
         true,
     );
 
-    await writeDnsMarkdownFile();
+    await writeDnsMarkdownFile(path.join(directory, 'dns-modifiers-compatibility-table.md'));
 
     await writeMarkdownFile(
         'Scriptlets Compatibility Table',
         scriptletsCompatibilityTable,
-        path.join(WIKI_PATH, 'scriptlets-compatibility-table.md'),
+        path.join(directory, 'scriptlets-compatibility-table.md'),
     );
 };
 
-main();
+if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
+    buildWiki(WIKI_PATH);
+}

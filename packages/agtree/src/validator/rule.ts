@@ -273,6 +273,15 @@ export class RuleValidator {
             }
         }
 
+        // The last `$` of a DNS rule is the start of the modifiers, and the apps drop a rule with another one
+        if (
+            platform.matches(Platform.AdgDnsApps)
+            && pattern.includes(DOLLAR_SIGN)
+            && !RegExpUtils.isRegexPattern(pattern)
+        ) {
+            ctx.addErrorFromNode(RULE_VALIDATION_MESSAGE.DOLLAR_SIGN_IN_DNS_PATTERN, rule.pattern);
+        }
+
         RuleValidator.validateModifierCombinations(rule, names, platform, ctx);
 
         modifiers.forEach((modifier, index) => {
@@ -329,16 +338,17 @@ export class RuleValidator {
         const isApp = platform.type === PlatformType.Os;
         const isExtension = platform.product === ProductCode.Adg && platform.type === PlatformType.Ext;
         const isUbo = platform.product === ProductCode.Ubo;
-        const isDnsOfApps = platform.matches(Platform.AdgDnsApps);
+        const includesDnsOfApps = platform.matches(Platform.AdgDnsApps);
 
         // https://adguard.com/kb/general/ad-filtering/create-own-filters/#domain-modifier
-        if (isApp || isUbo || isDnsOfApps) {
+        if (isApp || isUbo || includesDnsOfApps) {
             const usedNames = new Set<string>();
 
             modifiers.forEach((modifier, index) => {
                 const name = modifiersCompatibilityTable.query(names[index], platform)?.name;
 
-                // uBlock Origin allows only `_` more than once. DNS filtering of the apps allows no modifier
+                // uBlock Origin allows only `_` more than once. DNS filtering of the apps does not allow any modifier
+                // more than once
                 if (!name || (isUbo && name === UNDERSCORE) || (isApp && !SINGLE_USE_MODIFIERS.has(name))) {
                     return;
                 }
