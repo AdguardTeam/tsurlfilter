@@ -1442,6 +1442,24 @@
             "issue": "v6-architecture"
         },
         {
+            "current": "src/parser/network/network-rule-header.ts",
+            "target": "src/structural/network/network-rule-header.ts",
+            "action": "rename",
+            "issue": "v6-architecture"
+        },
+        {
+            "current": "src/parser/network/plain-network-rule.ts",
+            "target": "src/structural/network/plain-network-rule.ts",
+            "action": "rename",
+            "issue": "v6-architecture"
+        },
+        {
+            "current": "src/parser/network/separator-finder.ts",
+            "target": "src/structural/network/separator-finder.ts",
+            "action": "rename",
+            "issue": "v6-architecture"
+        },
+        {
             "current": "src/parser/options.ts",
             "target": "src/options/resolve.ts",
             "action": "merge",

@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import { RuleParserPipeline } from '../../../src/ast-builder/rule-parser';
 import { REGION_MODIFIERS } from '../../../src/errors/capacity-overflow-error';
+import { FilterListScanner } from '../../../src/filter-list/scanner';
 import { createParserContext, initParserContext, resetCtxData } from '../../../src/parser/context';
-import { ruleParserTestAccess } from '../../../src/testing';
+import { filterListScannerTestAccess, ruleParserTestAccess } from '../../../src/testing';
 import { Tokenizer } from '../../../src/tokenizer/tokenizer';
 
 describe('parser context release', () => {
@@ -23,17 +24,50 @@ describe('parser context release', () => {
         expect(ctx.tokenCount).toBe(0);
     });
 
-    it('drops the last rule and the grown token buffers on a parser reset', () => {
-        const parser = new RuleParserPipeline();
-        const bigRule = `||example.com^$domain=${Array.from({ length: 5000 }, (_, i) => `d${i}.com`).join('|')}`;
+    it.each([
+        ['parser', () => {
+            const parser = new RuleParserPipeline();
+            return {
+                ctx: ruleParserTestAccess.getContext(parser),
+                tokenizer: ruleParserTestAccess.getTokenizer(parser),
+                read: (rule: string) => parser.parse(rule),
+                reset: () => parser.reset(),
+            };
+        }],
+        ['scanner', () => {
+            const scanner = new FilterListScanner();
+            return {
+                ctx: filterListScannerTestAccess.getContext(scanner),
+                tokenizer: filterListScannerTestAccess.getTokenizer(scanner),
+                read: (rule: string) => scanner.scan(rule, () => {}, () => {}),
+                reset: () => scanner.reset(),
+            };
+        }],
+    ])('shares the token arrays in a new %s and releases the grown buffers on a reset', (_, create) => {
+        const {
+            ctx,
+            tokenizer,
+            read,
+            reset,
+        } = create();
+        const expectSameArrays = () => {
+            expect(ctx.types).toBe(tokenizer.types);
+            expect(ctx.ends).toBe(tokenizer.ends);
+        };
+        const getCapacity = () => [ctx.data.length, ctx.maxMods, ctx.maxDomains, ctx.maxScriptletBody];
+        const capacity = getCapacity();
+        expectSameArrays();
 
-        parser.parse(bigRule);
-        parser.reset();
+        read(`${Array.from({ length: 5000 }, (__, i) => `d${i}.com`).join(',')}##.ad`);
+        expectSameArrays();
+        expect(ctx.types.length).toBeGreaterThan(5000);
+        expect(ctx.maxDomains).toBeGreaterThanOrEqual(5000);
 
-        const ctx = ruleParserTestAccess.getContext(parser);
-        expect(ctx.source).toBe('');
-        // The context must release the grown buffers together with the tokenizer.
+        reset();
+        expectSameArrays();
         expect(ctx.types.length).toBeLessThan(5000);
+        expect(getCapacity()).toEqual(capacity);
+        expect(ctx.source).toBe('');
     });
 
     it('releases the marks of a long modifier list only if they are larger than the default', () => {

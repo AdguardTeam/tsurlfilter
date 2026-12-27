@@ -40,6 +40,7 @@ import {
     CTX_STATUS_OVERFLOW,
     initParserContext,
     resetCtxData,
+    updateTokenArrays,
 } from '../parser/context';
 import type { ParserContext } from '../parser/context';
 import {
@@ -58,6 +59,7 @@ import {
     DEFAULT_MODIFIER_CAPACITY,
 } from '../parser/cosmetic/constants';
 import { isHostRuleCandidate } from '../parser/host-candidate';
+import { PlainNetworkRuleFastPath } from '../parser/network/plain-network-rule';
 import { RuleKind, StructuralRuleParser } from '../parser/rule';
 import { Tokenizer } from '../tokenizer/tokenizer';
 import { findLineEnd } from '../utils/lines/find-line-end';
@@ -240,7 +242,7 @@ export class RuleParserPipeline {
         this.defaultDomainCap = domainCap;
         this.tokenizer = new Tokenizer(tokenCap);
         const scriptletCap = undefined; // use default (SCRIPTLET_BODY_DATA_CAPACITY)
-        this.ctx = createParserContext(tokenCap, itemCap, domainCap, scriptletCap, this.grow);
+        this.ctx = createParserContext(tokenCap, itemCap, domainCap, scriptletCap, this.grow, this.tokenizer);
         this.defaultScriptletCap = this.ctx.maxScriptletBody;
     }
 
@@ -285,18 +287,16 @@ export class RuleParserPipeline {
     public parse(source: string, options?: ParseOptions): AnyRule {
         const start = findRuleStart(source, 0, source.length);
         if (start === source.length) {
+            this.loadBlank(source);
             return RuleParserPipeline.createEmptyRule(source, options);
         }
 
-        this.loadRule(source, start);
-        const kind = StructuralRuleParser.parse(this.ctx, 0, this.ctx.tokenCount, 0, options);
-        this.surfaceStructuralOverflow();
-
-        return this.buildAst(source, kind, options);
+        return this.buildAst(source, this.loadRule(source, start, options), options);
     }
 
     /**
-     * Tokenize + structural parse WITHOUT building an AST.
+     * Reads the structural data of a rule WITHOUT building an AST. A plain
+     * network rule usually has no tokens, see `PlainNetworkRuleFastPath`.
      *
      * @param source Rule source string.
      * @param options Parsing options.
@@ -312,21 +312,14 @@ export class RuleParserPipeline {
         const start = findRuleStart(source, 0, source.length);
         if (start === source.length) {
             // Empty lines surface as Comment so callers skip them
-            // (RuleFactory maps Comment → null). Reset the shared context so the
-            // previous rule's source and structural data are not exposed through
-            // the returned `ctx`. `parseFromCurrentCtx` on this result produces an
-            // `EmptyRule`, matching `parse` (see its empty-input guard).
-            this.ctx.source = source;
-            this.ctx.sourceStart = 0;
-            this.ctx.tokenCount = 0;
-            this.ctx.status = CTX_STATUS_OK;
+            // (RuleFactory maps Comment → null). `parseFromCurrentCtx` on this
+            // result produces an `EmptyRule`, matching `parse` (see its empty-input
+            // guard).
+            this.loadBlank(source);
             return { kind: RuleKind.Comment, isHostCandidate: false, ctx: this.ctx };
         }
 
-        this.loadRule(source, start);
-        const kind = StructuralRuleParser.parse(this.ctx, 0, this.ctx.tokenCount, 0, options);
-        this.surfaceStructuralOverflow();
-
+        const kind = this.loadRule(source, start, options);
         const isHostCandidate = kind === RuleKind.Network && isHostRuleCandidate(this.ctx);
         return { kind, isHostCandidate, ctx: this.ctx };
     }
@@ -385,21 +378,43 @@ export class RuleParserPipeline {
     }
 
     /**
-     * Tokenizes the rule in `source` and loads the tokens into the context.
+     * Loads a blank text into the context. After this, the parser does not hold the
+     * text of the last rule, and the readers of this rule are stale. `ctx.data`
+     * still has the record of the rule.
+     *
+     * @param source Blank text.
+     */
+    private loadBlank(source: string): void {
+        initParserContext(this.ctx, source, null);
+        this.tokenizer.source = '';
+    }
+
+    /**
+     * Loads the structural data of the rule in `source` into the context.
      *
      * @param source Rule source string. It must not be blank.
      * @param start Offset of the first character of the rule.
+     * @param options Parsing options.
      *
-     * @throws AdblockSyntaxError if the rule contains a line break.
-     * @throws CapacityOverflowError on token hard-cap overflow.
-     * @throws Error when growing is disabled and the token buffer overflows.
+     * @returns Rule kind.
+     *
+     * @throws AdblockSyntaxError if the rule is invalid or contains a line break.
+     * @throws CapacityOverflowError on hard-cap overflow.
+     * @throws Error when growing is disabled and a buffer overflows.
      */
-    private loadRule(source: string, start: number): void {
+    private loadRule(source: string, start: number, options?: ParseOptions): RuleKind {
         const end = findRuleEnd(source, start, source.length);
+
+        if (!options?.ignoreNetwork && PlainNetworkRuleFastPath.tryParse(this.ctx, source, start, end)) {
+            // The tokenizer did not get this rule, so it still has the last text
+            this.tokenizer.source = '';
+            return RuleKind.Network;
+        }
 
         try {
             this.tokenizer.tokenizeRange(source, start, end, this.grow);
         } catch (error: unknown) {
+            updateTokenArrays(this.ctx, this.tokenizer);
             // A text with several lines can have too many tokens for one rule
             const lineEnd = findLineEnd(source, start);
             throw lineEnd < end ? createLineBreakError(source, lineEnd) : error;
@@ -409,10 +424,15 @@ export class RuleParserPipeline {
         // here would only make the parsing of a rule slower
         const { lineBreakOffset } = this.tokenizer;
         if (lineBreakOffset !== -1) {
+            updateTokenArrays(this.ctx, this.tokenizer);
             throw createLineBreakError(source, lineBreakOffset);
         }
 
         initParserContext(this.ctx, source, this.tokenizer, start);
+        const kind = StructuralRuleParser.parse(this.ctx, 0, this.ctx.tokenCount, 0, options);
+        this.surfaceStructuralOverflow();
+
+        return kind;
     }
 
     /**

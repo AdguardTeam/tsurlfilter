@@ -101,7 +101,8 @@ export interface ParserContext {
     ends: Uint32Array;
 
     /**
-     * Number of valid tokens in the buffer.
+     * Number of valid tokens in the buffer. It is `0` if the rule was read without
+     * tokens, see `PlainNetworkRuleFastPath`.
      */
     tokenCount: number;
 
@@ -212,6 +213,8 @@ function computeDataLength(maxMods: number, maxDomains: number, maxScriptletBody
  * @param domainCapacity Initial number of domains.
  * @param scriptletBodyCapacity Initial number of scriptlet body Int32 slots.
  * @param grow Whether buffers may grow dynamically on overflow.
+ * @param tokenizer Tokenizer that feeds the context. The context uses its token
+ *   arrays. Without it, the context creates its own ones.
  *
  * @returns A new ParserContext ready for use.
  */
@@ -221,12 +224,13 @@ export function createParserContext(
     domainCapacity = DEFAULT_DOMAIN_CAPACITY,
     scriptletBodyCapacity = SCRIPTLET_BODY_DATA_CAPACITY,
     grow = true,
+    tokenizer?: Tokenizer,
 ): ParserContext {
     return {
         source: '',
         sourceStart: 0,
-        types: new Uint8Array(tokenCapacity),
-        ends: new Uint32Array(tokenCapacity),
+        types: tokenizer?.types ?? new Uint8Array(tokenCapacity),
+        ends: tokenizer?.ends ?? new Uint32Array(tokenCapacity),
         tokenCount: 0,
         data: new Int32Array(computeDataLength(modifierCapacity, domainCapacity, scriptletBodyCapacity)),
         maxMods: modifierCapacity,
@@ -334,6 +338,18 @@ export function growCtxRegion(
 }
 
 /**
+ * Gives the context the current token arrays of its tokenizer. A tokenizer that
+ * grows creates new ones, and the old ones can be empty after that.
+ *
+ * @param ctx Parser context.
+ * @param tokenizer Tokenizer that feeds the context.
+ */
+export function updateTokenArrays(ctx: ParserContext, tokenizer: Tokenizer): void {
+    ctx.types = tokenizer.types;
+    ctx.ends = tokenizer.ends;
+}
+
+/**
  * Shrink `ctx.data` back to the supplied default capacities and release what
  * the context holds on to from the last parse.
  *
@@ -369,8 +385,7 @@ export function resetCtxData(
     }
 
     if (tokenizer) {
-        ctx.types = tokenizer.types;
-        ctx.ends = tokenizer.ends;
+        updateTokenArrays(ctx, tokenizer);
     }
 
     // Release the buffer of a long rule
@@ -387,24 +402,29 @@ export function resetCtxData(
 }
 
 /**
- * Initialize the context from tokenizer output for a new parse.
+ * Initialize the context for a new parse.
  *
  * @param ctx Context to initialize.
  * @param source Source string.
- * @param tokens Tokenizer instance after calling tokenize().
+ * @param tokens Tokenizer instance after calling tokenize(), or `null` if the
+ *   parse needs no tokens.
  * @param sourceStart Source offset (default 0).
  */
 export function initParserContext(
     ctx: ParserContext,
     source: string,
-    tokens: Tokenizer,
+    tokens: Tokenizer | null,
     sourceStart = 0,
 ): void {
     ctx.source = source;
     ctx.sourceStart = sourceStart;
-    ctx.types = tokens.types;
-    ctx.ends = tokens.ends;
-    ctx.tokenCount = tokens.tokenCount;
+    if (tokens !== null) {
+        ctx.types = tokens.types;
+        ctx.ends = tokens.ends;
+        ctx.tokenCount = tokens.tokenCount;
+    } else {
+        ctx.tokenCount = 0;
+    }
     ctx.regexFinder.reset();
     ctx.status = CTX_STATUS_OK;
     ctx.generation += 1;

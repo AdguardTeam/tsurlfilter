@@ -2,8 +2,8 @@
  * @file FilterListScanner — structural scanning of filter lists.
  *
  * Splits the source into lines, then tokenizes the rule of every line and runs
- * the structural parser for it. Invokes a callback with the populated
- * `ParserContext`.
+ * the structural parser for it. Only plain network rules, e.g. `||example.com^`,
+ * are read without tokens. Invokes a callback with the populated `ParserContext`.
  *
  * The buffers are reused for every rule, so scanning allocates little. Some rules
  * need helper values, e.g. `collectRegexValueRegions()` creates an array for
@@ -34,12 +34,14 @@ import {
     CTX_STATUS_OVERFLOW,
     initParserContext,
     resetCtxData,
+    updateTokenArrays,
 } from '../parser/context';
 import type { ParserContext } from '../parser/context';
 import { DEFAULT_DOMAIN_CAPACITY, DEFAULT_MODIFIER_CAPACITY } from '../parser/cosmetic/constants';
+import { PlainNetworkRuleFastPath } from '../parser/network/plain-network-rule';
+import { SeparatorFinder } from '../parser/network/separator-finder';
 import type { RuleParserOptions } from '../parser/options';
-import type { RuleKind } from '../parser/rule';
-import { StructuralRuleParser } from '../parser/rule';
+import { RuleKind, StructuralRuleParser } from '../parser/rule';
 import { Tokenizer } from '../tokenizer/tokenizer';
 import { findLineEnd } from '../utils/lines/find-line-end';
 import { firstLineStart } from '../utils/lines/first-line-start';
@@ -111,9 +113,10 @@ export type ScanErrorCallback = (
  * building AST nodes.
  *
  * Owns a `Tokenizer` and `ParserContext`, processes the source line by line,
- * and invokes a callback for each rule with `ctx.data` populated. Only the
- * tokens of the current rule are in the buffers, so a rule is read exactly as
- * if it was parsed alone.
+ * and invokes a callback for each rule with `ctx.data` populated. Every rule is
+ * parsed separately, so it is read exactly as if it was parsed alone. Only the
+ * first `ctx.tokenCount` tokens in the buffers belong to the rule. A plain network
+ * rule usually has none, see `PlainNetworkRuleFastPath`.
  *
  * @example
  * ```typescript
@@ -140,11 +143,6 @@ export class FilterListScanner {
     private grow: boolean;
 
     /**
-     * Default token capacity for reset().
-     */
-    private defaultTokenCap: number;
-
-    /**
      * Default item (modifier) capacity for reset().
      */
     private defaultItemCap: number;
@@ -169,11 +167,10 @@ export class FilterListScanner {
         const itemCap = capacity?.itemCapacity ?? DEFAULT_MODIFIER_CAPACITY;
         const domainCap = capacity?.secondaryCapacity ?? DEFAULT_DOMAIN_CAPACITY;
         this.grow = capacity?.grow ?? true;
-        this.defaultTokenCap = tokenCap;
         this.defaultItemCap = itemCap;
         this.defaultDomainCap = domainCap;
         this.tokenizer = new Tokenizer(tokenCap);
-        this.ctx = createParserContext(tokenCap, itemCap, domainCap, undefined, this.grow);
+        this.ctx = createParserContext(tokenCap, itemCap, domainCap, undefined, this.grow, this.tokenizer);
         this.defaultScriptletCap = this.ctx.maxScriptletBody;
     }
 
@@ -181,8 +178,9 @@ export class FilterListScanner {
      * Scan all rules in a filter list source string.
      *
      * For each rule:
-     * 1. Tokenizes the line without its padding (reuses buffer)
-     * 2. Runs the structural parser (populates `ctx.data`)
+     * 1. Tokenizes the line without its padding (reuses buffer).
+     * 2. Runs the structural parser (populates `ctx.data`). For a plain network
+     *    rule, `PlainNetworkRuleFastPath` usually does this without the first step.
      * 3. Invokes `onRule(kind, lineStart, lineEnd, ctx)` — caller reads `ctx.data` NOW.
      * 4. `ctx.data` is overwritten on the next rule.
      *
@@ -208,13 +206,20 @@ export class FilterListScanner {
         onRuleError?: ScanErrorCallback,
         options?: RuleParserOptions,
     ): void {
+        // Release the last list. A list with only blank lines and plain network
+        // rules needs no tokens, so it does not replace the text of the tokenizer.
+        initParserContext(this.ctx, source, null);
+        this.tokenizer.source = '';
+
         const { length } = source;
+        // Not shared between the scans, because a callback can start another one
+        const separatorFinder = new SeparatorFinder(source);
 
         let lineStart = firstLineStart(source);
 
         while (lineStart < length) {
             const lineEnd = findLineEnd(source, lineStart);
-            this.scanLine(source, lineStart, lineEnd, onRule, onEmptyLine, onRuleError, options);
+            this.scanLine(source, lineStart, lineEnd, separatorFinder, onRule, onEmptyLine, onRuleError, options);
             lineStart = skipLineBreak(source, lineEnd);
         }
     }
@@ -225,6 +230,7 @@ export class FilterListScanner {
      * @param source Full filter list source string.
      * @param lineStart Inclusive start offset of the line.
      * @param lineEnd Offset of the line break, or the source length.
+     * @param separatorFinder Finder for the source.
      * @param onRule Callback for a non-empty rule.
      * @param onEmptyLine Callback for an empty line.
      * @param onRuleError Optional callback for errors.
@@ -234,6 +240,7 @@ export class FilterListScanner {
         source: string,
         lineStart: number,
         lineEnd: number,
+        separatorFinder: SeparatorFinder,
         onRule: ScanCallback,
         onEmptyLine: EmptyLineCallback,
         onRuleError?: ScanErrorCallback,
@@ -249,6 +256,14 @@ export class FilterListScanner {
         const { tokenizer, ctx } = this;
 
         try {
+            if (
+                !options?.ignoreNetwork
+                && PlainNetworkRuleFastPath.tryParse(ctx, source, start, end, separatorFinder)
+            ) {
+                onRule(RuleKind.Network, lineStart, lineEnd, ctx);
+                return;
+            }
+
             const tokenCount = tokenizer.tokenizeRange(source, start, end, this.grow, lineStart);
             initParserContext(ctx, source, tokenizer, start);
 
@@ -260,6 +275,7 @@ export class FilterListScanner {
 
             onRule(kind, lineStart, lineEnd, ctx);
         } catch (error: unknown) {
+            updateTokenArrays(ctx, tokenizer);
             if (!onRuleError) {
                 throw error;
             }
@@ -322,9 +338,6 @@ export class FilterListScanner {
      */
     public reset(): void {
         this.tokenizer.reset();
-        if (this.tokenizer.types.length < this.defaultTokenCap) {
-            this.tokenizer.growCapacity(this.defaultTokenCap);
-        }
         resetCtxData(
             this.ctx,
             this.defaultItemCap,

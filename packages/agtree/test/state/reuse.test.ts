@@ -5,6 +5,7 @@ import { RuleParser } from '../../src/compat/rule-parser';
 import { RawRuleConverter } from '../../src/converter/raw-rule';
 import { FilterListPipeline } from '../../src/filter-list/pipeline';
 import { FilterListScanner } from '../../src/filter-list/scanner';
+import { RuleKind } from '../../src/parser/rule';
 import { poison, ruleParserTestAccess } from '../../src/testing';
 import { TokenType } from '../../src/tokenizer/token-types';
 
@@ -140,6 +141,17 @@ describe('re-entrant entry points', () => {
         });
     });
 
+    it('finds the separators of the outer list after a nested scan', () => {
+        const scanner = new FilterListScanner();
+        const kinds: RuleKind[] = [];
+        scanner.scan('||first.example^\n##.second^', (kind) => {
+            kinds.push(kind);
+            scanner.scan('||inner.example^\n'.repeat(10), () => {}, () => {});
+        }, () => {}, () => {});
+
+        expect(kinds).toEqual([RuleKind.Network, RuleKind.Cosmetic]);
+    });
+
     it('preserves exact outer and inner results for one-shot calls in a scanner loop', () => {
         const expectedOuter: string[] = [];
         new FilterListScanner().scan(list, (_kind, start, end, ctx) => {
@@ -167,11 +179,12 @@ describe('re-entrant entry points', () => {
         expect(inner).toEqual(expectedInner);
     });
 
-    it.fails('[v6-architecture] preserves outer and inner scans on re-entry — remove `known` if this passes', () => {
+    it('preserves outer and inner scans on re-entry', () => {
+        const validList = '||first.example^\n||second.example^$script\nexample.org##.ad\n||fourth.example^';
         const scanner = new FilterListScanner();
         const outer: string[] = [];
         const inner: string[] = [];
-        scanner.scan(list, (_kind, start, end, ctx) => {
+        scanner.scan(validList, (_kind, start, end, ctx) => {
             outer.push(ctx.source.slice(start, end));
             if (outer.length === 1) {
                 scanner.scan('||nested.example^', (_nestedKind, nestedStart, nestedEnd, nestedCtx) => {
@@ -181,6 +194,6 @@ describe('re-entrant entry points', () => {
         }, () => {});
 
         expect(inner).toEqual(['||nested.example^']);
-        expect(outer).toEqual(list.split('\n'));
+        expect(outer).toEqual(validList.split('\n'));
     });
 });

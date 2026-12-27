@@ -16,7 +16,9 @@ import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
 import { parseDomainList } from '../../src/ast-utils/parsing';
 import { AdblockSyntaxError } from '../../src/errors/adblock-syntax-error';
 import { FilterListScanner } from '../../src/filter-list/scanner';
+import type { ParserContext } from '../../src/parser/context';
 import { filterListScannerTestAccess, listParserTestAccess, ruleParserTestAccess } from '../../src/testing';
+import type { Tokenizer } from '../../src/tokenizer/tokenizer';
 import { KnownIssues } from '../known-issues';
 
 import knownViolations from './known-violations.json';
@@ -55,6 +57,11 @@ interface MeasuredRetentionScenario extends RetentionScenario {
     sourceRetained: boolean;
 }
 
+/**
+ * Parsers and scanners that must not be collected before the end of the tests.
+ */
+const liveObjects: object[] = [];
+
 let nextScenario = 0;
 let scenarios: MeasuredRetentionScenario[] = [];
 
@@ -68,6 +75,19 @@ let scenarios: MeasuredRetentionScenario[] = [];
 function markerParts(name: string): readonly [string, string] {
     nextScenario += 1;
     return [`agtree-retention-${nextScenario}-${name}-`, '-marker'];
+}
+
+/**
+ * Creates weak references to a parser or a scanner and its buffers.
+ *
+ * @param owner Parser or scanner.
+ * @param tokenizer Tokenizer of the owner.
+ * @param context Context of the owner.
+ *
+ * @returns Weak references.
+ */
+function referBuffers(owner: object, tokenizer: Tokenizer, context: ParserContext): WeakRef<object>[] {
+    return [owner, tokenizer.types, tokenizer.ends, context.data].map((object) => new WeakRef(object));
 }
 
 /**
@@ -86,12 +106,23 @@ function runRuleScenario(): RetentionScenario {
     return {
         name: 'uBO style rule',
         markerParts: parts,
-        references: [
-            new WeakRef(parser),
-            new WeakRef(tokenizer.types),
-            new WeakRef(tokenizer.ends),
-            new WeakRef(context.data),
-        ],
+        references: referBuffers(parser, tokenizer, context),
+    };
+}
+
+/**
+ * Parses a rule that ends like a plain network rule, but is a cosmetic rule.
+ *
+ * @returns Retention observations.
+ */
+function runAlmostPlainRuleScenario(): RetentionScenario {
+    const parts = markerParts('almost-plain');
+    const parser = new RuleParserPipeline();
+    parser.parseStructural(`##.${parts.join('')}^${' '.repeat(SOURCE_SIZE)}`);
+    return {
+        name: 'almost plain rule',
+        markerParts: parts,
+        references: [new WeakRef(parser)],
     };
 }
 
@@ -111,13 +142,44 @@ function runScannerScenario(): RetentionScenario {
     return {
         name: 'list scanner',
         markerParts: parts,
-        references: [
-            new WeakRef(scanner),
-            new WeakRef(tokenizer.types),
-            new WeakRef(tokenizer.ends),
-            new WeakRef(context.data),
-        ],
+        references: referBuffers(scanner, tokenizer, context),
     };
+}
+
+/**
+ * Parses a long comment, and then a text that needs no tokens. The parser stays
+ * alive.
+ *
+ * @param name Scenario name.
+ * @param nextSource Second text.
+ *
+ * @returns Retention observations.
+ */
+function runLiveParserScenario(name: string, nextSource: string): RetentionScenario {
+    const parts = markerParts(name);
+    const parser = new RuleParserPipeline();
+    liveObjects.push(parser);
+    parser.parse(`! ${parts.join('')}${'x'.repeat(SOURCE_SIZE)}`);
+    parser.parse(nextSource);
+    return { name, markerParts: parts, references: [] };
+}
+
+/**
+ * Scans a long list, and then a list that needs no tokens. The scanner stays
+ * alive.
+ *
+ * @param name Scenario name.
+ * @param nextSource Second list.
+ *
+ * @returns Retention observations.
+ */
+function runLiveScannerScenario(name: string, nextSource: string): RetentionScenario {
+    const parts = markerParts(name);
+    const scanner = new FilterListScanner();
+    liveObjects.push(scanner);
+    scanner.scan(`! ${parts.join('')}${'x'.repeat(SOURCE_SIZE)}`, () => {}, () => {});
+    scanner.scan(nextSource, () => {}, () => {});
+    return { name, markerParts: parts, references: [] };
 }
 
 /**
@@ -190,12 +252,7 @@ function runRuleThrowScenario(): RetentionScenario {
     return {
         name: 'rule parser throw',
         markerParts: parts,
-        references: [
-            new WeakRef(parser),
-            new WeakRef(tokenizer.types),
-            new WeakRef(tokenizer.ends),
-            new WeakRef(context.data),
-        ],
+        references: referBuffers(parser, tokenizer, context),
     };
 }
 
@@ -224,12 +281,7 @@ function runScannerThrowScenario(): RetentionScenario {
     return {
         name: 'list scanner throw',
         markerParts: parts,
-        references: [
-            new WeakRef(scanner),
-            new WeakRef(tokenizer.types),
-            new WeakRef(tokenizer.ends),
-            new WeakRef(context.data),
-        ],
+        references: referBuffers(scanner, tokenizer, context),
     };
 }
 
@@ -268,11 +320,17 @@ beforeAll(async () => {
     scenarios = [];
     for (const runScenario of [
         runRuleScenario,
+        runAlmostPlainRuleScenario,
         runScannerScenario,
         runDomainListScenario,
         runDomainListThrowScenario,
         runRuleThrowScenario,
         runScannerThrowScenario,
+        () => runLiveParserScenario('live parser with a plain rule', '||example.com^'),
+        () => runLiveParserScenario('live parser with a blank text', ' '),
+        () => runLiveScannerScenario('live scanner with a plain rule', '||example.com^'),
+        () => runLiveScannerScenario('live scanner with an empty list', ''),
+        () => runLiveScannerScenario('live scanner with a blank list', '\n\n'),
     ]) {
         // Each shared-singleton scenario must be measured before the next parse.
         // eslint-disable-next-line no-await-in-loop
@@ -302,6 +360,8 @@ describe('source and buffer retention', () => {
             .filter((scenario) => scenario.sourceRetained)
             .map((scenario) => scenario.name);
 
+        // Keeps the parsers and the scanners alive until here
+        expect(liveObjects).toHaveLength(5);
         expect(known.sourceMarkers.scenarios).toHaveLength(known.sourceMarkers.count);
         expect(
             retained,

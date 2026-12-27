@@ -2,8 +2,8 @@
  * @file Raw filter list → raw filter list converter.
  *
  * Walks the source line by line. Every line that is not blank gets one
- * structural parse via {@link RuleParserPipeline.parseStructural} (tokenize +
- * structural parse, no AST), and a second one only after a syntax error.
+ * structural parse via {@link RuleParserPipeline.parseStructural} (no AST), and
+ * a second one only after a syntax error.
  * Non-candidate rules are copied verbatim without an AST; only conversion
  * candidates build an AST — from the SAME populated context via
  * {@link RuleParserPipeline.parseFromCurrentCtx}, so it needs no other
@@ -112,7 +112,7 @@ export class RawFilterListConverter extends BaseConverter {
             let selectorListOverflow = false;
 
             try {
-                // Tokenize + structural parse, no AST
+                // Structural parse, no AST
                 let parseOptions: Readonly<ParseOptions> = CONVERTER_PARSE_OPTIONS;
                 let structuralResult: StructuralParseResult;
 

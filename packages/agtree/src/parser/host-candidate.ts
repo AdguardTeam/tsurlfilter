@@ -69,7 +69,10 @@ const HOST_LEGAL_TOKEN = ((): Uint8Array => {
  * `@`, `*`, …) — usually at token 0 — so this early-exits without touching the
  * source string. Only genuine host candidates scan to the end.
  *
- * @param ctx Parser context whose tokenizer output is loaded.
+ * A rule that was read without tokens, see `PlainNetworkRuleFastPath`, is not a
+ * host rule, so the result is `false` for an empty range.
+ *
+ * @param ctx Parser context of the rule, with or without its tokens.
  * @param startTi First token index of the rule. Defaults to `0`.
  * @param endTi Exclusive token index at which to stop scanning. Defaults to
  *   the end of the token stream.
@@ -78,6 +81,10 @@ const HOST_LEGAL_TOKEN = ((): Uint8Array => {
  */
 export function isHostRuleCandidate(ctx: ParserContext, startTi = 0, endTi = ctx.tokenCount): boolean {
     const { types } = ctx;
+
+    if (startTi >= endTi) {
+        return false;
+    }
 
     for (let i = startTi; i < endTi; i += 1) {
         const type = types[i];

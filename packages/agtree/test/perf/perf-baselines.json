@@ -4,7 +4,7 @@
         "network-plain": {
             "rules": 10000,
             "digest": "ddddab59d6e1fd8b6569a3bfb64a1473a97fa91b71327fe8c0a0d8f0f1bbc8e9",
-            "steps": 735468
+            "steps": 236815
         },
         "network-modifiers": {
             "rules": 10000,
