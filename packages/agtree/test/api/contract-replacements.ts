@@ -507,9 +507,8 @@ export const REPLACED_SYMBOLS: readonly ReplacedSymbol[] = [
     {
         symbol: 'SPECIAL_PSEUDO_CLASS_NAMES',
         consumers: [Consumer.Tsurlfilter],
-        replacements: [],
-        note: 'TSUrlFilter needs exactly `contains`, `-abp-contains` and `has-text`, and owns these names. '
-            + '`isExtendedCssPseudoClass` is `true` for more names, such as `xpath`.',
+        replacements: ['SPECIAL_PSEUDO_CLASS_NAMES'],
+        note: '`isExtendedCssPseudoClass` is no replacement, because it is `true` for more names, such as `xpath`.',
     },
     {
         symbol: 'SYNTAX_ADG',
@@ -622,9 +621,9 @@ export const REPLACED_SYMBOLS: readonly ReplacedSymbol[] = [
     {
         symbol: 'getModifierAliases',
         consumers: [Consumer.DnrConverter],
-        replacements: ['ModifierId', 'NetworkCursor'],
-        note: '`modifierId(i)` is the same for all aliases. To select lines before the parse, '
-            + '`modifiersCompatibilityTable` has the aliases.',
+        replacements: ['getModifierAliases'],
+        note: 'The aliases of `modifiersCompatibilityTable` are no replacement, because the converter also writes '
+            + 'other modifiers as the given one, such as `inline-font` as `csp`.',
     },
     {
         symbol: 'getPlatformsByProduct',

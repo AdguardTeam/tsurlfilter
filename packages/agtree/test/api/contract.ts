@@ -436,6 +436,24 @@ export const GUARANTEES = {
         file: 'test/api/generator.test.ts',
         state: GuaranteeState.Planned,
     },
+    'generator.text-checks': {
+        text: 'The generator throws a TypeError for a line break in a rule, for quoted text that does not end at its '
+            + 'closing quote, and for the closing mark in a CssComment, and writes every other text as it is',
+        file: 'test/api/generator.test.ts',
+        state: GuaranteeState.Planned,
+    },
+    'converter.modifier-aliases': {
+        text: 'getModifierAliases() returns exactly the modifiers that the conversion to AdGuard syntax writes as the '
+            + 'given one',
+        file: 'test/equivalence/converter-apis.test.ts',
+        state: GuaranteeState.Planned,
+    },
+    'conversion.stored-source-map': {
+        text: 'parseConversionSourceMap() reads the data that version 5 stored, and throws a TypeError for a key that '
+            + 'is no offset and a value that is no index of originals',
+        file: 'test/api/conversion.test.ts',
+        state: GuaranteeState.Planned,
+    },
     'list.trailing-line-break': {
         text: 'A line break after the last line sets trailingLineBreak and is written back',
         file: 'test/api/lines.test.ts',
