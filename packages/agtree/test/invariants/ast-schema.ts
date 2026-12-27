@@ -3,8 +3,10 @@
  */
 
 import type { LimitErrorInfo, OperatorPlace, SyntaxErrorInfo } from '../../contract';
-import { AST_SCHEMA } from '../../src/ast/schema';
+import { AST_SCHEMA, FieldKind } from '../../src/ast/schema';
 import type { ContractNodeType, SchemaField } from '../api/contract-model';
+
+import type { NODE_SIGNATURES } from './node-signatures';
 
 /**
  * Description of a node type, without the literal types of the data.
@@ -54,7 +56,7 @@ export const SCHEMA: Readonly<Record<string, SchemaNodeType>> = AST_SCHEMA;
 /**
  * Catalog of key signatures, in the format of `NODE_SIGNATURES`. The new AST has one signature per node type.
  */
-export const SCHEMA_SIGNATURES: Readonly<Record<string, readonly (readonly string[])[]>> = Object.fromEntries(
+export const SCHEMA_SIGNATURES: typeof NODE_SIGNATURES = Object.fromEntries(
     Object.entries(SCHEMA).map(([type, { fields }]) => [type, [['type', ...Object.keys(fields)]]]),
 );
 
@@ -103,21 +105,22 @@ export class AstSchema {
             return field.nullable === true;
         }
         switch (field.kind) {
-            case 'string':
+            case FieldKind.String:
                 return typeof value === 'string' && (!field.values || field.values.includes(value));
-            case 'boolean':
-            case 'number':
-                return typeof value === field.kind;
-            case 'list':
+            case FieldKind.Boolean:
+                return typeof value === 'boolean';
+            case FieldKind.Number:
+                return typeof value === 'number';
+            case FieldKind.List:
                 return Array.isArray(value)
                     && Array.from(value).every((item) => AstSchema.isNodeOf(item, field));
-            case 'node':
+            case FieldKind.Node:
                 return AstSchema.isNodeOf(value, field);
-            case 'error':
+            case FieldKind.Error:
                 return !AstSchema.isLimitError(value) && AstSchema.hasFields(value, ERROR_FIELDS);
-            case 'ruleError':
+            case FieldKind.RuleError:
                 return AstSchema.hasFields(value, AstSchema.isLimitError(value) ? LIMIT_ERROR_FIELDS : ERROR_FIELDS);
-            case 'place':
+            case FieldKind.Place:
                 return AstSchema.hasFields(value, PLACE_FIELDS);
             default:
                 return field.kind satisfies never;

@@ -13,18 +13,57 @@
  * - `isRule` marks the types that can have `raws`.
  * - `canBeEmpty` marks the types whose location can have the length 0.
  *
- * Kinds of fields:
- *
- * - `string`: exact text of the source, or one of `values`.
- * - `boolean`, `number`: a plain value.
- * - `node`: one node of `types`. `rawKinds` are the values of `kind` that a `Raw` can have there.
- * - `list`: an array with nodes of `types`, never with holes.
- * - `error`: the plain data of a syntax error.
- * - `ruleError`: the plain data of a syntax error or of an exceeded limit.
- * - `place`: the plain data of the place of an operator in a selector list.
- *
  * A field with `nullable` can be `null`. The contract says when. It is also narrower than the schema where it limits
  * the text of a `Value`, as for the marker of a comment, or the code of an error.
+ */
+
+/**
+ * Kinds of fields.
+ */
+export enum FieldKind {
+    /**
+     * Exact text of the source, or one of `values`.
+     */
+    String = 'string',
+
+    /**
+     * `true` or `false`.
+     */
+    Boolean = 'boolean',
+
+    /**
+     * A number.
+     */
+    Number = 'number',
+
+    /**
+     * One node of `types`. `rawKinds` are the values of `kind` that a `Raw` can have there.
+     */
+    Node = 'node',
+
+    /**
+     * An array with nodes of `types`, never with holes.
+     */
+    List = 'list',
+
+    /**
+     * Plain data of a syntax error.
+     */
+    Error = 'error',
+
+    /**
+     * Plain data of a syntax error or of an exceeded limit.
+     */
+    RuleError = 'ruleError',
+
+    /**
+     * Plain data of the place of an operator in a selector list.
+     */
+    Place = 'place',
+}
+
+/**
+ * Shape of every node type.
  */
 export const AST_SCHEMA = {
     FilterList: {
@@ -32,7 +71,7 @@ export const AST_SCHEMA = {
         canBeEmpty: true,
         fields: {
             children: {
-                kind: 'list',
+                kind: FieldKind.List,
                 types: [
                     'EmptyRule',
                     'InvalidRule',
@@ -51,69 +90,69 @@ export const AST_SCHEMA = {
                     'JsInjectionRule',
                 ],
             },
-            byteOrderMark: { kind: 'boolean' },
-            trailingLineBreak: { kind: 'boolean' },
+            byteOrderMark: { kind: FieldKind.Boolean },
+            trailingLineBreak: { kind: FieldKind.Boolean },
         },
     },
     EmptyRule: {
         isRule: true,
         canBeEmpty: true,
         fields: {
-            category: { kind: 'string', values: ['Empty'] },
-            syntax: { kind: 'string', values: ['Common'] },
+            category: { kind: FieldKind.String, values: ['Empty'] },
+            syntax: { kind: FieldKind.String, values: ['Common'] },
         },
     },
     InvalidRule: {
         isRule: true,
         canBeEmpty: false,
         fields: {
-            category: { kind: 'string', values: ['Invalid'] },
-            syntax: { kind: 'string', values: ['Common'] },
-            raw: { kind: 'string' },
-            error: { kind: 'ruleError' },
+            category: { kind: FieldKind.String, values: ['Invalid'] },
+            syntax: { kind: FieldKind.String, values: ['Common'] },
+            raw: { kind: FieldKind.String },
+            error: { kind: FieldKind.RuleError },
         },
     },
     RawRule: {
         isRule: true,
         canBeEmpty: false,
         fields: {
-            category: { kind: 'string', values: ['Skipped'] },
-            syntax: { kind: 'string', values: ['Common'] },
-            raw: { kind: 'string' },
-            kind: { kind: 'string', values: ['Network', 'Cosmetic'] },
+            category: { kind: FieldKind.String, values: ['Skipped'] },
+            syntax: { kind: FieldKind.String, values: ['Common'] },
+            raw: { kind: FieldKind.String },
+            kind: { kind: FieldKind.String, values: ['Network', 'Cosmetic'] },
         },
     },
     CommentRule: {
         isRule: true,
         canBeEmpty: false,
         fields: {
-            category: { kind: 'string', values: ['Comment'] },
-            syntax: { kind: 'string', values: ['Common'] },
-            marker: { kind: 'node', types: ['Value'] },
-            markerSpacing: { kind: 'string' },
-            text: { kind: 'node', types: ['Value'] },
+            category: { kind: FieldKind.String, values: ['Comment'] },
+            syntax: { kind: FieldKind.String, values: ['Common'] },
+            marker: { kind: FieldKind.Node, types: ['Value'] },
+            markerSpacing: { kind: FieldKind.String },
+            text: { kind: FieldKind.Node, types: ['Value'] },
         },
     },
     MetadataCommentRule: {
         isRule: true,
         canBeEmpty: false,
         fields: {
-            category: { kind: 'string', values: ['Comment'] },
-            syntax: { kind: 'string', values: ['Common'] },
-            marker: { kind: 'node', types: ['Value'] },
-            header: { kind: 'node', types: ['Value'] },
-            value: { kind: 'node', types: ['Value'] },
+            category: { kind: FieldKind.String, values: ['Comment'] },
+            syntax: { kind: FieldKind.String, values: ['Common'] },
+            marker: { kind: FieldKind.Node, types: ['Value'] },
+            header: { kind: FieldKind.Node, types: ['Value'] },
+            value: { kind: FieldKind.Node, types: ['Value'] },
         },
     },
     PreProcessorCommentRule: {
         isRule: true,
         canBeEmpty: false,
         fields: {
-            category: { kind: 'string', values: ['Comment'] },
-            syntax: { kind: 'string', values: ['Common', 'AdGuard'] },
-            name: { kind: 'node', types: ['Value'] },
+            category: { kind: FieldKind.String, values: ['Comment'] },
+            syntax: { kind: FieldKind.String, values: ['Common', 'AdGuard'] },
+            name: { kind: FieldKind.Node, types: ['Value'] },
             params: {
-                kind: 'node',
+                kind: FieldKind.Node,
                 types: ['Value', 'ParameterList', 'Variable', 'Operator', 'Parenthesis'],
                 nullable: true,
             },
@@ -123,94 +162,94 @@ export const AST_SCHEMA = {
         isRule: true,
         canBeEmpty: false,
         fields: {
-            category: { kind: 'string', values: ['Comment'] },
-            syntax: { kind: 'string', values: ['Common'] },
-            children: { kind: 'list', types: ['Agent'] },
+            category: { kind: FieldKind.String, values: ['Comment'] },
+            syntax: { kind: FieldKind.String, values: ['Common'] },
+            children: { kind: FieldKind.List, types: ['Agent'] },
         },
     },
     HintCommentRule: {
         isRule: true,
         canBeEmpty: false,
         fields: {
-            category: { kind: 'string', values: ['Comment'] },
-            syntax: { kind: 'string', values: ['AdGuard'] },
-            children: { kind: 'list', types: ['Hint'] },
+            category: { kind: FieldKind.String, values: ['Comment'] },
+            syntax: { kind: FieldKind.String, values: ['AdGuard'] },
+            children: { kind: FieldKind.List, types: ['Hint'] },
         },
     },
     NetworkRule: {
         isRule: true,
         canBeEmpty: false,
         fields: {
-            category: { kind: 'string', values: ['Network'] },
-            syntax: { kind: 'string', values: ['Common'] },
-            exception: { kind: 'boolean' },
-            isRegexPattern: { kind: 'boolean' },
-            pattern: { kind: 'node', types: ['Raw', 'NetworkPattern', 'Value'], rawKinds: ['NetworkPattern'] },
-            modifiers: { kind: 'node', types: ['ModifierList'], nullable: true },
+            category: { kind: FieldKind.String, values: ['Network'] },
+            syntax: { kind: FieldKind.String, values: ['Common'] },
+            exception: { kind: FieldKind.Boolean },
+            isRegexPattern: { kind: FieldKind.Boolean },
+            pattern: { kind: FieldKind.Node, types: ['Raw', 'NetworkPattern', 'Value'], rawKinds: ['NetworkPattern'] },
+            modifiers: { kind: FieldKind.Node, types: ['ModifierList'], nullable: true },
         },
     },
     HostRule: {
         isRule: true,
         canBeEmpty: false,
         fields: {
-            category: { kind: 'string', values: ['Network'] },
-            syntax: { kind: 'string', values: ['Common'] },
-            ip: { kind: 'node', types: ['Value'], nullable: true },
-            hostnames: { kind: 'node', types: ['HostnameList'] },
-            comment: { kind: 'node', types: ['Value'], nullable: true },
+            category: { kind: FieldKind.String, values: ['Network'] },
+            syntax: { kind: FieldKind.String, values: ['Common'] },
+            ip: { kind: FieldKind.Node, types: ['Value'], nullable: true },
+            hostnames: { kind: FieldKind.Node, types: ['HostnameList'] },
+            comment: { kind: FieldKind.Node, types: ['Value'], nullable: true },
         },
     },
     ElementHidingRule: {
         isRule: true,
         canBeEmpty: false,
         fields: {
-            category: { kind: 'string', values: ['Cosmetic'] },
-            syntax: { kind: 'string', values: ['Common', 'AdGuard', 'UblockOrigin', 'AdblockPlus'] },
-            exception: { kind: 'boolean' },
-            modifiers: { kind: 'node', types: ['ModifierList'] },
-            domains: { kind: 'node', types: ['DomainList'] },
-            separator: { kind: 'node', types: ['Value'] },
-            body: { kind: 'node', types: ['ElementHidingRuleBody'] },
+            category: { kind: FieldKind.String, values: ['Cosmetic'] },
+            syntax: { kind: FieldKind.String, values: ['Common', 'AdGuard', 'UblockOrigin', 'AdblockPlus'] },
+            exception: { kind: FieldKind.Boolean },
+            modifiers: { kind: FieldKind.Node, types: ['ModifierList'] },
+            domains: { kind: FieldKind.Node, types: ['DomainList'] },
+            separator: { kind: FieldKind.Node, types: ['Value'] },
+            body: { kind: FieldKind.Node, types: ['ElementHidingRuleBody'] },
         },
     },
     CssInjectionRule: {
         isRule: true,
         canBeEmpty: false,
         fields: {
-            category: { kind: 'string', values: ['Cosmetic'] },
-            syntax: { kind: 'string', values: ['Common', 'AdGuard', 'UblockOrigin', 'AdblockPlus'] },
-            exception: { kind: 'boolean' },
-            modifiers: { kind: 'node', types: ['ModifierList'] },
-            domains: { kind: 'node', types: ['DomainList'] },
-            separator: { kind: 'node', types: ['Value'] },
-            body: { kind: 'node', types: ['CssInjectionRuleBody'] },
+            category: { kind: FieldKind.String, values: ['Cosmetic'] },
+            syntax: { kind: FieldKind.String, values: ['Common', 'AdGuard', 'UblockOrigin', 'AdblockPlus'] },
+            exception: { kind: FieldKind.Boolean },
+            modifiers: { kind: FieldKind.Node, types: ['ModifierList'] },
+            domains: { kind: FieldKind.Node, types: ['DomainList'] },
+            separator: { kind: FieldKind.Node, types: ['Value'] },
+            body: { kind: FieldKind.Node, types: ['CssInjectionRuleBody'] },
         },
     },
     ScriptletInjectionRule: {
         isRule: true,
         canBeEmpty: false,
         fields: {
-            category: { kind: 'string', values: ['Cosmetic'] },
-            syntax: { kind: 'string', values: ['Common', 'AdGuard', 'UblockOrigin', 'AdblockPlus'] },
-            exception: { kind: 'boolean' },
-            modifiers: { kind: 'node', types: ['ModifierList'] },
-            domains: { kind: 'node', types: ['DomainList'] },
-            separator: { kind: 'node', types: ['Value'] },
-            body: { kind: 'node', types: ['ScriptletInjectionRuleBody'] },
+            category: { kind: FieldKind.String, values: ['Cosmetic'] },
+            syntax: { kind: FieldKind.String, values: ['Common', 'AdGuard', 'UblockOrigin', 'AdblockPlus'] },
+            exception: { kind: FieldKind.Boolean },
+            modifiers: { kind: FieldKind.Node, types: ['ModifierList'] },
+            domains: { kind: FieldKind.Node, types: ['DomainList'] },
+            separator: { kind: FieldKind.Node, types: ['Value'] },
+            body: { kind: FieldKind.Node, types: ['ScriptletInjectionRuleBody'] },
         },
     },
     HtmlFilteringRule: {
         isRule: true,
         canBeEmpty: false,
         fields: {
-            category: { kind: 'string', values: ['Cosmetic'] },
-            syntax: { kind: 'string', values: ['Common', 'AdGuard', 'UblockOrigin', 'AdblockPlus'] },
-            exception: { kind: 'boolean' },
-            modifiers: { kind: 'node', types: ['ModifierList'] },
-            domains: { kind: 'node', types: ['DomainList'] },
-            separator: { kind: 'node', types: ['Value'] },
+            category: { kind: FieldKind.String, values: ['Cosmetic'] },
+            syntax: { kind: FieldKind.String, values: ['Common', 'AdGuard', 'UblockOrigin', 'AdblockPlus'] },
+            exception: { kind: FieldKind.Boolean },
+            modifiers: { kind: FieldKind.Node, types: ['ModifierList'] },
+            domains: { kind: FieldKind.Node, types: ['DomainList'] },
+            separator: { kind: FieldKind.Node, types: ['Value'] },
             body: {
-                kind: 'node',
+                kind: FieldKind.Node,
                 types: ['Raw', 'HtmlFilteringRuleBody', 'CssInvalid'],
                 rawKinds: ['HtmlFilteringRuleBody'],
             },
@@ -220,20 +259,20 @@ export const AST_SCHEMA = {
         isRule: true,
         canBeEmpty: false,
         fields: {
-            category: { kind: 'string', values: ['Cosmetic'] },
-            syntax: { kind: 'string', values: ['Common', 'AdGuard', 'UblockOrigin', 'AdblockPlus'] },
-            exception: { kind: 'boolean' },
-            modifiers: { kind: 'node', types: ['ModifierList'] },
-            domains: { kind: 'node', types: ['DomainList'] },
-            separator: { kind: 'node', types: ['Value'] },
-            body: { kind: 'node', types: ['Value'] },
+            category: { kind: FieldKind.String, values: ['Cosmetic'] },
+            syntax: { kind: FieldKind.String, values: ['Common', 'AdGuard', 'UblockOrigin', 'AdblockPlus'] },
+            exception: { kind: FieldKind.Boolean },
+            modifiers: { kind: FieldKind.Node, types: ['ModifierList'] },
+            domains: { kind: FieldKind.Node, types: ['DomainList'] },
+            separator: { kind: FieldKind.Node, types: ['Value'] },
+            body: { kind: FieldKind.Node, types: ['Value'] },
         },
     },
     Value: {
         isRule: false,
         canBeEmpty: true,
         fields: {
-            value: { kind: 'string' },
+            value: { kind: FieldKind.String },
         },
     },
     Raw: {
@@ -241,7 +280,7 @@ export const AST_SCHEMA = {
         canBeEmpty: true,
         fields: {
             kind: {
-                kind: 'string',
+                kind: FieldKind.String,
                 values: [
                     'DomainList',
                     'AppList',
@@ -253,156 +292,156 @@ export const AST_SCHEMA = {
                     'NetworkPattern',
                 ],
             },
-            value: { kind: 'string' },
+            value: { kind: FieldKind.String },
         },
     },
     Agent: {
         isRule: false,
         canBeEmpty: false,
         fields: {
-            syntax: { kind: 'string', values: ['Common', 'AdGuard', 'UblockOrigin', 'AdblockPlus'] },
-            adblock: { kind: 'node', types: ['Value'] },
-            version: { kind: 'node', types: ['Value'], nullable: true },
+            syntax: { kind: FieldKind.String, values: ['Common', 'AdGuard', 'UblockOrigin', 'AdblockPlus'] },
+            adblock: { kind: FieldKind.Node, types: ['Value'] },
+            version: { kind: FieldKind.Node, types: ['Value'], nullable: true },
         },
     },
     Hint: {
         isRule: false,
         canBeEmpty: false,
         fields: {
-            name: { kind: 'node', types: ['Value'] },
-            params: { kind: 'node', types: ['ParameterList'], nullable: true },
+            name: { kind: FieldKind.Node, types: ['Value'] },
+            params: { kind: FieldKind.Node, types: ['ParameterList'], nullable: true },
         },
     },
     Variable: {
         isRule: false,
         canBeEmpty: false,
         fields: {
-            name: { kind: 'string' },
+            name: { kind: FieldKind.String },
         },
     },
     Operator: {
         isRule: false,
         canBeEmpty: false,
         fields: {
-            operator: { kind: 'string', values: ['!', '&&', '||'] },
-            left: { kind: 'node', types: ['Variable', 'Operator', 'Parenthesis'] },
-            right: { kind: 'node', types: ['Variable', 'Operator', 'Parenthesis'], nullable: true },
+            operator: { kind: FieldKind.String, values: ['!', '&&', '||'] },
+            left: { kind: FieldKind.Node, types: ['Variable', 'Operator', 'Parenthesis'] },
+            right: { kind: FieldKind.Node, types: ['Variable', 'Operator', 'Parenthesis'], nullable: true },
         },
     },
     Parenthesis: {
         isRule: false,
         canBeEmpty: false,
         fields: {
-            expression: { kind: 'node', types: ['Variable', 'Operator', 'Parenthesis'] },
+            expression: { kind: FieldKind.Node, types: ['Variable', 'Operator', 'Parenthesis'] },
         },
     },
     Parameter: {
         isRule: false,
         canBeEmpty: true,
         fields: {
-            value: { kind: 'string' },
-            quoteType: { kind: 'string', values: ['none', 'single', 'double', 'backtick'] },
+            value: { kind: FieldKind.String },
+            quoteType: { kind: FieldKind.String, values: ['none', 'single', 'double', 'backtick'] },
         },
     },
     ParameterList: {
         isRule: false,
         canBeEmpty: true,
         fields: {
-            children: { kind: 'list', types: ['Parameter'] },
+            children: { kind: FieldKind.List, types: ['Parameter'] },
         },
     },
     HostnameList: {
         isRule: false,
         canBeEmpty: false,
         fields: {
-            children: { kind: 'list', types: ['Value'] },
+            children: { kind: FieldKind.List, types: ['Value'] },
         },
     },
     ModifierList: {
         isRule: false,
         canBeEmpty: true,
         fields: {
-            children: { kind: 'list', types: ['Modifier'] },
+            children: { kind: FieldKind.List, types: ['Modifier'] },
         },
     },
     Modifier: {
         isRule: false,
         canBeEmpty: false,
         fields: {
-            name: { kind: 'node', types: ['Value'] },
-            exception: { kind: 'boolean' },
+            name: { kind: FieldKind.Node, types: ['Value'] },
+            exception: { kind: FieldKind.Boolean },
             value: {
-                kind: 'node',
+                kind: FieldKind.Node,
                 types: ['Value', 'Raw'],
                 rawKinds: ['DomainList', 'AppList', 'MethodList', 'StealthOptionList'],
                 nullable: true,
             },
-            place: { kind: 'place', nullable: true },
+            place: { kind: FieldKind.Place, nullable: true },
         },
     },
     DomainList: {
         isRule: false,
         canBeEmpty: true,
         fields: {
-            separator: { kind: 'string', values: [',', '|'] },
-            children: { kind: 'list', types: ['Domain'] },
+            separator: { kind: FieldKind.String, values: [',', '|'] },
+            children: { kind: FieldKind.List, types: ['Domain'] },
         },
     },
     Domain: {
         isRule: false,
         canBeEmpty: false,
         fields: {
-            kind: { kind: 'string', values: ['Plain', 'Entity', 'Regex', 'Ancestor', 'Path'] },
-            value: { kind: 'string' },
-            exception: { kind: 'boolean' },
+            kind: { kind: FieldKind.String, values: ['Plain', 'Entity', 'Regex', 'Ancestor', 'Path'] },
+            value: { kind: FieldKind.String },
+            exception: { kind: FieldKind.Boolean },
         },
     },
     AppList: {
         isRule: false,
         canBeEmpty: false,
         fields: {
-            separator: { kind: 'string', values: ['|'] },
-            children: { kind: 'list', types: ['App'] },
+            separator: { kind: FieldKind.String, values: ['|'] },
+            children: { kind: FieldKind.List, types: ['App'] },
         },
     },
     App: {
         isRule: false,
         canBeEmpty: false,
         fields: {
-            value: { kind: 'string' },
-            exception: { kind: 'boolean' },
+            value: { kind: FieldKind.String },
+            exception: { kind: FieldKind.Boolean },
         },
     },
     MethodList: {
         isRule: false,
         canBeEmpty: false,
         fields: {
-            separator: { kind: 'string', values: ['|'] },
-            children: { kind: 'list', types: ['Method'] },
+            separator: { kind: FieldKind.String, values: ['|'] },
+            children: { kind: FieldKind.List, types: ['Method'] },
         },
     },
     Method: {
         isRule: false,
         canBeEmpty: false,
         fields: {
-            value: { kind: 'string' },
-            exception: { kind: 'boolean' },
+            value: { kind: FieldKind.String },
+            exception: { kind: FieldKind.Boolean },
         },
     },
     StealthOptionList: {
         isRule: false,
         canBeEmpty: false,
         fields: {
-            separator: { kind: 'string', values: ['|'] },
-            children: { kind: 'list', types: ['StealthOption'] },
+            separator: { kind: FieldKind.String, values: ['|'] },
+            children: { kind: FieldKind.List, types: ['StealthOption'] },
         },
     },
     StealthOption: {
         isRule: false,
         canBeEmpty: false,
         fields: {
-            value: { kind: 'string' },
-            exception: { kind: 'boolean' },
+            value: { kind: FieldKind.String },
+            exception: { kind: FieldKind.Boolean },
         },
     },
     ElementHidingRuleBody: {
@@ -410,7 +449,7 @@ export const AST_SCHEMA = {
         canBeEmpty: false,
         fields: {
             selectorList: {
-                kind: 'node',
+                kind: FieldKind.Node,
                 types: ['Raw', 'CssSelectorList', 'CssInvalid'],
                 rawKinds: ['CssSelectorList'],
             },
@@ -420,15 +459,15 @@ export const AST_SCHEMA = {
         isRule: false,
         canBeEmpty: false,
         fields: {
-            mediaQueryList: { kind: 'node', types: ['Value'], nullable: true },
-            mediaQueryPlace: { kind: 'place', nullable: true },
+            mediaQueryList: { kind: FieldKind.Node, types: ['Value'], nullable: true },
+            mediaQueryPlace: { kind: FieldKind.Place, nullable: true },
             selectorList: {
-                kind: 'node',
+                kind: FieldKind.Node,
                 types: ['Raw', 'CssSelectorList', 'CssInvalid'],
                 rawKinds: ['CssSelectorList'],
             },
             declarationList: {
-                kind: 'node',
+                kind: FieldKind.Node,
                 types: ['Raw', 'CssDeclarationList', 'CssInvalid'],
                 rawKinds: ['CssDeclarationList'],
                 nullable: true,
@@ -439,16 +478,16 @@ export const AST_SCHEMA = {
         isRule: false,
         canBeEmpty: false,
         fields: {
-            children: { kind: 'list', types: ['ParameterList'] },
-            legacyMarker: { kind: 'boolean' },
-            trailingSemicolon: { kind: 'boolean' },
+            children: { kind: FieldKind.List, types: ['ParameterList'] },
+            legacyMarker: { kind: FieldKind.Boolean },
+            trailingSemicolon: { kind: FieldKind.Boolean },
         },
     },
     HtmlFilteringRuleBody: {
         isRule: false,
         canBeEmpty: false,
         fields: {
-            selectorList: { kind: 'node', types: ['CssSelectorList'] },
+            selectorList: { kind: FieldKind.Node, types: ['CssSelectorList'] },
         },
     },
     NetworkPattern: {
@@ -456,7 +495,7 @@ export const AST_SCHEMA = {
         canBeEmpty: true,
         fields: {
             children: {
-                kind: 'list',
+                kind: FieldKind.List,
                 types: [
                     'NetworkPatternDomainAnchor',
                     'NetworkPatternStartAnchor',
@@ -497,15 +536,15 @@ export const AST_SCHEMA = {
         isRule: false,
         canBeEmpty: false,
         fields: {
-            value: { kind: 'string' },
+            value: { kind: FieldKind.String },
         },
     },
     CssSelectorList: {
         isRule: false,
         canBeEmpty: false,
         fields: {
-            children: { kind: 'list', types: ['CssComplexSelector'] },
-            comments: { kind: 'list', types: ['CssComment'] },
+            children: { kind: FieldKind.List, types: ['CssComplexSelector'] },
+            comments: { kind: FieldKind.List, types: ['CssComment'] },
         },
     },
     CssComplexSelector: {
@@ -513,7 +552,7 @@ export const AST_SCHEMA = {
         canBeEmpty: false,
         fields: {
             children: {
-                kind: 'list',
+                kind: FieldKind.List,
                 types: [
                     'CssTypeSelector',
                     'CssIdSelector',
@@ -530,125 +569,125 @@ export const AST_SCHEMA = {
         isRule: false,
         canBeEmpty: false,
         fields: {
-            value: { kind: 'string', values: [' ', '>', '+', '~'] },
+            value: { kind: FieldKind.String, values: [' ', '>', '+', '~'] },
         },
     },
     CssTypeSelector: {
         isRule: false,
         canBeEmpty: false,
         fields: {
-            value: { kind: 'string' },
+            value: { kind: FieldKind.String },
         },
     },
     CssIdSelector: {
         isRule: false,
         canBeEmpty: false,
         fields: {
-            value: { kind: 'string' },
+            value: { kind: FieldKind.String },
         },
     },
     CssClassSelector: {
         isRule: false,
         canBeEmpty: false,
         fields: {
-            value: { kind: 'string' },
+            value: { kind: FieldKind.String },
         },
     },
     CssAttributeSelector: {
         isRule: false,
         canBeEmpty: false,
         fields: {
-            name: { kind: 'node', types: ['Value'] },
-            operator: { kind: 'node', types: ['Value'], nullable: true },
-            value: { kind: 'node', types: ['Value'], nullable: true },
-            quoteType: { kind: 'string', values: ['none', 'single', 'double', 'backtick'] },
-            flag: { kind: 'node', types: ['Value'], nullable: true },
+            name: { kind: FieldKind.Node, types: ['Value'] },
+            operator: { kind: FieldKind.Node, types: ['Value'], nullable: true },
+            value: { kind: FieldKind.Node, types: ['Value'], nullable: true },
+            quoteType: { kind: FieldKind.String, values: ['none', 'single', 'double', 'backtick'] },
+            flag: { kind: FieldKind.Node, types: ['Value'], nullable: true },
         },
     },
     CssPseudoClassSelector: {
         isRule: false,
         canBeEmpty: false,
         fields: {
-            name: { kind: 'node', types: ['Value'] },
-            argument: { kind: 'node', types: ['Value'], nullable: true },
+            name: { kind: FieldKind.Node, types: ['Value'] },
+            argument: { kind: FieldKind.Node, types: ['Value'], nullable: true },
         },
     },
     CssPseudoElementSelector: {
         isRule: false,
         canBeEmpty: false,
         fields: {
-            name: { kind: 'node', types: ['Value'] },
-            argument: { kind: 'node', types: ['Value'], nullable: true },
+            name: { kind: FieldKind.Node, types: ['Value'] },
+            argument: { kind: FieldKind.Node, types: ['Value'], nullable: true },
         },
     },
     CssDeclarationList: {
         isRule: false,
         canBeEmpty: true,
         fields: {
-            children: { kind: 'list', types: ['CssDeclaration'] },
-            comments: { kind: 'list', types: ['CssComment'] },
-            trailingSemicolon: { kind: 'boolean' },
+            children: { kind: FieldKind.List, types: ['CssDeclaration'] },
+            comments: { kind: FieldKind.List, types: ['CssComment'] },
+            trailingSemicolon: { kind: FieldKind.Boolean },
         },
     },
     CssDeclaration: {
         isRule: false,
         canBeEmpty: false,
         fields: {
-            property: { kind: 'node', types: ['Value'] },
-            value: { kind: 'node', types: ['Value'] },
-            important: { kind: 'boolean' },
+            property: { kind: FieldKind.Node, types: ['Value'] },
+            value: { kind: FieldKind.Node, types: ['Value'] },
+            important: { kind: FieldKind.Boolean },
         },
     },
     CssStylesheet: {
         isRule: false,
         canBeEmpty: true,
         fields: {
-            children: { kind: 'list', types: ['CssRule', 'CssAtRule', 'CssDeclaration', 'CssInvalid'] },
-            comments: { kind: 'list', types: ['CssComment'] },
-            error: { kind: 'error', nullable: true },
+            children: { kind: FieldKind.List, types: ['CssRule', 'CssAtRule', 'CssDeclaration', 'CssInvalid'] },
+            comments: { kind: FieldKind.List, types: ['CssComment'] },
+            error: { kind: FieldKind.Error, nullable: true },
         },
     },
     CssBlock: {
         isRule: false,
         canBeEmpty: true,
         fields: {
-            children: { kind: 'list', types: ['CssRule', 'CssAtRule', 'CssDeclaration', 'CssInvalid'] },
-            comments: { kind: 'list', types: ['CssComment'] },
-            error: { kind: 'error', nullable: true },
+            children: { kind: FieldKind.List, types: ['CssRule', 'CssAtRule', 'CssDeclaration', 'CssInvalid'] },
+            comments: { kind: FieldKind.List, types: ['CssComment'] },
+            error: { kind: FieldKind.Error, nullable: true },
         },
     },
     CssRule: {
         isRule: false,
         canBeEmpty: false,
         fields: {
-            prelude: { kind: 'node', types: ['Value'] },
-            block: { kind: 'node', types: ['CssBlock'] },
+            prelude: { kind: FieldKind.Node, types: ['Value'] },
+            block: { kind: FieldKind.Node, types: ['CssBlock'] },
         },
     },
     CssAtRule: {
         isRule: false,
         canBeEmpty: false,
         fields: {
-            name: { kind: 'node', types: ['Value'] },
-            prelude: { kind: 'node', types: ['Value'], nullable: true },
-            block: { kind: 'node', types: ['CssBlock'], nullable: true },
-            error: { kind: 'error', nullable: true },
+            name: { kind: FieldKind.Node, types: ['Value'] },
+            prelude: { kind: FieldKind.Node, types: ['Value'], nullable: true },
+            block: { kind: FieldKind.Node, types: ['CssBlock'], nullable: true },
+            error: { kind: FieldKind.Error, nullable: true },
         },
     },
     CssComment: {
         isRule: false,
         canBeEmpty: false,
         fields: {
-            value: { kind: 'string' },
-            gap: { kind: 'number' },
+            value: { kind: FieldKind.String },
+            gap: { kind: FieldKind.Number },
         },
     },
     CssInvalid: {
         isRule: false,
         canBeEmpty: true,
         fields: {
-            value: { kind: 'string' },
-            error: { kind: 'error' },
+            value: { kind: FieldKind.String },
+            error: { kind: FieldKind.Error },
         },
     },
 } as const;

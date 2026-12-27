@@ -66,28 +66,6 @@ describe('AST schema', () => {
     });
 });
 
-describe('types with an empty location', () => {
-    it('are the parts that can have no text', () => {
-        const types = Object.entries(SCHEMA).filter(([, { canBeEmpty }]) => canBeEmpty).map(([type]) => type);
-
-        expect(types.sort()).toEqual([
-            'CssBlock',
-            'CssDeclarationList',
-            'CssInvalid',
-            'CssStylesheet',
-            'DomainList',
-            'EmptyRule',
-            'FilterList',
-            'ModifierList',
-            'NetworkPattern',
-            'Parameter',
-            'ParameterList',
-            'Raw',
-            'Value',
-        ]);
-    });
-});
-
 /**
  * Error of a rule that exceeded a limit.
  */

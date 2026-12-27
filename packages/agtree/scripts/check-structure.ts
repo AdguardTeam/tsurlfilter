@@ -32,7 +32,8 @@ const RULES = ['L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'L7'];
 const ACTIONS = new Set(['add', 'keep', 'rename', 'move', 'merge', 'split', 'replace', 'remove']);
 
 /**
- * Actions of files that no entry has to reach: `add` is a new file that a later change will use.
+ * Actions of files that no entry has to reach: `add` is a new file that a later change will use, and `remove` is a
+ * file that a later change will delete.
  */
 const UNREACHED_ACTIONS = new Set(['add', 'remove']);
 
@@ -1010,6 +1011,7 @@ function runSelfTest(): SelfTestResult {
         ['src/shared/tested/index.ts', 'export const tested = 1;'],
         ['src/shared/later.ts', 'export const later = 1;'],
         ['src/shared/new.ts', 'export const value = 1;'],
+        ['src/shared/added.ts', 'export const added = 1;'],
     ]);
     const orphanMap = selfTestMap({
         'src/index.ts': 'src/index.ts',
@@ -1017,6 +1019,11 @@ function runSelfTest(): SelfTestResult {
         'src/shared/tested/index.ts': 'src/shared/tested/index.ts',
         'src/shared/later.ts': null,
         'src/shared/new.ts': 'src/shared/new.ts',
+    });
+    orphanMap.set('src/shared/added.ts', {
+        target: 'src/shared/added.ts',
+        action: 'add',
+        issue: KnownIssue.V6Architecture,
     });
     const orphanReport = scanOrphans(
         orphanFiles,
@@ -1026,8 +1033,7 @@ function runSelfTest(): SelfTestResult {
     const orphans = orphanReport.entries.length === 1
         && orphanReport.testOnly.length === 1
         && orphanReport.testOnly[0] === 'src/shared/tested/index.ts'
-        && orphanReport.later.length === 1
-        && orphanReport.later[0].file === 'src/shared/later.ts'
+        && orphanReport.later.map(({ file }) => file).sort().join() === 'src/shared/added.ts,src/shared/later.ts'
         && orphanReport.novel.length === 1
         && orphanReport.novel[0] === 'src/shared/new.ts';
 

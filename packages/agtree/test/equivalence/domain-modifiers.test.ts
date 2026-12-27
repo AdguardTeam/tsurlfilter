@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { NetworkRuleType, type Node } from '../../src/nodes';
+import {
+    NetworkRuleType,
+    type Node,
+    NodeType,
+    ValueKind,
+} from '../../src/nodes';
 import { parseAst, parseDomainComponent } from '../helpers/parse';
 
 /**
@@ -37,14 +42,22 @@ describe('modifiers with a list of domains', () => {
 
     describe.each(['domain', 'from', 'denyallow', 'to'])('$%s', (name) => {
         it.each(VALUES)('%s stays a raw list', (value) => {
-            expect(getValue(`${name}=${value}`)).toMatchObject({ type: 'Raw', kind: 'DomainList', value });
+            expect(getValue(`${name}=${value}`)).toMatchObject({
+                type: NodeType.Raw,
+                kind: ValueKind.DomainList,
+                value,
+            });
         });
     });
 
     describe('$top', () => {
         for (const value of VALUES) {
             it.fails(`[v6-architecture] ${value} stays a raw list — remove \`fails\` if this passes`, () => {
-                expect(getValue(`top=${value}`)).toMatchObject({ type: 'Raw', kind: 'DomainList', value });
+                expect(getValue(`top=${value}`)).toMatchObject({
+                    type: NodeType.Raw,
+                    kind: ValueKind.DomainList,
+                    value,
+                });
             });
         }
     });

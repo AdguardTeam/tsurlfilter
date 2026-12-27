@@ -13,6 +13,12 @@ type Literal = string | number | boolean | null | Literal[] | { [key: string]: L
 const EMPTY_CASE_SOURCE = 'const cases = [] satisfies Case[];';
 
 /**
+ * File with functions that create expectations. The case files contain only the calls, so a change of a function does
+ * not change them.
+ */
+const HELPER_FILE = 'packages/agtree/test/cases/dialects/_sets.ts';
+
+/**
  * Case data extracted from a literal case file.
  */
 interface ParsedCase {
@@ -58,12 +64,15 @@ function propertyName(name: ts.PropertyName): string {
 }
 
 /**
- * Converts a TypeScript literal expression to plain data.
+ * Converts an expression of a case to plain data that can be compared.
  *
  * @param expression Expression to convert.
  * @param constants Initializers of the constants in the file, by name.
  *
- * @returns Plain literal data.
+ * @returns Data of a literal, the data of its value for a constant, the text of an enum member, and an array with the
+ * name and the arguments for a call.
+ *
+ * @throws If the expression has another form.
  */
 function readLiteral(expression: ts.Expression, constants: ReadonlyMap<string, ts.Expression>): Literal {
     const value = unwrap(expression);
@@ -337,13 +346,29 @@ function readWorkingTreeCase(cwd: string, relativePath: string): string {
 }
 
 /**
+ * Compares the code of two versions of a file, without comments and formatting.
+ *
+ * @param baseSource Code at the merge base.
+ * @param currentSource Code in the working tree.
+ *
+ * @returns Whether the code is the same.
+ */
+export function isSameCode(baseSource: string, currentSource: string): boolean {
+    const [base, current] = [baseSource, currentSource].map((source) => (
+        ts.createPrinter({ removeComments: true })
+            .printFile(ts.createSourceFile('helpers.ts', source, ts.ScriptTarget.Latest))
+    ));
+    return base === current;
+}
+
+/**
  * Finds existing case expectation changes between the merge base and the
  * working tree, so uncommitted edits are checked too.
  *
  * @param cwd Repository directory.
  * @param mergeBase Merge-base commit.
  *
- * @returns Changed or removed case ids.
+ * @returns Changed or removed case ids, and the path of the helper file if its code changed.
  */
 function changedExpectations(cwd: string, mergeBase: string): string[] {
     const output = git(cwd, [
@@ -353,10 +378,18 @@ function changedExpectations(cwd: string, mergeBase: string): string[] {
         '--',
         'packages/agtree/test/cases',
     ]);
+    const changedHelpers: string[] = [];
     const baseCases: ParsedCase[] = [];
     const currentCases: ParsedCase[] = [];
     for (const line of output.split('\n').filter(Boolean)) {
         const [status, oldPath, newPath] = line.split('\t');
+        if (oldPath === HELPER_FILE && status !== 'A') {
+            const file = path.join(cwd, newPath ?? oldPath);
+            const source = existsSync(file) ? readFileSync(file, 'utf8') : '';
+            if (!isSameCode(git(cwd, ['show', `${mergeBase}:${oldPath}`]), source)) {
+                changedHelpers.push(oldPath);
+            }
+        }
         if (!oldPath.endsWith('.cases.ts') && !newPath?.endsWith('.cases.ts')) {
             continue;
         }
@@ -369,7 +402,7 @@ function changedExpectations(cwd: string, mergeBase: string): string[] {
         baseCases.push(...parseCases(baseSource));
         currentCases.push(...parseCases(currentSource));
     }
-    return compareParsedCases(baseCases, currentCases);
+    return [...changedHelpers, ...compareParsedCases(baseCases, currentCases)];
 }
 
 /**
@@ -378,13 +411,19 @@ function changedExpectations(cwd: string, mergeBase: string): string[] {
  * @param args CLI arguments after the script name.
  *
  * @returns Explicit base, if supplied.
+ *
+ * @throws If `--base` has no value.
  */
-function parseBaseArgument(args: readonly string[]): string | undefined {
-    const separate = args.indexOf('--base');
-    if (separate >= 0) {
-        return args[separate + 1];
+export function parseBaseArgument(args: readonly string[]): string | undefined {
+    const index = args.findIndex((arg) => arg === '--base' || arg.startsWith('--base='));
+    if (index < 0) {
+        return undefined;
     }
-    return args.find((arg) => arg.startsWith('--base='))?.slice('--base='.length);
+    const base = args[index] === '--base' ? args[index + 1] : args[index].slice('--base='.length);
+    if (!base || base.startsWith('-')) {
+        throw new Error('`--base` needs a Git reference: `--base <ref>`.');
+    }
+    return base;
 }
 
 /**
@@ -411,7 +450,7 @@ function main(): void {
     console.log(`Changelog guard passed against ${mergeBase} (${base}).`);
     console.log(changed.length === 0
         ? 'No existing case expectation changes.'
-        : `${changed.length} changed cases have a CHANGELOG diff.`);
+        : `${changed.length} changed expectations have a CHANGELOG diff.`);
 }
 
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {

@@ -230,6 +230,6 @@ const cases = [{
     },
     roundTripKnown: KnownIssue.V6Architecture,
     dialects: WITHOUT_OPERATORS,
-}] satisfies readonly Case[];
+}] satisfies Case[];
 
 export default defineCases('dialects/body-syntax', cases);

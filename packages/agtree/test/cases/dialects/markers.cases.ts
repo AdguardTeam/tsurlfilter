@@ -228,6 +228,6 @@ const cases = [{
         error: { code: 'DialectNotAccepted', at: '#@$#' },
         known: KnownIssue.V6Architecture,
     }),
-}] satisfies readonly Case[];
+}] satisfies Case[];
 
 export default defineCases('dialects/markers', cases);

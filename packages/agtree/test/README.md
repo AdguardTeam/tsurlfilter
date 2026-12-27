@@ -613,9 +613,14 @@ edits are checked too. It is a local, PR-only command; nothing in CI runs it
 and it does not run in the Docker test stage.
 
 Added cases are exempt. Removed cases and changed existing expectations need
-a `packages/agtree/CHANGELOG.md` diff. Metadata-only changes to `known`,
-`refs`, and `origin` are exempt. This internal work needs no changelog
-entry.
+a `packages/agtree/CHANGELOG.md` diff. So does a change of
+`test/cases/dialects/_sets.ts`, whose functions create expectations.
+Metadata-only changes to `known`, `refs`, and `origin` are exempt.
+
+There is one exception. If only a wrong expectation is corrected and the
+behavior of the package stays the same, do not add a changelog entry. The
+guard still fails and lists the cases. Name them in the PR description, with
+the reason.
 
 ## Placement rules
 

@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 
 import ts from 'typescript';
 
+import { FieldKind } from '../../src/ast/schema';
+
 import { CONTRACT_FILES, ContractEntry } from './contract-entries';
 
 const PACKAGE_DIRECTORY = fileURLToPath(new URL('../..', import.meta.url));
@@ -23,7 +25,7 @@ export interface SchemaField {
     /**
      * Kind of the field.
      */
-    kind: 'boolean' | 'error' | 'list' | 'node' | 'number' | 'place' | 'ruleError' | 'string';
+    kind: FieldKind;
 
     /**
      * Values of a string field that is no free text.
@@ -45,6 +47,15 @@ export interface SchemaField {
      */
     nullable?: true;
 }
+
+/**
+ * Fields with plain data, by the names of their types.
+ */
+const DATA_FIELDS: ReadonlyMap<string, FieldKind> = new Map([
+    ['SyntaxErrorInfo', FieldKind.Error],
+    ['LimitErrorInfo,SyntaxErrorInfo', FieldKind.RuleError],
+    ['OperatorPlace', FieldKind.Place],
+]);
 
 /**
  * One node type of the contract.
@@ -474,31 +485,26 @@ export class ContractModel {
      * @throws If the schema cannot describe the type.
      */
     private describePresent(present: readonly ts.Type[]): SchemaField {
+        const all = (flag: ts.TypeFlags): boolean => present.every(({ flags }) => (flags & flag) !== 0);
+        if (all(ts.TypeFlags.String)) {
+            return { kind: FieldKind.String };
+        }
+        if (all(ts.TypeFlags.Number)) {
+            return { kind: FieldKind.Number };
+        }
+        if (all(ts.TypeFlags.BooleanLiteral) && present.length === 2) {
+            return { kind: FieldKind.Boolean };
+        }
+        if (all(ts.TypeFlags.StringLiteral)) {
+            return { kind: FieldKind.String, values: present.flatMap(ContractModel.getLiterals) };
+        }
         const [first] = present;
-        if (first.flags & ts.TypeFlags.String) {
-            return { kind: 'string' };
-        }
-        if (first.flags & ts.TypeFlags.Number) {
-            return { kind: 'number' };
-        }
-        if (first.flags & ts.TypeFlags.BooleanLike) {
-            return { kind: 'boolean' };
-        }
-        const literals = present.flatMap(ContractModel.getLiterals);
-        if (literals.length > 0) {
-            return { kind: 'string', values: literals };
-        }
-        if (this.checker.isArrayType(first)) {
+        if (present.length === 1 && this.checker.isArrayType(first)) {
             const [element] = this.checker.getTypeArguments(first as ts.TypeReference);
-            return { ...this.describeNodes(element.isUnion() ? element.types : [element]), kind: 'list' };
+            return { ...this.describeNodes(element.isUnion() ? element.types : [element]), kind: FieldKind.List };
         }
-        if (first.symbol.name === 'SyntaxErrorInfo') {
-            return { kind: present.some(({ symbol }) => symbol.name === 'LimitErrorInfo') ? 'ruleError' : 'error' };
-        }
-        if (first.symbol.name === 'OperatorPlace') {
-            return { kind: 'place' };
-        }
-        return { ...this.describeNodes(present), kind: 'node' };
+        const data = DATA_FIELDS.get(present.map((part) => this.checker.typeToString(part)).sort().join());
+        return data ? { kind: data } : { ...this.describeNodes(present), kind: FieldKind.Node };
     }
 
     /**

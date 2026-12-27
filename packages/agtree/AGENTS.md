@@ -111,7 +111,9 @@ You MUST follow the following rules for EVERY task that you perform:
 
 - Run `pnpm check:changelog-diff` when a PR changes existing case
   expectations. Added cases are exempt. Existing expectation changes need a
-  `CHANGELOG.md` diff. The default base is `origin/release-wip/agtree-v6`.
+  `CHANGELOG.md` diff, unless only a wrong expectation is corrected and the
+  behavior stays the same: then name the cases in the PR description. The
+  default base is `origin/release-wip/agtree-v6`.
   Nothing in CI runs this guard, so it is a local check against the working
   tree rather than an enforced gate.
 

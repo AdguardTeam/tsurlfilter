@@ -12,6 +12,7 @@ import {
 
 import { AstSchema, SCHEMA, SCHEMA_SIGNATURES } from './ast-schema';
 import { InvariantChecker } from './invariants';
+import { NODE_SIGNATURES } from './node-signatures';
 import { LOCATED_AST, LOCATED_RULE } from './planned-located-ast';
 import { SHAPE_SAMPLES } from './planned-shape-samples';
 
@@ -56,19 +57,28 @@ const OTHER_PARSERS: ReadonlySet<string> = new Set<keyof typeof AST_SCHEMA>([
 ]);
 
 /**
- * Node types that have another name in 5.x.
+ * Node types whose text 5.x never parses: it keeps a selector list with a pseudo-element as `Raw`.
  */
-const RENAMED_TYPES: ReadonlySet<string> = new Set<keyof typeof AST_SCHEMA>([
-    'CssAttributeSelector',
-    'CssClassSelector',
-    'CssComplexSelector',
-    'CssIdSelector',
-    'CssPseudoClassSelector',
-    'CssPseudoElementSelector',
-    'CssSelectorCombinator',
-    'CssSelectorList',
-    'CssTypeSelector',
+const UNPARSED_TYPES: ReadonlySet<string> = new Set<keyof typeof AST_SCHEMA>(['CssPseudoElementSelector']);
+
+/**
+ * Node types that have another name in 5.x, with this name.
+ */
+const RENAMED_TYPES: ReadonlyMap<string, string> = new Map<keyof typeof AST_SCHEMA, string>([
+    ['CssAttributeSelector', 'AttributeSelector'],
+    ['CssClassSelector', 'ClassSelector'],
+    ['CssComplexSelector', 'ComplexSelector'],
+    ['CssIdSelector', 'IdSelector'],
+    ['CssPseudoClassSelector', 'PseudoClassSelector'],
+    ['CssSelectorCombinator', 'SelectorCombinator'],
+    ['CssSelectorList', 'SelectorList'],
+    ['CssTypeSelector', 'TypeSelector'],
 ]);
+
+/**
+ * Node types of 5.x that 6.0.0 does not have. Other nodes hold their data.
+ */
+const REMOVED_TYPES = ['CssAtRulePrelude', 'InvalidRuleError', 'UboSelector'];
 
 /**
  * Collects every node of a tree by its type.
@@ -112,10 +122,20 @@ function parseSamples(): Map<string, Record<string, unknown>[]> {
 describe('planned shape of the nodes', () => {
     const nodes = parseSamples();
 
-    it('the samples contain every node type that 5.x has', () => {
+    it('the samples contain every node type of the schema that 5.x has', () => {
         const missing = Object.keys(SCHEMA).filter((type) => !nodes.has(type));
 
-        expect(missing.sort()).toEqual([...OTHER_PARSERS, ...RENAMED_TYPES].sort());
+        expect(missing.sort()).toEqual([...OTHER_PARSERS, ...UNPARSED_TYPES, ...RENAMED_TYPES.keys()].sort());
+    });
+
+    it.each([...RENAMED_TYPES])('%s is %s in 5.x', (_, oldName) => {
+        expect(nodes.has(oldName)).toBe(true);
+    });
+
+    it('every node type of 5.x is in the schema, renamed or removed', () => {
+        const known = new Set([...Object.keys(SCHEMA), ...RENAMED_TYPES.values()]);
+
+        expect(Object.keys(NODE_SIGNATURES).filter((type) => !known.has(type)).sort()).toEqual(REMOVED_TYPES);
     });
 
     for (const type of Object.keys(SCHEMA).filter((name) => !OTHER_PARSERS.has(name))) {

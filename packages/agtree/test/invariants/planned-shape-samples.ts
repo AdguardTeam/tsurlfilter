@@ -32,6 +32,7 @@ export const SHAPE_SAMPLES: readonly string[] = [
     'example.com#$#@media (min-width: 800px) { .ad { display: none; } }',
     'example.com#$#.ad::before { content: "ad"; }',
     'example.com##.ad:style(color: red)',
+    'example.com##div#a > .b:hover:style(color: red)',
     'example.com##.ad:remove()',
     'example.com#%#//scriptlet("set-constant", "a", "")',
     'example.com##+js(set-constant, a, 1)',
