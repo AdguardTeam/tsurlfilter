@@ -6,8 +6,6 @@ import { format } from 'prettier';
 
 import {
     type Case,
-    DialectConfiguration,
-    type DialectExpectation,
     type Facts,
     type ValidationExpectation,
     ValidationKind,
@@ -16,6 +14,7 @@ import {
 } from '../test/cases/_schema';
 import commentBasic from '../test/cases/comment/basic.cases';
 import cosmeticBasic from '../test/cases/cosmetic/basic.cases';
+import { type DialectName, DialectSets } from '../test/cases/dialects/_sets';
 import modifierErrors from '../test/cases/errors/modifier.cases';
 import networkBasic from '../test/cases/network/basic.cases';
 import whitespace from '../test/cases/whitespace.cases';
@@ -142,9 +141,6 @@ const EDGE_CASE_MARKERS: Readonly<Record<string, Pick<Case, 'known' | 'factsKnow
     'doc-cosmetic-028': { known: KnownIssue.V6Architecture },
     'doc-cosmetic-030': { factsKnown: KnownIssue.V6Architecture },
     'doc-cosmetic-039': { roundTripKnown: KnownIssue.V6Architecture },
-    'doc-cosmetic-043': { known: KnownIssue.V6Architecture },
-    'doc-cosmetic-044': { known: KnownIssue.V6Architecture },
-    'doc-cosmetic-045': { known: KnownIssue.V6Architecture },
     'doc-cosmetic-052': { known: KnownIssue.V6Architecture },
     'doc-cosmetic-054': { factsKnown: KnownIssue.V6Architecture },
     'doc-cosmetic-055': { factsKnown: KnownIssue.V6Architecture },
@@ -348,29 +344,6 @@ function option(name: string): string | undefined {
     const index = process.argv.indexOf(name);
     return index < 0 ? undefined : process.argv[index + 1];
 }
-
-/**
- * Dialect configuration which a case can override.
- */
-type DialectName = keyof NonNullable<Case['dialects']>;
-
-/**
- * Configurations which do not accept uBO syntax.
- */
-const UBO_DISABLED: DialectName[] = [
-    DialectConfiguration.AdGuard,
-    DialectConfiguration.Abp,
-    DialectConfiguration.AdGuardAbp,
-];
-
-/**
- * Configurations which do not accept Adblock Plus syntax.
- */
-const ABP_DISABLED: DialectName[] = [
-    DialectConfiguration.AdGuard,
-    DialectConfiguration.Ubo,
-    DialectConfiguration.AdGuardUbo,
-];
 
 /**
  * Case data before it gets an identifier.
@@ -826,16 +799,11 @@ function syntaxFor(text: string, type: string, dialect: string): Facts['syntax']
 function dialectRejections(
     dialects: readonly DialectName[],
     at: string,
-): Partial<Record<DialectName, DialectExpectation>> {
-    return Object.fromEntries(
-        dialects.map((dialect) => [
-            dialect,
-            {
-                error: { code: 'DialectNotAccepted', at },
-                known: KnownIssue.V6Architecture,
-            },
-        ]),
-    );
+): Case['dialects'] {
+    return DialectSets.override(dialects, {
+        error: { code: 'DialectNotAccepted', at },
+        known: KnownIssue.V6Architecture,
+    });
 }
 
 /**
@@ -912,7 +880,7 @@ function generatedCase(row: GeneratedRow, index: number): CaseDraft {
             domains: [domain],
         };
         if (uboAction) {
-            base.dialects = dialectRejections(UBO_DISABLED, `:${row.name}`);
+            base.dialects = dialectRejections(DialectSets.WITHOUT_UBO, `:${row.name}`);
         }
         if (['matches-media', 'matches-path'].includes(row.name)) {
             // The AST has no field for the position of these pseudo-classes.
@@ -1036,9 +1004,9 @@ function curatedCase(row: Construct): CaseDraft | null {
             'adguard+ubo': { facts: result.facts!, factsKnown: KnownIssue.LibraryDefect },
         };
     } else if (UBO_CURATED.has(row.id)) {
-        result.dialects = dialectRejections(UBO_DISABLED, UBO_CURATED.get(row.id)!);
+        result.dialects = dialectRejections(DialectSets.WITHOUT_UBO, UBO_CURATED.get(row.id)!);
     } else if (ABP_CURATED.has(row.id)) {
-        result.dialects = dialectRejections(ABP_DISABLED, ABP_CURATED.get(row.id)!);
+        result.dialects = dialectRejections(DialectSets.WITHOUT_ABP, ABP_CURATED.get(row.id)!);
     }
     if (override.roundTripOutput !== undefined) {
         const onlyWhitespace = input.replace(/\s+/g, '') === override.roundTripOutput.replace(/\s+/g, '');
@@ -1056,7 +1024,7 @@ function curatedCase(row: Construct): CaseDraft | null {
  * @returns Dialect expectations.
  */
 function scriptletDialects(row: GeneratedRow): Case['dialects'] {
-    const disabled: DialectName[] = row.dialect === 'ubo' ? UBO_DISABLED : ABP_DISABLED;
+    const disabled: readonly DialectName[] = row.dialect === 'ubo' ? DialectSets.WITHOUT_UBO : DialectSets.WITHOUT_ABP;
     const at = row.dialect === 'ubo' ? '+js' : '#$#';
     return dialectRejections(disabled, at);
 }
@@ -1091,13 +1059,13 @@ function hasBehaviorDefect(testCase: Partial<Case> | CaseDraft | undefined): boo
  */
 function edgeDialects(testCase: EdgeCase): Case['dialects'] {
     const syntax = testCase.facts?.syntax;
-    let disabled: DialectName[];
+    let disabled: readonly DialectName[];
     let at: string;
     if (syntax === 'AdblockPlus') {
-        disabled = ABP_DISABLED;
+        disabled = DialectSets.WITHOUT_ABP;
         at = testCase.input.includes('#@$#') ? '#@$#' : '#$#';
     } else if (syntax === 'UblockOrigin' || testCase.spec.includes('HTML-07')) {
-        disabled = UBO_DISABLED;
+        disabled = DialectSets.WITHOUT_UBO;
         if (testCase.input.includes('+js')) {
             at = '+js';
         } else if (testCase.input.includes(':matches-path')) {

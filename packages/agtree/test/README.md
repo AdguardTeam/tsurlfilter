@@ -317,6 +317,7 @@ fixes or reintroduces its defect.
 | `state/reuse.test.ts` | Order of the inputs, poisoning inputs and re-entrancy with a reused parser. |
 | `memory/retention.test.ts` | Weak references and independent heap snapshots of retained text. |
 | `equivalence/structural.test.ts` | Complete cosmetic cursor and materialization checks. |
+| `equivalence/domain-modifiers.test.ts` | Values of the modifiers that take a list of domains. |
 | `equivalence/list.test.ts` | A list against its lines parsed alone, with every line break and a byte order mark. |
 | `equivalence/plain-network.test.ts` | Rules and lists with and without the fast path of plain network rules. |
 | `converter/consistency.test.ts` | Converter: target, invariant, idempotence, adapter, list, and no-op checks. |
@@ -614,9 +615,19 @@ edits are checked too. It is a local, PR-only command; nothing in CI runs it
 and it does not run in the Docker test stage.
 
 Added cases are exempt. Removed cases and changed existing expectations need
-a `packages/agtree/CHANGELOG.md` diff. Metadata-only changes to `known`,
-`refs`, and `origin` are exempt. This internal work needs no changelog
-entry.
+a `packages/agtree/CHANGELOG.md` diff. So does a change of the code of an
+existing `test/cases/dialects/_sets.ts`, whose functions create expectations.
+Metadata-only changes to `known`, `refs`, and `origin` are exempt.
+
+There is one exception. Do not add a changelog entry if the behavior of the
+package stays the same. For example:
+
+- only a wrong expectation is corrected,
+- a duplicate case is removed, or
+- `_sets.ts` gets a new helper and no expectation changes.
+
+The guard still fails and lists the changes. Name them in the PR description,
+with the reason.
 
 ## Placement rules
 

@@ -170,6 +170,11 @@ export interface TreeInvariantOptions {
      * Whether source locations were requested.
      */
     locations: boolean;
+
+    /**
+     * Allowed key signatures by node type. Default: the catalog of today's nodes.
+     */
+    signatures?: typeof NODE_SIGNATURES;
 }
 
 const LIST_STRUCTURED_TYPES = new Set([
@@ -645,7 +650,7 @@ export class InvariantChecker {
             if (typed) {
                 const type = String(object.type);
                 const signature = keys.filter((key) => key !== 'start' && key !== 'end' && key !== 'raws');
-                const declared = NODE_SIGNATURES[type];
+                const declared = (options.signatures ?? NODE_SIGNATURES)[type];
                 if (!declared?.some((candidate) => candidate.join(',') === signature.join(','))) {
                     add(InvariantId.Signature, `${path} (${type}): ${signature.join(',')}`);
                 }

@@ -38,6 +38,7 @@ packages/agtree/
 ├── src/
 │   ├── index.ts                # Main public API barrel
 │   ├── version.ts              # Package version constant
+│   ├── ast/                    # Schema of the 6.0.0 AST, not built or exported yet
 │   ├── ast-utils/              # AST manipulation utilities
 │   ├── common/                 # Shared constants and types
 │   ├── compatibility-tables/   # Adblock syntax compatibility data
@@ -109,8 +110,10 @@ You MUST follow the following rules for EVERY task that you perform:
   functionality.
 
 - Run `pnpm check:changelog-diff` when a PR changes existing case
-  expectations. Added cases are exempt. Existing expectation changes need a
-  `CHANGELOG.md` diff. The default base is `origin/release-wip/agtree-v6`.
+  expectations or `test/cases/dialects/_sets.ts`. Such changes need a
+  `CHANGELOG.md` diff, unless the behavior of the package stays the same: see
+  [Changelog guard](test/README.md#changelog-guard). The default base is
+  `origin/release-wip/agtree-v6`.
   Nothing in CI runs this guard, so it is a local check against the working
   tree rather than an enforced gate.
 

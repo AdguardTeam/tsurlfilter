@@ -9,9 +9,70 @@ import { fileURLToPath } from 'node:url';
 
 import ts from 'typescript';
 
+import { FieldKind } from '../../src/ast/schema';
+
 import { CONTRACT_FILES, ContractEntry } from './contract-entries';
 
 const PACKAGE_DIRECTORY = fileURLToPath(new URL('../..', import.meta.url));
+
+/**
+ * Fields that a node has only with an option of the parser.
+ */
+const OPTIONAL_FIELDS: ReadonlySet<string> = new Set(['start', 'end', 'raws']);
+
+/**
+ * Field of a node type, in the format of `src/ast/schema.ts`.
+ */
+export interface SchemaField {
+    /**
+     * Kind of the field.
+     */
+    kind: FieldKind;
+
+    /**
+     * Values of a string field that is no free text.
+     */
+    values?: readonly string[];
+
+    /**
+     * Types of the nodes in a node or list field.
+     */
+    types?: readonly string[];
+
+    /**
+     * Values of `kind` that a `Raw` can have in the field.
+     */
+    rawKinds?: readonly string[];
+
+    /**
+     * Whether the field can be `null`.
+     */
+    nullable?: true;
+}
+
+/**
+ * Fields with plain data, by the names of their types.
+ */
+const DATA_FIELDS: ReadonlyMap<string, FieldKind> = new Map([
+    ['SyntaxErrorInfo', FieldKind.Error],
+    ['LimitErrorInfo,SyntaxErrorInfo', FieldKind.RuleError],
+    ['OperatorPlace', FieldKind.Place],
+]);
+
+/**
+ * One node type of the contract.
+ */
+export interface ContractNodeType {
+    /**
+     * Whether it can have `raws`.
+     */
+    isRule: boolean;
+
+    /**
+     * Fields without `type`, in order.
+     */
+    fields: Readonly<Record<string, SchemaField>>;
+}
 
 /**
  * One export of an entry.
@@ -69,7 +130,7 @@ enum NodeUsage {
 }
 
 /**
- * The declarations of all contract files.
+ * The declarations of the contract files.
  */
 export class ContractModel {
     /**
@@ -455,6 +516,164 @@ export class ContractModel {
             throw new Error(`Every member of ${symbol.name} must be a literal of the same type`);
         }
         return result;
+    }
+
+    /**
+     * Describes the node types of the contract in the format of `src/ast/schema.ts`.
+     *
+     * @returns Fields by the value of `type`. The fields of a base interface come first.
+     *
+     * @throws If the schema cannot describe a field. The message starts with the name of the node type and the field.
+     */
+    public getNodeTypes(): Map<string, ContractNodeType> {
+        const result = new Map<string, ContractNodeType>();
+        const members = this.checker.getDeclaredTypeOfSymbol(this.getSymbol(ContractEntry.Root, 'AnyNode'));
+        for (const member of members.isUnion() ? members.types : []) {
+            const { symbol } = member;
+            const type = ContractModel.getLiterals(this.checker.getTypeOfSymbol(this.getProperty(member, 'type')))[0];
+            const fields: Record<string, SchemaField> = {};
+            for (const name of this.getPropertyNames(symbol)) {
+                const property = this.getProperty(member, name);
+                const isOptional = (property.flags & ts.SymbolFlags.Optional) !== 0;
+                if (isOptional !== OPTIONAL_FIELDS.has(name)) {
+                    throw new Error(`${type}.${name} must ${isOptional ? 'not ' : ''}be optional`);
+                }
+                if (!isOptional && name !== 'type') {
+                    try {
+                        fields[name] = this.describeField(this.checker.getTypeOfSymbol(property));
+                    } catch (cause) {
+                        throw new Error(`${type}.${name}: ${(cause as Error).message}`, { cause });
+                    }
+                }
+            }
+            result.set(type, { isRule: member.getProperty('raws') !== undefined, fields });
+        }
+        return result;
+    }
+
+    /**
+     * Returns the property names of an interface, those of its base interfaces first.
+     *
+     * @param symbol Symbol of the interface.
+     *
+     * @returns Names without duplicates.
+     */
+    private getPropertyNames(symbol: ts.Symbol): Set<string> {
+        const names = new Set<string>();
+        for (const declaration of symbol.declarations?.filter(ts.isInterfaceDeclaration) ?? []) {
+            for (const base of declaration.heritageClauses?.flatMap(({ types }) => [...types]) ?? []) {
+                const baseSymbol = this.checker.getTypeAtLocation(base).symbol;
+                this.getPropertyNames(baseSymbol).forEach((name) => names.add(name));
+            }
+            for (const member of declaration.members) {
+                if (member.name) {
+                    names.add(member.name.getText());
+                }
+            }
+        }
+        return names;
+    }
+
+    /**
+     * Describes the type of a field.
+     *
+     * @param type Type of the field.
+     *
+     * @returns Description in the format of the schema.
+     */
+    private describeField(type: ts.Type): SchemaField {
+        const parts = type.isUnion() ? type.types : [type];
+        const present = parts.filter((part) => (part.flags & ts.TypeFlags.Null) === 0);
+        return {
+            ...this.describePresent(present),
+            ...(present.length < parts.length ? { nullable: true } : {}),
+        };
+    }
+
+    /**
+     * Describes the type of a field without `null`.
+     *
+     * @param present Members of the type.
+     *
+     * @returns Description in the format of the schema.
+     *
+     * @throws If the schema cannot describe the type.
+     */
+    private describePresent(present: readonly ts.Type[]): SchemaField {
+        if (present.length === 0) {
+            throw new Error('has no type besides null');
+        }
+        const all = (flag: ts.TypeFlags): boolean => present.every(({ flags }) => (flags & flag) !== 0);
+        if (all(ts.TypeFlags.String)) {
+            return { kind: FieldKind.String };
+        }
+        if (all(ts.TypeFlags.Number)) {
+            return { kind: FieldKind.Number };
+        }
+        if (all(ts.TypeFlags.BooleanLiteral) && present.length === 2) {
+            return { kind: FieldKind.Boolean };
+        }
+        if (all(ts.TypeFlags.StringLiteral)) {
+            return { kind: FieldKind.String, values: present.flatMap(ContractModel.getLiterals) };
+        }
+        const [first] = present;
+        if (present.length === 1 && this.checker.isArrayType(first)) {
+            const [element] = this.checker.getTypeArguments(first as ts.TypeReference);
+            return { ...this.describeNodes(element.isUnion() ? element.types : [element]), kind: FieldKind.List };
+        }
+        const data = DATA_FIELDS.get(present.map((part) => this.checker.typeToString(part)).sort().join());
+        return data ? { kind: data } : { ...this.describeNodes(present), kind: FieldKind.Node };
+    }
+
+    /**
+     * Describes the nodes that a field can hold.
+     *
+     * @param nodes Types of the nodes.
+     *
+     * @returns Values of `type`, and values of `kind` for `Raw`.
+     */
+    private describeNodes(nodes: readonly ts.Type[]): { types: string[]; rawKinds?: string[] } {
+        const types = new Set<string>();
+        const rawKinds: string[] = [];
+        for (const node of nodes) {
+            const [type] = ContractModel.getLiterals(this.checker.getTypeOfSymbol(this.getProperty(node, 'type')));
+            types.add(type);
+            if (type === 'Raw') {
+                const kinds = this.checker.getTypeOfSymbol(this.getProperty(node, 'kind'));
+                rawKinds.push(...ContractModel.getLiterals(kinds));
+            }
+        }
+        return { types: [...types], ...(rawKinds.length > 0 ? { rawKinds } : {}) };
+    }
+
+    /**
+     * Returns the values of a string literal type or of a union of them.
+     *
+     * @param type Type to read.
+     *
+     * @returns Values, empty for another type.
+     */
+    private static getLiterals(type: ts.Type): string[] {
+        const parts = type.isUnion() ? type.types : [type];
+        return parts.flatMap((part) => (part.isStringLiteral() ? [part.value] : []));
+    }
+
+    /**
+     * Returns a property of a type.
+     *
+     * @param type Type that has it.
+     * @param name Name of the property.
+     *
+     * @returns Symbol of the property.
+     *
+     * @throws If the type has no such property.
+     */
+    private getProperty(type: ts.Type, name: string): ts.Symbol {
+        const property = this.checker.getPropertyOfType(type, name);
+        if (!property) {
+            throw new Error(`${this.checker.typeToString(type)} has no property ${name}`);
+        }
+        return property;
     }
 
     /**

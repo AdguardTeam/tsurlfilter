@@ -1169,46 +1169,49 @@ const cases: Case[] = [
         id: 'doc-cosmetic-043',
         input: '$$script[max-length="-1"]',
         spec: ['HTML-02'],
-        error: {
-            code: 'AdblockSyntaxError',
-            at: '-1',
+        facts: {
+            kind: 'Cosmetic',
+            type: 'HtmlFilteringRule',
+            syntax: 'AdGuard',
+            domains: [],
         },
         options: {
             bodies: {
                 html: true,
             },
         },
-        known: KnownIssue.V6Architecture,
     },
     {
         id: 'doc-cosmetic-044',
         input: '$$script[max-length="x"]',
         spec: ['HTML-02'],
-        error: {
-            code: 'AdblockSyntaxError',
-            at: 'x',
+        facts: {
+            kind: 'Cosmetic',
+            type: 'HtmlFilteringRule',
+            syntax: 'AdGuard',
+            domains: [],
         },
         options: {
             bodies: {
                 html: true,
             },
         },
-        known: KnownIssue.V6Architecture,
     },
     {
         id: 'doc-cosmetic-045',
         input: '$$div:contains()',
         spec: ['HTML-03'],
-        error: {
-            code: 'AdblockSyntaxError',
-            at: ':contains()',
+        facts: {
+            kind: 'Cosmetic',
+            type: 'HtmlFilteringRule',
+            syntax: 'AdGuard',
+            domains: [],
         },
         options: {
             bodies: {
                 html: true,
             },
         },
-        known: KnownIssue.V6Architecture,
     },
     {
         id: 'doc-cosmetic-046',

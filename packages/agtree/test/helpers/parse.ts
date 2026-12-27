@@ -89,6 +89,7 @@ import { Tokenizer } from '../../src/tokenizer/tokenizer';
 import { QuoteUtils } from '../../src/utils/quotes';
 import { type CursorSnapshot, fromAst } from '../cases/_facts';
 import { type CaseOptions, DialectConfiguration } from '../cases/_schema';
+import { DialectSets } from '../cases/dialects/_sets';
 
 /**
  * Scriptlet and hint parameter-list dialects.
@@ -110,6 +111,11 @@ export type CaseParseOptions = CaseOptions & {
 };
 
 /**
+ * Options that parse the CSS and HTML parts of a rule.
+ */
+export const ALL_BODIES = { selectors: true, declarations: true, html: true } as const;
+
+/**
  * Maps planned case options and a dialect set to the current parser API.
  *
  * @param options Planned case options.
@@ -121,12 +127,7 @@ export function mapCaseOptions(
     options: CaseParseOptions = {},
     configuration = DialectConfiguration.Default,
 ): ParseOptions {
-    const ubo = configuration !== DialectConfiguration.AdGuard
-        && configuration !== DialectConfiguration.Abp
-        && configuration !== DialectConfiguration.AdGuardAbp;
-    const abp = configuration !== DialectConfiguration.AdGuard
-        && configuration !== DialectConfiguration.Ubo
-        && configuration !== DialectConfiguration.AdGuardUbo;
+    const isIn = (names: readonly DialectConfiguration[]): boolean => names.includes(configuration);
     return {
         isLocIncluded: options.locations,
         parseHostRules: options.hostRules,
@@ -135,8 +136,8 @@ export function mapCaseOptions(
         parseHtmlFilteringRuleBodies: options.bodies?.html,
         ignoreCosmetic: options.ignoreCosmetic,
         ignoreNetwork: options.ignoreNetwork,
-        parseUboSpecificRules: ubo,
-        parseAbpSpecificRules: abp,
+        parseUboSpecificRules: !isIn(DialectSets.WITHOUT_UBO),
+        parseAbpSpecificRules: !isIn(DialectSets.WITHOUT_ABP),
     };
 }
 

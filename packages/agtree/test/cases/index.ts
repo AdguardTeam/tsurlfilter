@@ -19,6 +19,8 @@ import cosmeticScriptlets from './cosmetic/scriptlets.cases';
 import cosmeticSeparators from './cosmetic/separators.cases';
 import cosmeticUboCssInjection from './cosmetic/ubo-css-injection.cases';
 import cosmeticUboModifiers from './cosmetic/ubo-modifiers.cases';
+import dialectBodySyntax from './dialects/body-syntax.cases';
+import dialectMarkers from './dialects/markers.cases';
 import modifierErrors from './errors/modifier.cases';
 import networkBasic from './network/basic.cases';
 import networkHost from './network/host.cases';
@@ -52,6 +54,8 @@ const catalog = defineCaseCatalog({
     'cosmetic/separators': cosmeticSeparators,
     'cosmetic/ubo-css-injection': cosmeticUboCssInjection,
     'cosmetic/ubo-modifiers': cosmeticUboModifiers,
+    'dialects/body-syntax': dialectBodySyntax,
+    'dialects/markers': dialectMarkers,
     'errors/modifier': modifierErrors,
     'network/basic': networkBasic,
     'network/host': networkHost,

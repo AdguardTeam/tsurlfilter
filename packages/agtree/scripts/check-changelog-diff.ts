@@ -13,6 +13,12 @@ type Literal = string | number | boolean | null | Literal[] | { [key: string]: L
 const EMPTY_CASE_SOURCE = 'const cases = [] satisfies Case[];';
 
 /**
+ * File with functions that create expectations. The case files contain only the calls, so a change of a function does
+ * not change them.
+ */
+const HELPER_FILE = 'packages/agtree/test/cases/dialects/_sets.ts';
+
+/**
  * Case data extracted from a literal case file.
  */
 interface ParsedCase {
@@ -58,13 +64,17 @@ function propertyName(name: ts.PropertyName): string {
 }
 
 /**
- * Converts a TypeScript literal expression to plain data.
+ * Converts an expression of a case to plain data that can be compared.
  *
  * @param expression Expression to convert.
+ * @param constants Initializers of the constants in the file, by name.
  *
- * @returns Plain literal data.
+ * @returns Data of a literal, the data of its value for a constant, the text of an enum member, and an array with the
+ * name and the arguments for a call.
+ *
+ * @throws If the expression has another form.
  */
-function readLiteral(expression: ts.Expression): Literal {
+function readLiteral(expression: ts.Expression, constants: ReadonlyMap<string, ts.Expression>): Literal {
     const value = unwrap(expression);
     if (ts.isStringLiteral(value) || ts.isNoSubstitutionTemplateLiteral(value)) {
         return value.text;
@@ -91,11 +101,20 @@ function readLiteral(expression: ts.Expression): Literal {
     if (ts.isPropertyAccessExpression(value) && ts.isIdentifier(value.expression)) {
         return value.getText();
     }
+    // A helper such as `DialectSets.withoutUbo(result)` is compared by its name and its arguments.
+    if (ts.isCallExpression(value)) {
+        return [value.expression.getText(), ...value.arguments.map((argument) => readLiteral(argument, constants))];
+    }
+    // A constant is compared by its value, so a changed constant changes every case that uses it.
+    const constant = ts.isIdentifier(value) ? constants.get(value.text) : undefined;
+    if (constant) {
+        return readLiteral(constant, constants);
+    }
     if (ts.isPrefixUnaryExpression(value) && value.operator === ts.SyntaxKind.MinusToken) {
-        return -Number(readLiteral(value.operand));
+        return -Number(readLiteral(value.operand, constants));
     }
     if (ts.isArrayLiteralExpression(value)) {
-        return value.elements.map(readLiteral);
+        return value.elements.map((element) => readLiteral(element, constants));
     }
     if (ts.isObjectLiteralExpression(value)) {
         const result: { [key: string]: Literal } = {};
@@ -103,7 +122,7 @@ function readLiteral(expression: ts.Expression): Literal {
             if (!ts.isPropertyAssignment(property)) {
                 throw new Error(`Unsupported case property: ${property.getText()}`);
             }
-            result[propertyName(property.name)] = readLiteral(property.initializer);
+            result[propertyName(property.name)] = readLiteral(property.initializer, constants);
         }
         return result;
     }
@@ -174,7 +193,7 @@ function parseCases(source: string): ParsedCase[] {
         throw new Error('No literal defineCases array found');
     }
     return directArray.elements.map((element) => {
-        const value = readLiteral(element);
+        const value = readLiteral(element, variables);
         if (!value || typeof value !== 'object' || Array.isArray(value) || typeof value.id !== 'string') {
             throw new Error('Every case must be an object with a string id');
         }
@@ -269,9 +288,10 @@ export function resolveBase(explicitBase: string | undefined, environment: NodeJ
  */
 export function formatChangelogFailure(ids: readonly string[]): string {
     return [
-        'Existing case expectations changed without a CHANGELOG diff:',
+        'Changed without a CHANGELOG diff:',
         ...ids.map((id) => `- ${id}`),
         'Update packages/agtree/CHANGELOG.md in the same PR.',
+        'If the behavior of the package stays the same, name the changes in the PR description instead.',
     ].join('\n');
 }
 
@@ -327,13 +347,29 @@ function readWorkingTreeCase(cwd: string, relativePath: string): string {
 }
 
 /**
+ * Compares the code of two versions of a file, without comments.
+ *
+ * @param baseSource Code at the merge base.
+ * @param currentSource Code in the working tree.
+ *
+ * @returns Whether the code is the same.
+ */
+export function isSameCode(baseSource: string, currentSource: string): boolean {
+    const [base, current] = [baseSource, currentSource].map((source) => (
+        ts.createPrinter({ removeComments: true })
+            .printFile(ts.createSourceFile('helpers.ts', source, ts.ScriptTarget.Latest))
+    ));
+    return base === current;
+}
+
+/**
  * Finds existing case expectation changes between the merge base and the
  * working tree, so uncommitted edits are checked too.
  *
  * @param cwd Repository directory.
  * @param mergeBase Merge-base commit.
  *
- * @returns Changed or removed case ids.
+ * @returns Changed or removed case ids, and the path of the helper file if its code changed.
  */
 function changedExpectations(cwd: string, mergeBase: string): string[] {
     const output = git(cwd, [
@@ -343,10 +379,19 @@ function changedExpectations(cwd: string, mergeBase: string): string[] {
         '--',
         'packages/agtree/test/cases',
     ]);
+    const changedHelpers: string[] = [];
     const baseCases: ParsedCase[] = [];
     const currentCases: ParsedCase[] = [];
     for (const line of output.split('\n').filter(Boolean)) {
         const [status, oldPath, newPath] = line.split('\t');
+        if (oldPath === HELPER_FILE && status !== 'A') {
+            const file = path.join(cwd, HELPER_FILE);
+            // A deleted or moved file has no code here
+            const source = existsSync(file) ? readFileSync(file, 'utf8') : '';
+            if (!isSameCode(git(cwd, ['show', `${mergeBase}:${oldPath}`]), source)) {
+                changedHelpers.push(oldPath);
+            }
+        }
         if (!oldPath.endsWith('.cases.ts') && !newPath?.endsWith('.cases.ts')) {
             continue;
         }
@@ -359,7 +404,7 @@ function changedExpectations(cwd: string, mergeBase: string): string[] {
         baseCases.push(...parseCases(baseSource));
         currentCases.push(...parseCases(currentSource));
     }
-    return compareParsedCases(baseCases, currentCases);
+    return [...changedHelpers, ...compareParsedCases(baseCases, currentCases)];
 }
 
 /**
@@ -368,20 +413,33 @@ function changedExpectations(cwd: string, mergeBase: string): string[] {
  * @param args CLI arguments after the script name.
  *
  * @returns Explicit base, if supplied.
+ *
+ * @throws If `--base` has no value.
  */
-function parseBaseArgument(args: readonly string[]): string | undefined {
-    const separate = args.indexOf('--base');
-    if (separate >= 0) {
-        return args[separate + 1];
+export function parseBaseArgument(args: readonly string[]): string | undefined {
+    const index = args.findIndex((arg) => arg === '--base' || arg.startsWith('--base='));
+    if (index < 0) {
+        return undefined;
     }
-    return args.find((arg) => arg.startsWith('--base='))?.slice('--base='.length);
+    const base = args[index] === '--base' ? args[index + 1] : args[index].slice('--base='.length);
+    if (!base || base.startsWith('-')) {
+        throw new Error('`--base` needs a Git reference: `--base <ref>`.');
+    }
+    return base;
 }
 
 /**
  * Runs the PR-only guard.
  */
 function main(): void {
-    const base = resolveBase(parseBaseArgument(process.argv.slice(2)), process.env);
+    let base: string;
+    try {
+        base = resolveBase(parseBaseArgument(process.argv.slice(2)), process.env);
+    } catch (error) {
+        console.error((error as Error).message);
+        process.exitCode = 1;
+        return;
+    }
     const cwd = git(process.cwd(), ['rev-parse', '--show-toplevel']);
     let mergeBase: string;
     try {
@@ -400,8 +458,8 @@ function main(): void {
     }
     console.log(`Changelog guard passed against ${mergeBase} (${base}).`);
     console.log(changed.length === 0
-        ? 'No existing case expectation changes.'
-        : `${changed.length} changed cases have a CHANGELOG diff.`);
+        ? 'No case expectation and no helper of the cases changed.'
+        : `Changed with a CHANGELOG diff: ${changed.join(', ')}.`);
 }
 
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
