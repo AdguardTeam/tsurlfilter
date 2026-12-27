@@ -600,6 +600,9 @@ export class ContractModel {
      * @throws If the schema cannot describe the type.
      */
     private describePresent(present: readonly ts.Type[]): SchemaField {
+        if (present.length === 0) {
+            throw new Error('has no type besides null');
+        }
         const all = (flag: ts.TypeFlags): boolean => present.every(({ flags }) => (flags & flag) !== 0);
         if (all(ts.TypeFlags.String)) {
             return { kind: FieldKind.String };

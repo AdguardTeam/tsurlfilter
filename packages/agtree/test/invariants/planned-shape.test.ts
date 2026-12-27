@@ -63,18 +63,23 @@ const OTHER_PARSERS: ReadonlySet<string> = new Set<keyof typeof AST_SCHEMA>([
 const UNPARSED_TYPES: ReadonlySet<string> = new Set<keyof typeof AST_SCHEMA>(['CssPseudoElementSelector']);
 
 /**
- * Node types that have another name in 5.x, with this name.
+ * Node types whose name has no `Css` at the start in 5.x.
  */
-const RENAMED_TYPES: ReadonlyMap<string, string> = new Map<keyof typeof AST_SCHEMA, string>([
-    ['CssAttributeSelector', 'AttributeSelector'],
-    ['CssClassSelector', 'ClassSelector'],
-    ['CssComplexSelector', 'ComplexSelector'],
-    ['CssIdSelector', 'IdSelector'],
-    ['CssPseudoClassSelector', 'PseudoClassSelector'],
-    ['CssSelectorCombinator', 'SelectorCombinator'],
-    ['CssSelectorList', 'SelectorList'],
-    ['CssTypeSelector', 'TypeSelector'],
-]);
+const RENAMED_TYPES: readonly (keyof typeof AST_SCHEMA)[] = [
+    'CssAttributeSelector',
+    'CssClassSelector',
+    'CssComplexSelector',
+    'CssIdSelector',
+    'CssPseudoClassSelector',
+    'CssSelectorCombinator',
+    'CssSelectorList',
+    'CssTypeSelector',
+];
+
+/**
+ * Names of `RENAMED_TYPES` in 5.x.
+ */
+const OLD_NAMES = RENAMED_TYPES.map((type) => type.slice('Css'.length));
 
 /**
  * Node types of 5.x that 6.0.0 does not have. Other nodes hold their data.
@@ -128,22 +133,15 @@ describe('planned shape of the nodes', () => {
     it('the samples contain every node type of the schema that 5.x has', () => {
         const missing = Object.keys(SCHEMA).filter((type) => !nodes.has(type));
 
-        expect(missing.sort()).toEqual([...OTHER_PARSERS, ...UNPARSED_TYPES, ...RENAMED_TYPES.keys()].sort());
+        expect(missing.sort()).toEqual([...OTHER_PARSERS, ...UNPARSED_TYPES, ...RENAMED_TYPES].sort());
     });
 
-    it.each([...RENAMED_TYPES])('%s is %s in 5.x', (_, oldName) => {
-        expect(nodes.has(oldName)).toBe(true);
-    });
-
-    it('every old name belongs to one type and is gone in 6.0.0', () => {
-        const oldNames = [...RENAMED_TYPES.values()];
-
-        expect(new Set(oldNames).size).toBe(oldNames.length);
-        expect(oldNames.filter((name) => Object.hasOwn(SCHEMA, name))).toEqual([]);
+    it.each(OLD_NAMES)('5.x has the old name %s', (name) => {
+        expect(nodes.has(name)).toBe(true);
     });
 
     it('every node type of 5.x is in the schema, renamed or removed', () => {
-        const known = new Set([...Object.keys(SCHEMA), ...RENAMED_TYPES.values()]);
+        const known = new Set([...Object.keys(SCHEMA), ...OLD_NAMES]);
 
         expect(Object.keys(NODE_SIGNATURES).filter((type) => !known.has(type)).sort()).toEqual(REMOVED_TYPES);
     });

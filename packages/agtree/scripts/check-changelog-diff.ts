@@ -288,7 +288,7 @@ export function resolveBase(explicitBase: string | undefined, environment: NodeJ
  */
 export function formatChangelogFailure(ids: readonly string[]): string {
     return [
-        'Existing case expectations changed without a CHANGELOG diff:',
+        'Changed without a CHANGELOG diff:',
         ...ids.map((id) => `- ${id}`),
         'Update packages/agtree/CHANGELOG.md in the same PR.',
         'If the behavior of the package stays the same, name the changes in the PR description instead.',
@@ -458,8 +458,8 @@ function main(): void {
     }
     console.log(`Changelog guard passed against ${mergeBase} (${base}).`);
     console.log(changed.length === 0
-        ? 'No existing case expectation changes.'
-        : `${changed.length} changed expectations have a CHANGELOG diff.`);
+        ? 'No case expectation and no helper of the cases changed.'
+        : `Changed with a CHANGELOG diff: ${changed.join(', ')}.`);
 }
 
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {

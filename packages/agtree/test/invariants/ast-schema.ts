@@ -22,7 +22,8 @@ interface SchemaNodeType extends ContractNodeType {
  * Result of `typeof` for each field of an object without nodes.
  */
 type FieldTypes<T> = {
-    readonly [K in keyof T]: T[K] extends string ? 'string' : T[K] extends number ? 'number' : 'boolean';
+    readonly [K in keyof T]:
+    T[K] extends string ? 'string' : T[K] extends number ? 'number' : T[K] extends boolean ? 'boolean' : never;
 };
 
 /**

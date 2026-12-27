@@ -113,6 +113,9 @@ describe('fields of the contract', () => {
     it.each([
         'field: string | number;',
         "field: 'a' | 1;",
+        'field: 1;',
+        'field: null;',
+        'field: string | undefined;',
         'field: true;',
         'field: Value | string;',
         'field: { a: string };',

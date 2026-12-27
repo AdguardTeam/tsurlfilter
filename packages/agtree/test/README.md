@@ -613,15 +613,16 @@ edits are checked too. It is a local, PR-only command; nothing in CI runs it
 and it does not run in the Docker test stage.
 
 Added cases are exempt. Removed cases and changed existing expectations need
-a `packages/agtree/CHANGELOG.md` diff. So does a change of
-`test/cases/dialects/_sets.ts`, whose functions create expectations.
+a `packages/agtree/CHANGELOG.md` diff. So does a change of the code of an
+existing `test/cases/dialects/_sets.ts`, whose functions create expectations.
 Metadata-only changes to `known`, `refs`, and `origin` are exempt.
 
 There is one exception. Do not add a changelog entry if the behavior of the
-package stays the same:
+package stays the same. For example:
 
-- only a wrong expectation is corrected, or
-- `_sets.ts` changes, but no expectation, for example with a new helper.
+- only a wrong expectation is corrected,
+- a duplicate case is removed, or
+- `_sets.ts` gets a new helper and no expectation changes.
 
 The guard still fails and lists the changes. Name them in the PR description,
 with the reason.

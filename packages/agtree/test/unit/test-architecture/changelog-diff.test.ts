@@ -335,6 +335,11 @@ export default defineCases('network/basic', cases);
     it.each([
         ['reports changed code of', (cwd: string) => writeFixture(cwd, HELPER_FILE, 'export const SETS = [1];\n'), 1],
         ['ignores a new comment in', (cwd: string) => writeFixture(cwd, HELPER_FILE, `// a\n${HELPER_SOURCE}`), 0],
+        ['accepts, with a changelog entry, changed code of', (cwd: string) => {
+            writeFixture(cwd, HELPER_FILE, 'export const SETS = [1];\n');
+            writeFixture(cwd, 'packages/agtree/CHANGELOG.md', '- Entry.\n');
+            fixtureGit(cwd, ['add', '.']);
+        }, 0],
         ['reports a deleted', (cwd: string) => fixtureGit(cwd, ['rm', '--quiet', HELPER_FILE]), 1],
         ['reports a moved', (cwd: string) => fixtureGit(cwd, ['mv', HELPER_FILE, `${HELPER_FILE}.moved.ts`]), 1],
         ['ignores an added', (cwd: string) => {
