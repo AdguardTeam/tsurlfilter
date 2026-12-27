@@ -129,6 +129,7 @@ export const ROOT_SLICES: Readonly<Partial<Record<ContractEntry, readonly string
         'LogicalExpressionUtils',
         'NATIVE_CSS_PSEUDO_CLASSES',
         'PositionProvider',
+        'QuoteType',
         'QuoteUtils',
         'RegExpUtils',
         'SPECIAL_PSEUDO_CLASS_NAMES',

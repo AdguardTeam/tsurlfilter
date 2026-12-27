@@ -642,6 +642,7 @@ export interface HostRule extends RuleBase {
     /** `null` for a hostname without an address. */
     ip: Value | null;
     hostnames: HostnameList;
+    /** The text after the `#`, without the whitespace at both ends. */
     comment: Value | null;
 }
 
@@ -1486,13 +1487,14 @@ export interface GenerateFilterListOptions {
 /**
  * Writes a rule in the dialect of its `syntax`.
  *
- * For a rule that was parsed and not changed, the result is the trimmed text of network rules, host rules,
- * {@link CommentRule}, JavaScript rules and cosmetic rules with unparsed CSS. There are two exceptions:
- * - Whitespace at the ends of a CSS part can change.
+ * For a rule that was parsed and not changed, the result is the trimmed text of network rules and {@link CommentRule}.
+ * JavaScript rules and cosmetic rules with unparsed CSS keep their text too, with two exceptions:
+ * - Whitespace can change after the `]` of `[$…]`, after the separator, and at the ends of a CSS part or of the
+ *   argument of an operator of uBlock Origin.
  * - Nested `:not(…)` around an operator of uBlock Origin are reduced to one or none.
  *
- * In all other rules, whitespace between items can change: scriptlet calls, hints, directives, agents, metadata and
- * parsed CSS. In parsed CSS, the spelling of `!important` can change too.
+ * In all other rules, whitespace between items can change: host rules, scriptlet calls, hints, directives, agents,
+ * metadata and parsed CSS. In parsed CSS, the spelling of `!important` can change too.
  */
 export function generateRule(node: DeepReadonly<AnyRule>): string;
 
@@ -1554,7 +1556,7 @@ export type RuleProblemSeverity = typeof RuleProblemSeverity[keyof typeof RulePr
 export const RuleProblemCode: {
     readonly SyntaxNotSupported: 'SyntaxNotSupported';
     /**
-     * Kind `ScriptletName`: no product knows the name, or it is empty in a blocking rule. The exceptions
+     * Kind `ScriptletName`: no product knows the name, or it is empty in a blocking rule. The exceptions `#@#+js()`,
      * `#@%#//scriptlet()` and `#@%#//scriptlet('')` need no name.
      */
     readonly UnknownScriptlet: 'UnknownScriptlet';
