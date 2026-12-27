@@ -731,8 +731,8 @@ export interface CssInjectionRuleBody extends Node {
 export interface ScriptletInjectionRuleBody extends Node {
     type: 'ScriptletInjectionRuleBody';
     /**
-     * The calls. The first parameter of a call is the name. `##+js()`, `#@#+js()` and `#@%#//scriptlet()` have no call,
-     * and `#@%#//scriptlet('')` has one with an empty name.
+     * The calls. The first parameter of a call is the name. `+js()` and `script:inject()` in any rule, and
+     * `//scriptlet()` in an exception, have no call. `#@%#//scriptlet('')` has one with an empty name.
      */
     children: ParameterList[];
     /** `true` only for `script:inject(…)`, the old spelling of `+js(…)`. */
@@ -1392,10 +1392,10 @@ export function parseCommentRule(source: string, options?: CommentRuleOptions): 
 // - Operators of uBlock Origin: no function reads them, and the range of a selector list or of a scriptlet body
 //   contains them.
 // - The empty modifier list of a cosmetic rule: `parseModifierList` throws `EmptyModifier`.
-// - The body of an HTML filtering rule can have a doubled quote in an attribute value, and unbalanced brackets in its
-//   last raw argument. `parseCssSelectorList` refuses both.
-// - The rules `##+js()`, `#@#+js()` and `#@%#//scriptlet()` have no scriptlet call. `parseScriptletCall` throws
-//   `EmptyScriptletCall` for their bodies.
+// - The body of an AdGuard HTML filtering rule can have a doubled quote in an attribute value, and unbalanced
+//   parentheses in its last raw argument. `parseCssSelectorList` refuses both.
+// - `+js()` and `script:inject()` in any rule, and `//scriptlet()` in an exception, have no scriptlet call.
+//   `parseScriptletCall` throws `EmptyScriptletCall` for these bodies.
 // - A rule keeps a list value as `Raw` without a check. So `$domain=a.com||b.com` is a valid rule for the parser, but
 //   `parseDomainList` throws `EmptyListItem`, and `validateModifier` and `validateRule` give `InvalidValue`.
 //
@@ -1556,8 +1556,8 @@ export type RuleProblemSeverity = typeof RuleProblemSeverity[keyof typeof RulePr
 export const RuleProblemCode: {
     readonly SyntaxNotSupported: 'SyntaxNotSupported';
     /**
-     * Kind `ScriptletName`: no product knows the name, or it is empty in a blocking rule. The exceptions `#@#+js()`,
-     * `#@%#//scriptlet()` and `#@%#//scriptlet('')` need no name.
+     * Kind `ScriptletName`: no product knows the name, or a blocking rule has none. An exception needs no name, for
+     * example `#@#+js()`, `#@%#//scriptlet()` and `#@%#//scriptlet('')`.
      */
     readonly UnknownScriptlet: 'UnknownScriptlet';
     /** Kind `ScriptletName`: only other products know the name. */
@@ -1752,7 +1752,8 @@ export function walk<C = undefined>(
     options: WalkOptions<DeepReadonly<AnyNode>, C>,
 ): void;
 
-/** First node for which the test is true. */
+/** First node for which the test is true. A test that is a type guard selects the type of the result. */
+export function find<N extends AnyNode>(root: AnyNode, test: (node: AnyNode) => node is N): N | undefined;
 export function find<N extends DeepReadonly<AnyNode>>(
     root: DeepReadonly<AnyNode>,
     test: (node: DeepReadonly<AnyNode>) => node is N,
@@ -1763,7 +1764,8 @@ export function find(
     test: WalkPredicate<DeepReadonly<AnyNode>>,
 ): DeepReadonly<AnyNode> | undefined;
 
-/** Last node for which the test is true. */
+/** Last node for which the test is true, with the types of {@link find}. */
+export function findLast<N extends AnyNode>(root: AnyNode, test: (node: AnyNode) => node is N): N | undefined;
 export function findLast<N extends DeepReadonly<AnyNode>>(
     root: DeepReadonly<AnyNode>,
     test: (node: DeepReadonly<AnyNode>) => node is N,
@@ -1774,7 +1776,8 @@ export function findLast(
     test: WalkPredicate<DeepReadonly<AnyNode>>,
 ): DeepReadonly<AnyNode> | undefined;
 
-/** All nodes for which the test is true, in walk order. */
+/** All nodes for which the test is true, in walk order, with the types of {@link find}. */
+export function findAll<N extends AnyNode>(root: AnyNode, test: (node: AnyNode) => node is N): N[];
 export function findAll<N extends DeepReadonly<AnyNode>>(
     root: DeepReadonly<AnyNode>,
     test: (node: DeepReadonly<AnyNode>) => node is N,
