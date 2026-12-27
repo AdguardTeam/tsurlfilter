@@ -601,8 +601,8 @@ export const GUARANTEES = {
     },
     'fragment.equivalence.materialize': {
         text: 'A specialized parser on the range of a Raw gives the node of its kind, except for selector lists of '
-            + 'rules with operators of uBlock Origin, unbalanced brackets in the last raw argument of an HTML rule, '
-            + 'and wrong list values',
+            + 'rules with operators of uBlock Origin, a doubled quote or unbalanced parentheses in an AdGuard HTML '
+            + 'rule, a scriptlet rule without a call, and wrong list values',
         file: 'test/equivalence/fragments.test.ts',
         state: GuaranteeState.Planned,
     },
