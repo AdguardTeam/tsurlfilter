@@ -318,7 +318,8 @@ export const BUNDLE_SCENARIOS: readonly BundleScenario[] = [
         forbidden: [],
     },
     {
-        // Only the value sets of the root entry, which must be plain objects.
+        // The bundle imports the value sets and does not use them, so a bundler has to remove them. Only plain objects
+        // can be removed. The values alone are larger than the limit.
         name: 'value-sets',
         imports: { [ContractEntry.Root]: ['AdblockSyntax', 'NodeType', 'RuleKind'] },
         budget: fixed([0.1, null], [0.25, null]),

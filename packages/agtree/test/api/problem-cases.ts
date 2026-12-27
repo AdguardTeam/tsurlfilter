@@ -1,37 +1,45 @@
 /**
- * @file What the problems of a whole rule in the validator of 5.x become in 6.0.0, with examples.
+ * @file What the problems of a rule in the validator of 5.x become in 6.0.0, with examples.
  */
 
-import type { RuleProblem, RuleProblemKind } from '../../contract';
+import type { RuleProblem } from '../../contract';
 import { RULE_VALIDATION_MESSAGE, VALIDATION_ERROR_PREFIX } from '../../src/validator/constants';
 import { ValidationPlatform, ValidationVerdict } from '../cases/_schema';
 
-const { AdgExtChrome, AdgOsWindows, UboExtChrome } = ValidationPlatform;
+const {
+    AbpExtChrome,
+    AdgCbSafari,
+    AdgExtChrome,
+    AdgExtChromeMv3,
+    AdgExtFirefox,
+    AdgOsWindows,
+    UboExtChrome,
+} = ValidationPlatform;
 
 /**
- * Names of the problems that need the whole rule.
+ * Messages of the validator of 5.x by name. `%s` stands for a product, and a name or a value can follow the text.
  */
-type RuleMessage = keyof typeof RULE_VALIDATION_MESSAGE;
+const MESSAGES = { ...VALIDATION_ERROR_PREFIX, ...RULE_VALIDATION_MESSAGE } as const;
+
+/**
+ * Name of a message.
+ */
+type MessageName = keyof typeof MESSAGES;
+
+/**
+ * Pairs of kind and code that a type of problem allows.
+ */
+type NameOf<T extends RuleProblem> = T extends RuleProblem ? { kind: T['kind']; code: T['code'] } : never;
 
 /**
  * Kind and code of a problem in 6.0.0.
  */
-export interface ProblemName {
-    /**
-     * Kind of the problem.
-     */
-    kind: RuleProblemKind;
-
-    /**
-     * Code from the catalogue that `RuleProblem.code` names for the kind.
-     */
-    code: RuleProblem['code'];
-}
+export type ProblemName = NameOf<RuleProblem>;
 
 /**
- * A rule with exactly one problem.
+ * A rule with exactly one problem that the validator of 5.x does not report.
  */
-export interface ProblemCase extends ProblemName {
+export type NewProblemCase = ProblemName & {
     /**
      * Text of the rule.
      */
@@ -43,20 +51,58 @@ export interface ProblemCase extends ProblemName {
     product: ValidationPlatform;
 
     /**
-     * Start of the message of 5.x.
-     */
-    message: string;
-
-    /**
      * Value of `RuleProblemSeverity`.
      */
     severity: ValidationVerdict;
+};
+
+/**
+ * A rule with exactly one problem.
+ */
+export type ProblemCase = NewProblemCase & {
+    /**
+     * Message of 5.x, without the names and values in it.
+     */
+    message: string;
+};
+
+/**
+ * Messages of `scriptletsCompatibilityTable.validate()` in 5.x about a call. Two more messages stand for a broken
+ * compatibility table, which is no problem of the rule: `SCRIPTLET_INVALID_PARAMETER_PATTERN` and
+ * `SCRIPTLET_INVALID_TOKEN_VALUE_FORMAT`.
+ */
+export enum ScriptletMessage {
+    InvalidParameter = 'SCRIPTLET_INVALID_PARAMETER',
+    InvalidTokenPair = 'SCRIPTLET_INVALID_TOKEN_PAIR',
+    InvalidTokenValue = 'SCRIPTLET_INVALID_TOKEN_VALUE',
+    MissingRequiredParameters = 'SCRIPTLET_MISSING_REQUIRED_PARAMETERS',
+    NameMissing = 'SCRIPTLET_NAME_MISSING',
+    NotFound = 'SCRIPTLET_NOT_FOUND',
+    NotSupported = 'SCRIPTLET_NOT_SUPPORTED',
+    TooFewParameters = 'SCRIPTLET_TOO_FEW_PARAMETERS',
+    TooManyParameters = 'SCRIPTLET_TOO_MANY_PARAMETERS',
+    UnknownToken = 'SCRIPTLET_UNKNOWN_TOKEN',
 }
 
 /**
- * A rule with exactly one problem that the validator of 5.x does not report.
+ * A scriptlet call with exactly one problem.
  */
-export type NewProblemCase = Omit<ProblemCase, 'message'>;
+export type ScriptletProblemCase = ProblemName & {
+    /**
+     * Rule with the call.
+     */
+    rule: string;
+
+    /**
+     * Product, `null` for all products together. That is possible only in 5.x.
+     */
+    product: ValidationPlatform | null;
+
+    /**
+     * Message of 5.x.
+     */
+    message: ScriptletMessage;
+};
 
 /**
  * An HTML filtering rule with a condition, and a product.
@@ -64,76 +110,157 @@ export type NewProblemCase = Omit<ProblemCase, 'message'>;
 type ConditionCase = readonly [rule: string, product: ValidationPlatform];
 
 /**
- * What every problem of a whole rule in 5.x becomes.
+ * All names that the problems with one message get.
  */
-export const PROBLEM_NAMES: Readonly<Record<RuleMessage, ProblemName>> = {
-    CONTENT_BEFORE_CHILD: { kind: 'PseudoClass', code: 'MisplacedCondition' },
-    DENYALLOW_PATTERN: { kind: 'Pattern', code: 'PatternNotAllowed' },
-    DENYALLOW_WITHOUT_DOMAIN: { kind: 'Combination', code: 'MissingModifier' },
-    DOLLAR_SIGN_IN_PATTERN: { kind: 'Pattern', code: 'UnescapedDollarSign' },
-    HEADER_WITH_REQUEST_HEADER: { kind: 'ModifierValue', code: 'ForbiddenValue' },
-    INVALID_DOMAIN: { kind: 'Domain', code: 'InvalidDomain' },
-    INVALID_NETWORK_PATTERN: { kind: 'Pattern', code: 'PatternNotAllowed' },
-    INVALID_REMOVEPARAM_REGEXP: { kind: 'Modifier', code: 'InvalidValue' },
-    MATCH_CASE_WITHOUT_REGEXP: { kind: 'Pattern', code: 'PatternNotAllowed' },
-    MODIFIER_IN_PATTERN: { kind: 'Pattern', code: 'PossibleModifier' },
-    PATH_NOT_SEPARATED: { kind: 'Domain', code: 'PathNotSeparated' },
-    PATTERN_WHITESPACE: { kind: 'Pattern', code: 'WhitespaceInPattern' },
-    READ_AS_REGEXP: { kind: 'Pattern', code: 'ReadAsRegex' },
-    REPEATED_MODIFIER: { kind: 'Combination', code: 'Duplicate' },
-    SCRIPTLET_SUFFIX_NOT_APPLIED: { kind: 'PseudoClass', code: 'SuffixIgnored' },
-    UNKNOWN_SCRIPTLET: { kind: 'ScriptletName', code: 'UnknownScriptlet' },
+type ProblemNames = readonly [ProblemName, ...ProblemName[]];
+
+const INVALID_VALUE: ProblemName = { kind: 'Modifier', code: 'InvalidValue' };
+const UNKNOWN_SCRIPTLET: ProblemName = { kind: 'ScriptletName', code: 'UnknownScriptlet' };
+const UNSUPPORTED_SCRIPTLET: ProblemName = { kind: 'ScriptletName', code: 'ScriptletNotSupported' };
+const ONLY_WITH: ProblemName = { kind: 'Combination', code: 'OnlyWith' };
+
+/**
+ * What every problem of a rule in 5.x becomes. Where a message has two names, 6.0.0 distinguishes the reasons.
+ *
+ * A value that is wrong for the modifier alone is `InvalidValue`. `ForbiddenValue` depends on the rest of the rule, or
+ * on the version of the browser, so `validateModifier()` cannot give it.
+ */
+export const PROBLEM_NAMES: Readonly<Record<MessageName, ProblemNames>> = {
+    BLOCK_ONLY: [{ kind: 'Modifier', code: 'BlockOnly' }],
+    CONFLICTS_WITH: [{ kind: 'Combination', code: 'Conflict' }, ONLY_WITH],
+    CONTENT_BEFORE_CHILD: [{ kind: 'PseudoClass', code: 'MisplacedCondition' }],
+    DENYALLOW_PATTERN: [{ kind: 'Pattern', code: 'PatternNotAllowed' }],
+    DENYALLOW_WITHOUT_DOMAIN: [{ kind: 'Combination', code: 'MissingModifier' }],
+    DOLLAR_SIGN: [{ kind: 'ModifierValue', code: 'UnescapedDollarSign' }],
+    DOLLAR_SIGN_IN_PATTERN: [{ kind: 'Pattern', code: 'UnescapedDollarSign' }],
+    EXCEPTION_ONLY: [{ kind: 'Modifier', code: 'ExceptionOnly' }],
+    FORBIDDEN_CSP_DIRECTIVE: [INVALID_VALUE],
+    HEADER_WITH_REQUEST_HEADER: [{ kind: 'ModifierValue', code: 'ForbiddenValue' }],
+    INVALID_CSP_DIRECTIVES: [INVALID_VALUE],
+    INVALID_DOMAIN: [{ kind: 'Domain', code: 'InvalidDomain' }],
+    INVALID_LIST_VALUES: [INVALID_VALUE],
+    INVALID_NETWORK_PATTERN: [{ kind: 'Pattern', code: 'PatternNotAllowed' }],
+    INVALID_NOOP: [{ kind: 'Modifier', code: 'Unknown' }],
+    INVALID_PERMISSION_DIRECTIVE: [INVALID_VALUE],
+    INVALID_PERMISSION_ORIGINS: [INVALID_VALUE],
+    INVALID_PERMISSION_ORIGIN_QUOTES: [INVALID_VALUE],
+    INVALID_REFERRER_POLICY_DIRECTIVE: [INVALID_VALUE],
+    INVALID_REMOVEPARAM_REGEXP: [INVALID_VALUE],
+    MANIFEST_V3_VALUES: [{ kind: 'ModifierValue', code: 'ForbiddenValue' }],
+    MATCH_CASE_WITHOUT_REGEXP: [{ kind: 'Pattern', code: 'PatternNotAllowed' }],
+    MIXED_NEGATIONS: [INVALID_VALUE],
+    MODIFIER_IN_PATTERN: [{ kind: 'Pattern', code: 'PossibleModifier' }],
+    NAME_CASE_SENSITIVE: [{ kind: 'ModifierName', code: 'ModifierNameCase' }],
+    NAME_NOT_LOWER_CASE: [{ kind: 'ModifierName', code: 'ModifierNameCase' }],
+    NOT_EXISTENT: [{ kind: 'Modifier', code: 'Unknown' }],
+    NOT_NEGATABLE_MODIFIER: [{ kind: 'Modifier', code: 'NotNegatable' }],
+    NOT_NEGATABLE_VALUE: [INVALID_VALUE],
+    NOT_SUPPORTED: [{ kind: 'Modifier', code: 'NotSupported' }],
+    NO_CSP_DIRECTIVE_QUOTE: [INVALID_VALUE],
+    NO_CSP_VALUE: [INVALID_VALUE],
+    NO_UNESCAPED_PERMISSION_COMMA: [INVALID_VALUE],
+    PATH_NOT_SEPARATED: [{ kind: 'Domain', code: 'PathNotSeparated' }],
+    PATTERN_WHITESPACE: [{ kind: 'Pattern', code: 'WhitespaceInPattern' }],
+    READ_AS_REGEXP: [{ kind: 'Pattern', code: 'ReadAsRegex' }],
+    REMOVED: [{ kind: 'Modifier', code: 'Removed' }],
+    REPEATED_MODIFIER: [{ kind: 'Combination', code: 'Duplicate' }],
+    SAFARI_DOMAIN_REGEXP: [{ kind: 'ModifierValue', code: 'ForbiddenValue' }],
+    SCRIPTLET_SUFFIX_NOT_APPLIED: [{ kind: 'PseudoClass', code: 'SuffixIgnored' }],
+    UNESCAPED_COMMA: [{ kind: 'ModifierValue', code: 'UnescapedComma' }],
+    UNKNOWN_SCRIPTLET: [UNKNOWN_SCRIPTLET, UNSUPPORTED_SCRIPTLET],
+    VALUE_FORBIDDEN: [{ kind: 'Modifier', code: 'ValueForbidden' }],
+    VALUE_INVALID: [INVALID_VALUE],
+    VALUE_REQUIRED: [{ kind: 'Modifier', code: 'ValueRequired' }],
 };
 
 /**
- * What every problem of a scriptlet call in 5.x becomes, by the message of `scriptletsCompatibilityTable.validate()`.
- * The value `null` stands for a broken compatibility table, which is no problem of the rule.
+ * What every problem of a scriptlet call in 5.x becomes.
  */
-export const SCRIPTLET_PROBLEM_NAMES: Readonly<Record<string, ProblemName | null>> = {
-    SCRIPTLET_INVALID_PARAMETER: { kind: 'ScriptletParameters', code: 'InvalidParameterValue' },
-    SCRIPTLET_INVALID_PARAMETER_PATTERN: null,
-    SCRIPTLET_INVALID_TOKEN_PAIR: { kind: 'ScriptletParameters', code: 'MissingParameter' },
-    SCRIPTLET_INVALID_TOKEN_VALUE: { kind: 'ScriptletParameters', code: 'InvalidParameterValue' },
-    SCRIPTLET_INVALID_TOKEN_VALUE_FORMAT: null,
-    SCRIPTLET_MISSING_REQUIRED_PARAMETERS: { kind: 'ScriptletParameters', code: 'MissingParameter' },
-    SCRIPTLET_NAME_MISSING: { kind: 'ScriptletName', code: 'UnknownScriptlet' },
-    SCRIPTLET_NOT_FOUND: { kind: 'ScriptletName', code: 'UnknownScriptlet' },
-    SCRIPTLET_NOT_SUPPORTED: { kind: 'ScriptletName', code: 'ScriptletNotSupported' },
-    SCRIPTLET_TOO_FEW_PARAMETERS: { kind: 'ScriptletParameters', code: 'MissingParameter' },
-    SCRIPTLET_TOO_MANY_PARAMETERS: { kind: 'ScriptletParameters', code: 'TooManyParameters' },
-    SCRIPTLET_UNKNOWN_TOKEN: { kind: 'ScriptletParameters', code: 'InvalidParameterValue' },
+export const SCRIPTLET_PROBLEM_NAMES: Readonly<Record<ScriptletMessage, ProblemNames>> = {
+    [ScriptletMessage.InvalidParameter]: [{ kind: 'ScriptletParameters', code: 'InvalidParameterValue' }],
+    [ScriptletMessage.InvalidTokenPair]: [{ kind: 'ScriptletParameters', code: 'MissingParameter' }],
+    [ScriptletMessage.InvalidTokenValue]: [{ kind: 'ScriptletParameters', code: 'InvalidParameterValue' }],
+    [ScriptletMessage.MissingRequiredParameters]: [{ kind: 'ScriptletParameters', code: 'MissingParameter' }],
+    [ScriptletMessage.NameMissing]: [UNKNOWN_SCRIPTLET],
+    [ScriptletMessage.NotFound]: [UNKNOWN_SCRIPTLET],
+    [ScriptletMessage.NotSupported]: [UNSUPPORTED_SCRIPTLET, UNKNOWN_SCRIPTLET],
+    [ScriptletMessage.TooFewParameters]: [{ kind: 'ScriptletParameters', code: 'MissingParameter' }],
+    [ScriptletMessage.TooManyParameters]: [{ kind: 'ScriptletParameters', code: 'TooManyParameters' }],
+    [ScriptletMessage.UnknownToken]: [{ kind: 'ScriptletParameters', code: 'InvalidParameterValue' }],
 };
 
 /**
- * Scriptlet calls for uBlock Origin with exactly one problem: the call and the message of 5.x.
+ * Messages that no rule gives today.
  */
-export const SCRIPTLET_PROBLEM_CASES: readonly (readonly [call: string, message: string])[] = [
-    ['+js(set-constant, foo)', 'SCRIPTLET_MISSING_REQUIRED_PARAMETERS'],
-    ['+js(set-constant, , true)', 'SCRIPTLET_MISSING_REQUIRED_PARAMETERS'],
-    ['+js(json-edit, foo, stackNeedle)', 'SCRIPTLET_INVALID_TOKEN_PAIR'],
-    ['+js(json-edit, foo, unknown, value)', 'SCRIPTLET_UNKNOWN_TOKEN'],
-    ['+js(json-prune, a, , , logstack, invalid)', 'SCRIPTLET_INVALID_TOKEN_VALUE'],
-    ['+js(nowebrtc, foo)', 'SCRIPTLET_TOO_MANY_PARAMETERS'],
+export const MESSAGES_WITHOUT_EXAMPLE: readonly string[] = [
+    // In a rule, the comma ends the value. Only a modifier that is no part of a rule can have it
+    MESSAGES.NO_UNESCAPED_PERMISSION_COMMA,
+    // The compatibility tables have a format for no parameter yet
+    ScriptletMessage.InvalidParameter,
 ];
 
 /**
- * Creates a case for a problem of a whole rule.
+ * Creates a case for a scriptlet call.
+ *
+ * @param rule Rule with the call.
+ * @param product Name of the product, `null` for all products together.
+ * @param message Message of 5.x.
+ * @param name Kind and code. Optional, by default the first ones of the message.
+ *
+ * @returns The case.
+ */
+function scriptletProblem(
+    rule: string,
+    product: ValidationPlatform | null,
+    message: ScriptletMessage,
+    name: ProblemName = SCRIPTLET_PROBLEM_NAMES[message][0],
+): ScriptletProblemCase {
+    return {
+        rule, product, message, ...name,
+    };
+}
+
+/**
+ * Scriptlet calls with exactly one problem.
+ */
+export const SCRIPTLET_PROBLEM_CASES: readonly ScriptletProblemCase[] = [
+    scriptletProblem('##+js(set-constant, foo)', UboExtChrome, ScriptletMessage.MissingRequiredParameters),
+    scriptletProblem('##+js(set-constant, , true)', UboExtChrome, ScriptletMessage.MissingRequiredParameters),
+    scriptletProblem('##+js(json-edit, foo, stackNeedle)', UboExtChrome, ScriptletMessage.InvalidTokenPair),
+    scriptletProblem('##+js(json-edit, foo, unknown, value)', UboExtChrome, ScriptletMessage.UnknownToken),
+    scriptletProblem(
+        '##+js(json-prune, a, , , logstack, invalid)',
+        UboExtChrome,
+        ScriptletMessage.InvalidTokenValue,
+    ),
+    scriptletProblem('##+js(nowebrtc, foo)', UboExtChrome, ScriptletMessage.TooManyParameters),
+    scriptletProblem('#$#abort-on-iframe-property-read', AbpExtChrome, ScriptletMessage.TooFewParameters),
+    scriptletProblem("#%#//scriptlet('')", AdgExtChrome, ScriptletMessage.NameMissing),
+    scriptletProblem('##+js(log-eval)', UboExtChrome, ScriptletMessage.NotSupported),
+    scriptletProblem('##+js(unknown)', UboExtChrome, ScriptletMessage.NotSupported, UNKNOWN_SCRIPTLET),
+    scriptletProblem('##+js(unknown)', null, ScriptletMessage.NotFound),
+];
+
+/**
+ * Creates a case for a problem of a rule.
  *
  * @param rule Text of the rule.
  * @param product Name of the product.
- * @param message Name of the problem in 5.x.
- * @param severity Weight of the problem.
+ * @param message Name of the message in 5.x.
+ * @param severity Weight of the problem. Optional, by default an error.
+ * @param name Kind and code. Optional, by default the first ones of the message.
  *
  * @returns The case.
  */
 function problem(
     rule: string,
     product: ValidationPlatform,
-    message: RuleMessage,
-    severity: ValidationVerdict,
+    message: MessageName,
+    severity = ValidationVerdict.Error,
+    name: ProblemName = PROBLEM_NAMES[message][0],
 ): ProblemCase {
     return {
-        rule, product, message: RULE_VALIDATION_MESSAGE[message], severity, ...PROBLEM_NAMES[message],
+        rule, product, message: MESSAGES[message], severity, ...name,
     };
 }
 
@@ -143,32 +270,97 @@ function problem(
 const DOMAIN_WITH_PATH = String.raw`/^example\.(org|com)(\/|$)/##.ad`;
 
 /**
- * Examples for the whole rule.
+ * Examples for all problems of a rule.
  */
 export const PROBLEM_CASES: readonly ProblemCase[] = [
-    problem('*$script,denyallow=example.com', UboExtChrome, 'DENYALLOW_WITHOUT_DOMAIN', ValidationVerdict.Error),
-
-    problem('example.com$$div:contains(ad) > span', AdgOsWindows, 'CONTENT_BEFORE_CHILD', ValidationVerdict.Error),
-    problem('example.com$$div[max-length="5"] > span', AdgOsWindows, 'CONTENT_BEFORE_CHILD', ValidationVerdict.Error),
-
-    // Only the browser extension accepts the domain, the others reject it
-    problem(DOMAIN_WITH_PATH, AdgExtChrome, 'PATH_NOT_SEPARATED', ValidationVerdict.Warning),
-    problem(DOMAIN_WITH_PATH, AdgOsWindows, 'INVALID_DOMAIN', ValidationVerdict.Error),
-    problem(DOMAIN_WITH_PATH, UboExtChrome, 'INVALID_DOMAIN', ValidationVerdict.Error),
-
-    problem('/ads$/$domain=/x$/,script', AdgOsWindows, 'DOLLAR_SIGN_IN_PATTERN', ValidationVerdict.Error),
-    problem('/ads$/$domain=/x$/,script', AdgExtChrome, 'DOLLAR_SIGN_IN_PATTERN', ValidationVerdict.Warning),
+    // The name, or the use of the modifier
+    problem('||example.com^$unknown', AdgExtChrome, 'NOT_EXISTENT'),
+    problem('||example.com^$_a', AdgExtChrome, 'INVALID_NOOP'),
+    problem('||example.com^$SCRIPT', AdgExtChrome, 'NAME_CASE_SENSITIVE'),
+    problem('||example.com^$SCRIPT', AdgOsWindows, 'NAME_NOT_LOWER_CASE', ValidationVerdict.Warning),
+    problem('||example.com^$app=a', AdgExtChrome, 'NOT_SUPPORTED'),
+    problem('||example.com^$object-subrequest', AdgExtChrome, 'REMOVED'),
+    problem('@@||example.com^$all', AdgExtChrome, 'BLOCK_ONLY'),
+    problem('||example.com^$elemhide', AdgExtChrome, 'EXCEPTION_ONLY'),
+    problem('||example.com^$~important', AdgExtChrome, 'NOT_NEGATABLE_MODIFIER'),
     {
-        rule: '||example.com^$cookie=a$.b,domain=/x$/',
-        product: AdgOsWindows,
-        message: VALIDATION_ERROR_PREFIX.DOLLAR_SIGN,
-        severity: ValidationVerdict.Error,
-        kind: 'ModifierValue',
-        code: 'UnescapedDollarSign',
+        rule: '||example.com^$mp4',
+        product: AdgExtChrome,
+        // The text is a part of the compatibility data
+        message: 'the support shall be removed in the future',
+        severity: ValidationVerdict.Warning,
+        kind: 'Modifier',
+        code: 'Deprecated',
     },
 
-    problem(String.raw`/ads/$domain=/example\.org$/`, AdgOsWindows, 'READ_AS_REGEXP', ValidationVerdict.Error),
+    // The value of a modifier
+    problem('||example.com^$domain', AdgExtChrome, 'VALUE_REQUIRED'),
+    problem('||example.com^$script=a', AdgExtChrome, 'VALUE_FORBIDDEN'),
+    problem('||example.com^$redirect=unknown', AdgExtChrome, 'VALUE_INVALID'),
+    problem('||example.com^$method=unknown', AdgExtChrome, 'INVALID_LIST_VALUES'),
+    problem('||example.com^$method=get|~post', AdgExtChrome, 'MIXED_NEGATIONS'),
+    problem('*$denyallow=~a.com,domain=b.com', AdgExtChrome, 'NOT_NEGATABLE_VALUE'),
+    problem('||example.com^$csp=unknown a', AdgExtChrome, 'INVALID_CSP_DIRECTIVES'),
+    problem('||example.com^$csp=report-uri /a', AdgExtChrome, 'FORBIDDEN_CSP_DIRECTIVE'),
+    problem("||example.com^$csp='default-src' a", AdgExtChrome, 'NO_CSP_DIRECTIVE_QUOTE'),
+    problem('||example.com^$csp=default-src', AbpExtChrome, 'NO_CSP_VALUE'),
+    problem('||example.com^$permissions=camera', AdgExtChrome, 'INVALID_PERMISSION_DIRECTIVE'),
+    problem('||example.com^$permissions=camera=("a")', AdgExtChrome, 'INVALID_PERMISSION_ORIGINS'),
+    problem('||example.com^$permissions=camera=(a)', AdgExtChrome, 'INVALID_PERMISSION_ORIGIN_QUOTES'),
+    problem('||example.com^$referrerpolicy=unknown', AdgOsWindows, 'INVALID_REFERRER_POLICY_DIRECTIVE'),
+    problem('||example.com^$removeparam=/[/', AdgExtChrome, 'INVALID_REMOVEPARAM_REGEXP'),
+    problem('||example.com^$replace=/a,b/c/', AdgOsWindows, 'UNESCAPED_COMMA'),
+    problem('||example.com^$replace=/a,b/c/', AdgExtFirefox, 'UNESCAPED_COMMA', ValidationVerdict.Warning),
+    problem('||example.com^$cookie=a$.b,domain=/x$/', AdgOsWindows, 'DOLLAR_SIGN'),
+    problem('||example.com^$domain=/a/', AdgExtChromeMv3, 'MANIFEST_V3_VALUES'),
+    problem('||example.com^$domain=/a/', AdgCbSafari, 'SAFARI_DOMAIN_REGEXP', ValidationVerdict.Warning),
+    problem('||example.com^$header=a,removeheader=request:x-id', AdgExtChrome, 'HEADER_WITH_REQUEST_HEADER'),
+
+    // Several modifiers
+    problem('||example.com^$cookie=a,script', AdgOsWindows, 'CONFLICTS_WITH'),
+    problem(
+        '||example.com^$permissions=camera=(),third-party',
+        AdgExtChrome,
+        'CONFLICTS_WITH',
+        ValidationVerdict.Error,
+        ONLY_WITH,
+    ),
+    problem('||example.com^$script,script', UboExtChrome, 'REPEATED_MODIFIER'),
+    problem('*$script,denyallow=example.com', UboExtChrome, 'DENYALLOW_WITHOUT_DOMAIN'),
+
+    // The pattern
+    problem('||example.com^$denyallow=a.com,domain=b.com', AdgOsWindows, 'DENYALLOW_PATTERN'),
+    problem('example.com^$network', AdgOsWindows, 'INVALID_NETWORK_PATTERN'),
+    problem('||example.com^$match-case', UboExtChrome, 'MATCH_CASE_WITHOUT_REGEXP'),
+    problem('||example.com/$script/a', AdgExtChrome, 'MODIFIER_IN_PATTERN', ValidationVerdict.Warning),
+    problem('||example.com/a b', AdgExtChrome, 'PATTERN_WHITESPACE', ValidationVerdict.Warning),
+    problem('/ads$/$domain=/x$/,script', AdgOsWindows, 'DOLLAR_SIGN_IN_PATTERN'),
+    problem('/ads$/$domain=/x$/,script', AdgExtChrome, 'DOLLAR_SIGN_IN_PATTERN', ValidationVerdict.Warning),
+    problem(String.raw`/ads/$domain=/example\.org$/`, AdgOsWindows, 'READ_AS_REGEXP'),
     problem(String.raw`/ads/$domain=/example\.org$/`, AdgExtChrome, 'READ_AS_REGEXP', ValidationVerdict.Warning),
+
+    // The domains. Only the browser extension accepts the domain with a path, the others reject it
+    problem(DOMAIN_WITH_PATH, AdgExtChrome, 'PATH_NOT_SEPARATED', ValidationVerdict.Warning),
+    problem(DOMAIN_WITH_PATH, AdgOsWindows, 'INVALID_DOMAIN'),
+    problem(DOMAIN_WITH_PATH, UboExtChrome, 'INVALID_DOMAIN'),
+
+    // The body
+    problem('example.com$$div:contains(ad) > span', AdgOsWindows, 'CONTENT_BEFORE_CHILD'),
+    problem('example.com$$div[max-length="5"] > span', AdgOsWindows, 'CONTENT_BEFORE_CHILD'),
+    problem('example.com##+js(unknown)', UboExtChrome, 'UNKNOWN_SCRIPTLET'),
+    problem(
+        'example.com##+js(log-eval)',
+        UboExtChrome,
+        'UNKNOWN_SCRIPTLET',
+        ValidationVerdict.Error,
+        UNSUPPORTED_SCRIPTLET,
+    ),
+    problem(
+        'example.com##+js(nowebrtc):matches-path(/a)',
+        UboExtChrome,
+        'SCRIPTLET_SUFFIX_NOT_APPLIED',
+        ValidationVerdict.Warning,
+    ),
 ];
 
 /**

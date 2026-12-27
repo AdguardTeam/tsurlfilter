@@ -45,10 +45,12 @@ describe('references to the guarantees', () => {
         ['no test of a planned guarantee', planned, [['test/a.test.ts', '']], 0],
         ['no test', tested, [['test/a.test.ts', '']], 1],
         ['a test in another file', tested, [['test/b.test.ts', reference]], 1],
-        ['two tests in one file', tested, [['test/a.test.ts', reference + reference]], 1],
+        ['two tests in one file', tested, [['test/a.test.ts', `${reference}\n    ${reference}`]], 1],
         ['tests in two files', tested, [['test/a.test.ts', reference], ['test/b.test.ts', reference]], 1],
         ['a test of a planned guarantee', planned, [['test/a.test.ts', reference]], 1],
-        ['an unknown id', planned, [['test/a.test.ts', "guaranteeTitle('a.c')"]], 1],
+        ['a test in a comment', tested, [['test/a.test.ts', `// ${reference}`]], 1],
+        ['a skipped test', tested, [['test/a.test.ts', reference.replace('it(', 'it.skip(')]], 1],
+        ['an unknown id', planned, [['test/a.test.ts', reference.replace('a.b', 'a.c')]], 1],
     ] as const)('checks %s', (_, row, files, problems) => {
         expect(ContractReferences.check({ 'a.b': row }, new Map(files))).toHaveLength(problems);
     });

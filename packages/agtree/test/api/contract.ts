@@ -1,5 +1,5 @@
 /**
- * @file Guarantees of the 6.0.0 API: one id, one sentence and one test for each.
+ * @file Guarantees of the 6.0.0 API: one id, one text and one test for each.
  *
  * A guarantee starts as `Planned`: `contract.test.ts` shows it as a todo. The change that implements it writes the test
  * in `file`, with `guaranteeTitle(id)` as its title, and sets the state to `Tested`. `contract.test.ts` checks that
@@ -177,7 +177,7 @@ export const GUARANTEES = {
         text: '#$# and #@$# with a CSS body give a CssInjectionRule with the syntax AdGuard in every set of '
             + 'dialects, also without AdGuard',
         file: 'test/equivalence/dialects.test.ts',
-        state: GuaranteeState.Tested,
+        state: GuaranteeState.Planned,
     },
     'dialects.damaged-css-body': {
         text: 'A body of #$# or #@$# that is neither CSS nor a snippet gives the same error in every set of dialects '
@@ -186,7 +186,7 @@ export const GUARANTEES = {
         state: GuaranteeState.Planned,
     },
     'dialects.scriptlet-marker': {
-        text: '+js without a parenthesis is no marker, so the rule is an ElementHidingRule without uBlock Origin',
+        text: 'Only +js( is a marker, so +js and +js (a) give an ElementHidingRule without uBlock Origin',
         file: 'test/equivalence/dialects.test.ts',
         state: GuaranteeState.Planned,
     },

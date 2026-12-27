@@ -17,6 +17,11 @@ const OPTIONS: CaseParseOptions = {
 
 const FIRST_LINE = '||a.com^\n';
 
+const RULES = Object.values(ERROR_CODES)
+    .flatMap(({ examples }) => examples)
+    .filter(([grammar, input]) => grammar === Grammar.Rule && !/[\r\n]/.test(input))
+    .map(([, input]) => input);
+
 /**
  * Range of a syntax error.
  */
@@ -53,6 +58,11 @@ function getRangeOfNode(rule: AnyRule): ErrorRange | null {
 }
 
 describe('errors of the rules in a list', () => {
+    // A check inside of `it.fails` below would have no effect
+    it('are compared for some rules', () => {
+        expect(RULES.filter((rule) => getRange(rule) !== null)).not.toHaveLength(0);
+    });
+
     it.fails('[v6-architecture] the range covers the problem, not the line — remove `fails` if this passes', () => {
         const list = parseList(`${FIRST_LINE}||example.com^$~`, OPTIONS, true);
 
@@ -60,11 +70,7 @@ describe('errors of the rules in a list', () => {
     });
 
     it.fails('[v6-architecture] the range is the one of the single rule — remove `fails` if this passes', () => {
-        const rules = Object.values(ERROR_CODES)
-            .flatMap(({ examples }) => examples)
-            .filter(([grammar, input]) => grammar === Grammar.Rule && !/[\r\n]/.test(input))
-            .map(([, input]) => input);
-        const invalid = rules.filter((rule) => getRange(rule) !== null);
+        const invalid = RULES.filter((rule) => getRange(rule) !== null);
         const list = parseList(FIRST_LINE + invalid.join('\n'), OPTIONS, true);
         let start = FIRST_LINE.length;
         const expected = invalid.map((rule) => {
@@ -73,7 +79,6 @@ describe('errors of the rules in a list', () => {
             return range;
         });
 
-        expect(invalid).not.toHaveLength(0);
         expect(list.children.slice(1).map(getRangeOfNode)).toEqual(expected);
     });
 

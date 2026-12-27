@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import { type AnyRule, CosmeticRuleType } from '../../src/nodes';
 import { SYNTAX_ADG } from '../../src/utils/syntax-flags';
-import { guaranteeTitle } from '../api/contract';
 import { fromAst } from '../cases/_facts';
 import { DialectConfiguration } from '../cases/_schema';
 import {
@@ -40,7 +39,8 @@ describe('dialects of an AdGuard list', () => {
 });
 
 describe('markers of CSS injection rules', () => {
-    it(guaranteeTitle('dialects.css-injection-marker'), () => {
+    // The guarantee `dialects.css-injection-marker` needs this without AdGuard too, which is no option today
+    it('give a rule with the syntax AdGuard, also without uBlock Origin and Adblock Plus', () => {
         const parser = createAstParser();
         const bodies = ['.ad { color: red; }', '@media (min-width: 750px) { .ad { color: red; } }'];
 

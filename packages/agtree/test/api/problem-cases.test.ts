@@ -1,104 +1,104 @@
-import { readFileSync } from 'node:fs';
-
 import { describe, expect, it } from 'vitest';
 
-import type { RuleProblemKind } from '../../contract';
 import { Platform } from '../../src/compatibility-tables/platform';
 import { scriptletsCompatibilityTable } from '../../src/compatibility-tables/scriptlets';
 import { ValidationContext } from '../../src/compatibility-tables/validators/types';
+import { CosmeticRuleType } from '../../src/nodes';
+import { RULE_VALIDATION_MESSAGE, VALIDATION_ERROR_PREFIX } from '../../src/validator/constants';
+import { type ValidationPlatform } from '../cases/_schema';
+import { parseAst } from '../helpers/parse';
 
-import { ContractEntry } from './contract-entries';
-import { ContractModel } from './contract-model';
 import {
     ACCEPTED_CONDITIONS,
+    MESSAGES_WITHOUT_EXAMPLE,
     NEW_PROBLEM_CASES,
     PROBLEM_CASES,
     PROBLEM_NAMES,
+    type ProblemName,
     SCRIPTLET_PROBLEM_CASES,
     SCRIPTLET_PROBLEM_NAMES,
 } from './problem-cases';
 import { validateText } from './validator-v5';
 
 /**
- * Codes that need an example in `PROBLEM_CASES`.
+ * Lists the pairs of a message and a name.
+ *
+ * @param entries Names by message.
+ *
+ * @returns Unique texts, in order.
  */
-const CODES_WITH_EXAMPLE = [
-    'MissingModifier',
-    'MisplacedCondition',
-    'PathNotSeparated',
-    'UnescapedDollarSign',
-    'ReadAsRegex',
-];
+function listPairs(entries: Iterable<readonly [message: string, names: readonly ProblemName[]]>): string[] {
+    const pairs = [...entries].flatMap(([message, names]) => (
+        names.map(({ kind, code }) => `${message}: ${kind} ${code}`)
+    ));
+    return [...new Set(pairs)].sort();
+}
+
+/**
+ * Validates a scriptlet call with the compatibility table of 5.x.
+ *
+ * @param rule Rule with the call.
+ * @param product Name of the product, `null` for all products together.
+ *
+ * @returns Names of the messages.
+ */
+function validateScriptlet(rule: string, product: ValidationPlatform | null): string[] {
+    const context = new ValidationContext();
+    const node = parseAst(rule);
+
+    if (node.type !== CosmeticRuleType.ScriptletInjectionRule) {
+        throw new Error(`${rule} is no scriptlet rule`);
+    }
+
+    scriptletsCompatibilityTable.validate(node.body, context, product ? Platform[product] : undefined);
+    return (context.issues ?? []).map(({ messageId }) => messageId);
+}
 
 describe('names of the problems of a rule', () => {
-    const model = ContractModel.load();
-    const getValues = (name: string) => [...model.getValueSet(ContractEntry.Root, name).values()];
+    it('has an example for every name of every message, and no others', () => {
+        const texts: Record<string, string> = { ...VALIDATION_ERROR_PREFIX, ...RULE_VALIDATION_MESSAGE };
+        const known = new Set(Object.values(texts));
+        const names = Object.entries(PROBLEM_NAMES).map(([message, value]) => [texts[message], value] as const);
 
-    it.each([
-        ...Object.values(PROBLEM_NAMES),
-        ...PROBLEM_CASES,
-        ...NEW_PROBLEM_CASES,
-    ])('$kind: $code is in the contract', ({ kind, code }) => {
-        const otherCatalogues: Partial<Record<RuleProblemKind, string[]>> = {
-            Combination: ['CombinationCheck', 'RuleProblemCode'],
-            Modifier: ['ModifierCheck'],
-        };
-        const catalogues = otherCatalogues[kind] ?? ['RuleProblemCode'];
-
-        expect(getValues('RuleProblemKind')).toContain(kind);
-        expect(catalogues.flatMap(getValues)).toContain(code);
+        expect(listPairs(PROBLEM_CASES
+            .filter(({ message }) => known.has(message))
+            .map((example) => [example.message, [example]]))).toEqual(
+            listPairs(names.filter(([message]) => !MESSAGES_WITHOUT_EXAMPLE.includes(message))),
+        );
     });
 
-    it('names every problem of a scriptlet call', () => {
-        const source = readFileSync(new URL('../../src/compatibility-tables/scriptlets.ts', import.meta.url), 'utf8');
-        const messages = new Set(source.match(/(?<=')SCRIPTLET_[A-Z_]+(?=')/g));
-
-        expect(Object.keys(SCRIPTLET_PROBLEM_NAMES).sort()).toEqual([...messages].sort());
-    });
-
-    it('gives every problem of a scriptlet call a kind and a code of the contract, except for a broken table', () => {
+    it('has an example for every name of every message about a scriptlet call, and no others', () => {
         const names = Object.entries(SCRIPTLET_PROBLEM_NAMES);
 
-        expect(names.filter(([, name]) => name === null).map(([message]) => message)).toEqual([
-            'SCRIPTLET_INVALID_PARAMETER_PATTERN',
-            'SCRIPTLET_INVALID_TOKEN_VALUE_FORMAT',
-        ]);
-        expect(getValues('RuleProblemKind')).toEqual(expect.arrayContaining(
-            names.flatMap(([, name]) => name?.kind ?? []),
-        ));
-        expect(getValues('RuleProblemCode')).toEqual(expect.arrayContaining(
-            names.flatMap(([, name]) => name?.code ?? []),
-        ));
+        expect(listPairs(SCRIPTLET_PROBLEM_CASES.map((example) => [example.message, [example]]))).toEqual(
+            listPairs(names.filter(([message]) => !MESSAGES_WITHOUT_EXAMPLE.includes(message))),
+        );
     });
 
-    it.each(SCRIPTLET_PROBLEM_CASES)('%s gives %s', (call, message) => {
-        const context = new ValidationContext();
-        scriptletsCompatibilityTable.validate(call, context, Platform.UboExtChrome);
-
-        expect((context.issues ?? []).map(({ messageId }) => messageId)).toEqual([message]);
-    });
-
-    it('has an example of every code that needs one', () => {
-        expect(PROBLEM_CASES.map(({ code }) => code)).toEqual(expect.arrayContaining(CODES_WITH_EXAMPLE));
-    });
-
-    it.fails.each(NEW_PROBLEM_CASES)('[v6-architecture] $product: $rule gives $code', ({
-        rule, product, severity,
-    }) => {
-        expect(validateText(rule, product).map((found) => found.severity)).toEqual([severity]);
+    it.each(SCRIPTLET_PROBLEM_CASES)('$product: $rule gives $message', ({ rule, product, message }) => {
+        expect(validateScriptlet(rule, product)).toEqual([message]);
     });
 
     it.each(ACCEPTED_CONDITIONS)('%s is no problem for %s', (rule, product) => {
         expect(validateText(rule, product)).toEqual([]);
     });
 
-    it.each(PROBLEM_CASES)('$product: $rule gives $code', ({
+    it.fails.each([
+        ...PROBLEM_CASES,
+        ...NEW_PROBLEM_CASES,
+    ])('[v6-architecture] $product: $rule gives $kind and $code — remove `fails` if this passes', ({
+        rule, product, severity, kind, code,
+    }) => {
+        expect(validateText(rule, product)).toEqual([expect.objectContaining({ severity, kind, code })]);
+    });
+
+    it.each(PROBLEM_CASES)('$product: $rule has the message of 5.x', ({
         rule, product, message, severity,
     }) => {
         const problems = validateText(rule, product);
 
         expect(problems).toHaveLength(1);
         expect(problems[0].severity).toBe(severity);
-        expect(problems[0].message.startsWith(message)).toBe(true);
+        expect(problems[0].message).toContain(message.replace('%s ', ''));
     });
 });

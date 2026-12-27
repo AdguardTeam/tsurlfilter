@@ -3,6 +3,7 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
 import { DialectConfiguration } from '../cases/_schema';
 import {
     ALL_BODIES,
@@ -17,8 +18,6 @@ import {
     parseSelectorFragment,
 } from '../helpers/parse';
 
-import { ContractEntry } from './contract-entries';
-import { ContractModel } from './contract-model';
 import {
     ERROR_CODES,
     Grammar,
@@ -64,6 +63,19 @@ function getError(parse: (input: string) => unknown, input: string): unknown {
 }
 
 /**
+ * Reads the message that an input gives.
+ *
+ * @param parse Parser of 5.x, or `null`.
+ * @param input Input to parse.
+ *
+ * @returns Message, or an empty text without an error or a parser.
+ */
+function getMessage(parse: ((input: string) => unknown) | null, input: string): string {
+    const error = parse && getError(parse, input);
+    return error instanceof Error ? error.message : '';
+}
+
+/**
  * Compares a message with a pattern of the catalog.
  *
  * @param message Message of an error.
@@ -77,21 +89,15 @@ function matchesPattern(message: string, pattern: string): boolean {
 }
 
 describe('catalog of error codes', () => {
-    it('has the codes of the contract', () => {
-        const codes = [...ContractModel.load().getValueSet(ContractEntry.Root, 'SyntaxErrorCode').values()];
-
-        expect(Object.keys(ERROR_CODES).sort()).toEqual(codes.sort());
-    });
-
     it('lists no message both with a code and as a limit or removed', () => {
         const coded = new Set(Object.values(ERROR_CODES).flatMap(({ messages }) => messages));
-        const others = [...LIMIT_MESSAGES, ...REMOVED_MESSAGES];
+        const others = [...LIMIT_MESSAGES.map(({ message }) => message), ...REMOVED_MESSAGES];
 
         expect(others.filter((message) => coded.has(message))).toEqual([]);
         expect(new Set(others).size).toBe(others.length);
     });
 
-    it('lists messages of 5.x', () => {
+    it('lists only messages of 5.x as removed', () => {
         const directory = path.join(import.meta.dirname, '../../src');
         const source = readdirSync(directory, { recursive: true, encoding: 'utf8' })
             .filter((file) => file.endsWith('.ts'))
@@ -100,22 +106,24 @@ describe('catalog of error codes', () => {
             // Joins the parts of a message, and removes escapes.
             .replace(/['"`]\s*\+\s*['"`]/g, '')
             .replaceAll('\\', '');
-        const messages = [
-            ...Object.values(ERROR_CODES).flatMap((row) => row.messages),
-            ...LIMIT_MESSAGES,
-            ...REMOVED_MESSAGES,
-        ];
         // A template literal has other text than the message between its fixed parts.
         const getLongestPart = (message: string): string => (
             message.split('…').reduce((longest, part) => (part.length > longest.length ? part : longest))
         );
 
-        expect(messages.filter((message) => !source.includes(getLongestPart(message)))).toEqual([]);
+        expect(REMOVED_MESSAGES.filter((message) => !source.includes(getLongestPart(message)))).toEqual([]);
     });
 });
 
 for (const [code, { examples, messages }] of Object.entries(ERROR_CODES)) {
     describe(`error code ${code}`, () => {
+        it('has an example of every message', () => {
+            const found = examples.map(([grammar, input]) => getMessage(PARSERS[grammar], input));
+            const missing = messages.filter((pattern) => !found.some((message) => matchesPattern(message, pattern)));
+
+            expect(missing).toEqual([]);
+        });
+
         for (const [grammar, input] of examples) {
             const title = `${grammar} ${JSON.stringify(input)}`;
             const parse = PARSERS[grammar];
@@ -139,3 +147,14 @@ for (const [code, { examples, messages }] of Object.entries(ERROR_CODES)) {
         }
     });
 }
+
+describe('messages about limits', () => {
+    it.each(LIMIT_MESSAGES)('$message is given by its example', ({ message, example: [grammar, input], grow }) => {
+        const parse = grow === false
+            ? (rule: string) => new RuleParserPipeline({ grow }).parse(rule)
+            : PARSERS[grammar];
+        const found = getMessage(parse, input);
+
+        expect(matchesPattern(found, message), found).toBe(true);
+    });
+});

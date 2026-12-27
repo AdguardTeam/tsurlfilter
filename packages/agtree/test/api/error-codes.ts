@@ -2,6 +2,8 @@
  * @file Codes of the planned syntax errors: which problems of today get which code, and inputs that have to give it.
  */
 
+import type { LimitName, SyntaxErrorCode } from '../../contract';
+
 /**
  * Function that parses an input. Today only test helpers exist for some of them.
  */
@@ -78,6 +80,11 @@ export enum Grammar {
 }
 
 /**
+ * An input and the function that parses it.
+ */
+type ErrorExample = readonly [grammar: Grammar, input: string];
+
+/**
  * One code of the catalog.
  */
 export interface ErrorCodeRow {
@@ -87,15 +94,40 @@ export interface ErrorCodeRow {
     messages: readonly string[];
 
     /**
-     * Inputs that have to give the code.
+     * Inputs that have to give the code. Every message has at least one that gives it today.
      */
-    examples: readonly (readonly [Grammar, string])[];
+    examples: readonly [ErrorExample, ...ErrorExample[]];
+}
+
+/**
+ * A message of 5.x about a limit.
+ */
+export interface LimitMessage {
+    /**
+     * Message, with `…` for a changing part.
+     */
+    message: string;
+
+    /**
+     * Limit that the `ParserLimitError` of 6.0.0 names.
+     */
+    limit: LimitName;
+
+    /**
+     * Input that gives the message today.
+     */
+    example: ErrorExample;
+
+    /**
+     * `false` if only a parser with the option `grow: false` gives the message.
+     */
+    grow?: false;
 }
 
 /**
  * Codes by name.
  */
-export const ERROR_CODES: Readonly<Record<string, ErrorCodeRow>> = {
+export const ERROR_CODES: Readonly<Record<SyntaxErrorCode, ErrorCodeRow>> = {
     UnexpectedText: {
         messages: [
             "Expected end of rule, but got '…'",
@@ -107,6 +139,7 @@ export const ERROR_CODES: Readonly<Record<string, ErrorCodeRow>> = {
         examples: [
             [Grammar.Modifier, 'script,image'],
             [Grammar.Rule, 'example.com##^responseheader(a) b'],
+            [Grammar.Rule, 'example.com#$?#.a { color: red } b'],
             [Grammar.Rule, '||example.com^$script,third-party.x'],
             [Grammar.Rule, '!+ PLATFORM(windows)x'],
             [Grammar.Rule, '!#safari_cb_affinity(general) x'],
@@ -129,9 +162,7 @@ export const ERROR_CODES: Readonly<Record<string, ErrorCodeRow>> = {
     DialectNotAccepted: {
         messages: [
             "Parsing uBO-specific rules is disabled, but the rule uses uBO HTML filtering syntax ('^')",
-            'Parsing uBO-specific rules is disabled, but the rule uses uBO modifier syntax',
             'ABP-specific rules are disabled by the parseAbpSpecificRules option',
-            'ABP snippet rules are disabled by parseAbpSpecificRules option',
             'uBO scriptlet rules are disabled by parseUboSpecificRules option',
         ],
         examples: [
@@ -194,6 +225,7 @@ export const ERROR_CODES: Readonly<Record<string, ErrorCodeRow>> = {
             [Grammar.Rule, 'example.com##.a:matches-path()'],
             [Grammar.Rule, 'example.com##+js(a):matches-path()'],
             [Grammar.SelectorList, '[a=]'],
+            [Grammar.SelectorList, '[a=/**/]'],
         ],
     },
     MissingDelimiter: {
@@ -208,6 +240,7 @@ export const ERROR_CODES: Readonly<Record<string, ErrorCodeRow>> = {
         ],
         examples: [
             [Grammar.DomainList, '/a'],
+            [Grammar.DomainList, '/a|b'],
         ],
     },
     InvalidFlags: {
@@ -270,7 +303,6 @@ export const ERROR_CODES: Readonly<Record<string, ErrorCodeRow>> = {
         messages: [
             '… has empty body',
             'Empty uBO HTML filtering rule body after ^',
-            'CSS injection body is empty',
             'Media query list is empty',
             'CSS injection declaration list is empty',
         ],
@@ -279,13 +311,13 @@ export const ERROR_CODES: Readonly<Record<string, ErrorCodeRow>> = {
             [Grammar.Rule, 'example.com#$?#'],
             [Grammar.Rule, 'example.com##^'],
             [Grammar.Rule, 'example.com#$?#@media { .a { color: red } }'],
+            [Grammar.Rule, 'example.com#$?#.a { }'],
         ],
     },
     MissingBlock: {
         messages: [
             'Missing opening brace in CSS injection body',
             'Missing opening brace after @media prelude',
-            'Expected opening "{" in CSS rule',
             'Expected closing "}" in CSS rule',
         ],
         examples: [
@@ -304,24 +336,27 @@ export const ERROR_CODES: Readonly<Record<string, ErrorCodeRow>> = {
             'Unclosed block in CSS at-rule — expected "}"',
             'Unclosed bracket in declaration value',
             'Missing ] in attribute selector',
-            'Expected ] or case flag after attribute value',
+            'Expected attribute name',
             'Unterminated string in attribute selector value',
             'Missing closing parenthesis for hint "…"',
             'Missing closing parenthesis for the "…" directive',
             'Missing ) in pseudo-class functional argument',
             "Expected '<)-token>', but got 'end of input'",
-            'Expected "]" to close attribute selector',
         ],
         examples: [
             [Grammar.Rule, '[$path=/a'],
+            [Grammar.Rule, '[$path=/a##.ad'],
             [Grammar.Rule, 'example.com#$?#.a { color: red'],
             [Grammar.Rule, 'example.com#$?#@media (min-width: 1px) { .a { color: red }'],
             [Grammar.CssRule, 'a {'],
             [Grammar.CssAtRule, '@media a {'],
             [Grammar.DeclarationList, 'a: ('],
+            [Grammar.SelectorList, '['],
             [Grammar.SelectorList, '[a'],
             [Grammar.SelectorList, '[a="b"'],
             [Grammar.SelectorList, 'a:is(b'],
+            [Grammar.Rule, 'example.com$$div[a="b'],
+            [Grammar.Rule, 'example.com##^responseheader(a'],
             [Grammar.Rule, '!+ PLATFORM(windows'],
             [Grammar.Rule, '!#safari_cb_affinity(general'],
         ],
@@ -329,11 +364,13 @@ export const ERROR_CODES: Readonly<Record<string, ErrorCodeRow>> = {
     UnbalancedBracket: {
         messages: [
             'Unmatched closing bracket in declaration value',
+            'Expected opening "{" in CSS rule',
             "Unexpected token in selector: '…'",
         ],
         examples: [
             [Grammar.DeclarationList, 'a: )'],
             [Grammar.SelectorList, 'a)'],
+            [Grammar.CssRule, 'a }'],
         ],
     },
     UnexpectedToken: {
@@ -345,9 +382,7 @@ export const ERROR_CODES: Readonly<Record<string, ErrorCodeRow>> = {
             'Invalid attribute selector operator',
             "Invalid attribute selector flag '…': expected i, I, s, or S",
             'Expected ] or case flag after attribute value',
-            'Expected attribute name identifier',
-            'Expected "=" in extended CSS attribute selector',
-            'Expected ident or string as attribute value',
+            'Expected attribute selector value',
             'Expected "@" at the start of CSS at-rule',
             'White space is not allowed next to a separator of the modifier list',
             'Invalid hint name: "…"',
@@ -366,6 +401,11 @@ export const ERROR_CODES: Readonly<Record<string, ErrorCodeRow>> = {
             [Grammar.SelectorList, '.1'],
             [Grammar.SelectorList, '[a!b]'],
             [Grammar.SelectorList, '[a="b" x]'],
+            [Grammar.SelectorList, '[a="b" *]'],
+            [Grammar.SelectorList, '[a=!]'],
+            [Grammar.SelectorList, '[a=.b]'],
+            [Grammar.SelectorList, '[a=*]'],
+            [Grammar.SelectorList, '[a=1]'],
             [Grammar.CssAtRule, 'a'],
             [Grammar.Rule, '||example.com^$script, image'],
             [Grammar.Rule, '!+ platform(windows)'],
@@ -377,12 +417,11 @@ export const ERROR_CODES: Readonly<Record<string, ErrorCodeRow>> = {
     MissingName: {
         messages: [
             'Empty class selector: expected identifier after .',
+            'Invalid class selector: expected identifier after .',
             'Invalid ID selector: expected identifier after #',
             'Empty pseudo-class: expected name after :',
             'Empty pseudo-class: expected identifier after :',
-            'Expected attribute name',
             'Expected attribute name identifier',
-            'Expected type selector name',
             'Expected a CSS property name',
             'Expected at-rule name after "@"',
             'Empty hint name',
@@ -392,8 +431,10 @@ export const ERROR_CODES: Readonly<Record<string, ErrorCodeRow>> = {
             [Grammar.Rule, '!+'],
             [Grammar.Rule, '!+ (windows)'],
             [Grammar.SelectorList, '.'],
+            [Grammar.SelectorList, '. a'],
             [Grammar.SelectorList, '#'],
             [Grammar.SelectorList, 'a:'],
+            [Grammar.SelectorList, 'a: b'],
             [Grammar.SelectorList, '[=a]'],
             [Grammar.DeclarationList, ': a'],
             [Grammar.CssAtRule, '@'],
@@ -451,6 +492,7 @@ export const ERROR_CODES: Readonly<Record<string, ErrorCodeRow>> = {
         ],
         examples: [
             [Grammar.Rule, 'example.com#$#.a { remove: 1; }'],
+            [Grammar.Rule, 'example.com#$#.a { remove: false; }'],
             [Grammar.Rule, 'example.com##.a:remove(1)'],
         ],
     },
@@ -462,7 +504,6 @@ export const ERROR_CODES: Readonly<Record<string, ErrorCodeRow>> = {
             ':…() can only be nested inside :not()',
             ':…() can only be nested inside :not(), found :…()',
             'Expected colon before :not() wrapping :…()',
-            ':…() cannot be nested inside another uBO modifier',
             ':…() cannot be nested inside a pseudo-class',
             'Invalid uBO scriptlet call, only a :matches-path() can stand after it',
         ],
@@ -471,6 +512,8 @@ export const ERROR_CODES: Readonly<Record<string, ErrorCodeRow>> = {
             [Grammar.Rule, 'example.com##:not(:matches-path(/a) .b)'],
             [Grammar.Rule, 'example.com##:not(.b:matches-path(/a))'],
             [Grammar.Rule, 'example.com##:has(:matches-path(/a))'],
+            [Grammar.Rule, 'example.com##.a (:matches-path(/a))'],
+            [Grammar.Rule, 'example.com##.a not(:matches-path(/a))'],
             [Grammar.Rule, 'example.com##.a:has(:style(color: red))'],
             [Grammar.Rule, 'example.com##+js(a):matches-path(/a):style(color: red)'],
         ],
@@ -560,28 +603,108 @@ export const ERROR_CODES: Readonly<Record<string, ErrorCodeRow>> = {
 };
 
 /**
- * Messages of 5.x that become a `ParserLimitError`. The limit is `maxDepth`, fixed at 256, for the
- * depth of an expression, and `maxModifiers` for modifiers. The others have no limit of their own, so they grow up to
- * `maxTokens`.
+ * Messages of 5.x that become a `ParserLimitError`. In a list, they can start with `Rule at offset …:`.
+ *
+ * The depth of an expression has a limit of its own, fixed at 256. Agents, hints, selectors, and the parameters of
+ * hints and directives have none, so they grow up to `maxTokens`.
  */
-export const LIMIT_MESSAGES: readonly string[] = [
-    'Agent list exceeds the maximum of … agents',
-    'Hint list exceeds the maximum of … hints',
-    'Too many modifiers in AdGuard modifier list',
-    'Logical expression exceeds the maximum number of nodes (…)',
-    'Logical expression is nested deeper than … levels',
-    'Parameter list exceeds the maximum of … parameters',
+export const LIMIT_MESSAGES: readonly LimitMessage[] = [
+    {
+        message: 'Parser tokens buffer would exceed hard cap (requested …, max …)',
+        limit: 'maxTokens',
+        example: [Grammar.Rule, 'a,'.repeat(140_000)],
+    },
+    {
+        message: 'Parser modifiers buffer would exceed hard cap (requested …, max …)',
+        limit: 'maxModifiers',
+        example: [Grammar.Rule, `||example.com^$${'a,'.repeat(70_000)}a`],
+    },
+    {
+        message: 'Too many modifiers in AdGuard modifier list',
+        limit: 'maxModifiers',
+        example: [Grammar.Rule, `[$${'path,'.repeat(200)}path]##.ad`],
+        grow: false,
+    },
+    {
+        message: 'Parser domains buffer would exceed hard cap (requested …, max …)',
+        limit: 'maxDomains',
+        example: [Grammar.Rule, `${'a,'.repeat(70_000)}a##.ad`],
+    },
+    {
+        message: 'Parser scriptletBody buffer would exceed hard cap (requested …, max …)',
+        limit: 'maxScriptletArguments',
+        example: [Grammar.Rule, `##+js(a${',a'.repeat(70_000)})`],
+    },
+    {
+        message: '… exceeds the token capacity of … tokens',
+        limit: 'maxTokens',
+        example: [Grammar.Rule, 'a,'.repeat(1_000)],
+        grow: false,
+    },
+    {
+        message: 'Parser data buffer overflow: … too large for current capacity',
+        limit: 'maxTokens',
+        example: [Grammar.CssRule, `a { ${'b: c; '.repeat(20_000)}}`],
+    },
+    {
+        message: 'Selector list exceeds maximum complex selector capacity',
+        limit: 'maxTokens',
+        example: [Grammar.SelectorList, `${'a,'.repeat(5_000)}a`],
+    },
+    {
+        message: 'Selector list exceeds maximum child record capacity',
+        limit: 'maxTokens',
+        example: [Grammar.SelectorList, '.a'.repeat(10_000)],
+    },
+    {
+        message: 'Agent list exceeds the maximum of … agents',
+        limit: 'maxTokens',
+        example: [Grammar.Rule, `[${'a;'.repeat(1_000)}a]`],
+    },
+    {
+        message: 'Hint list exceeds the maximum of … hints',
+        limit: 'maxTokens',
+        example: [Grammar.Rule, `!+${' A'.repeat(1_000)}`],
+    },
+    {
+        message: 'Parameter list exceeds the maximum of … parameters',
+        limit: 'maxTokens',
+        example: [Grammar.Rule, `!+ PLATFORM(${'a,'.repeat(100)}a)`],
+    },
+    {
+        message: 'Logical expression exceeds the maximum number of nodes (…)',
+        limit: 'maxTokens',
+        example: [Grammar.Rule, `!#if ${'(a || a) && '.repeat(20)}a`],
+    },
+    {
+        message: 'Logical expression is nested deeper than … levels',
+        limit: 'maxDepth',
+        example: [Grammar.Rule, `!#if ${'('.repeat(300)}a${')'.repeat(300)}`],
+    },
 ];
 
 /**
- * Messages of 5.x that disappear: the input becomes valid, or the check is an internal one.
+ * Messages of 5.x that disappear.
  */
 export const REMOVED_MESSAGES: readonly string[] = [
+    // The input becomes valid. Without its dialect, a uBlock Origin operator such as `:style()` belongs to the selector
+    'Parsing uBO-specific rules is disabled, but the rule uses uBO modifier syntax',
     'Cannot mix AdGuard modifier list [$...] with uBO pseudo-class modifiers',
     'Pseudo-element selectors (::) are not supported',
+    'Unexpected text after the name of the "…" directive',
+    'Unknown preprocessor directive',
+
+    // No input gives it, because another check comes first
+    'ABP snippet rules are disabled by parseAbpSpecificRules option',
+    'CSS injection body is empty',
+    ':…() cannot be nested inside another uBO modifier',
+    'Expected type selector name',
     'Expected ^ at the start of uBO HTML filtering rule body',
     'ScriptletBodyParser.parse: no scriptlet flavor flag set on ctx.data[CR_FLAGS_OFFSET]',
     "Invalid … scriptlet call, no scriptlet call mask '…' found",
-    'Unexpected text after the name of the "…" directive',
-    'Unknown preprocessor directive',
+
+    // Only a conversion throws it, for `[-ext-…]` and `[-abp-…]`. In 6.0.0, it gives a diagnostic instead
+    'Expected "=" in extended CSS attribute selector',
+    'Expected ident or string as attribute value',
+    'Expected "]" to close attribute selector',
 ];

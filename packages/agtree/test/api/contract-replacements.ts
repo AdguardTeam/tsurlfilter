@@ -204,7 +204,7 @@ export const REPLACED_SYMBOLS: readonly ReplacedSymbol[] = [
         symbol: 'CosmeticRuleSeparatorUtils',
         consumers: [Consumer.Tsurlfilter],
         replacements: ['CosmeticCursor', 'CosmeticRuleBase'],
-        note: '`exception` is on the node and the cursor. An extended CSS separator contains `?`.',
+        note: 'Read `exception` of the node, or `isException` of the cursor. An extended CSS separator contains `?`.',
     },
     {
         symbol: 'CosmeticRuleType',

@@ -9,7 +9,11 @@ import { type Guarantee, GuaranteeState } from './contract';
 
 const PACKAGE_DIRECTORY = path.resolve(import.meta.dirname, '../..');
 const TEST_FILE = /\.test\.ts$/;
-const REFERENCE = /\bguaranteeTitle\('([^']*)'\)/g;
+
+/**
+ * Start of a test with the title of a guarantee. A comment and `it.skip()` do not match.
+ */
+const REFERENCE = /^[ \t]*it\(guaranteeTitle\('([^']*)'\)/gm;
 
 /**
  * Finds the tests of the guarantees.
@@ -28,7 +32,7 @@ export class ContractReferences {
     }
 
     /**
-     * Compares the guarantees with the calls of `guaranteeTitle('<id>')` in the test files.
+     * Compares the guarantees with the tests in the test files, which start with `it(guaranteeTitle('<id>')`.
      *
      * @param guarantees Guarantees by id.
      * @param files Text of the test files by path.

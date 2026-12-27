@@ -53,6 +53,7 @@ export enum ValidationPlatform {
     UboExtChrome = 'UboExtChrome',
     UboExtFirefox = 'UboExtFirefox',
     AbpAny = 'AbpAny',
+    AbpExtChrome = 'AbpExtChrome',
 }
 
 /**
