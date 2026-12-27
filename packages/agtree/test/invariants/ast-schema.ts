@@ -2,7 +2,7 @@
  * @file Shape checks that are derived from `src/ast/schema.ts`, the planned AST of 6.0.0.
  */
 
-import type { OperatorPlace, SyntaxErrorInfo } from '../../contract';
+import type { LimitErrorInfo, OperatorPlace, SyntaxErrorInfo } from '../../contract';
 import { AST_SCHEMA } from '../../src/ast/schema';
 import type { ContractNodeType, SchemaField } from '../api/contract-model';
 
@@ -24,6 +24,16 @@ const ERROR_FIELDS: Readonly<Record<keyof SyntaxErrorInfo, string>> = {
     message: 'string',
     start: 'number',
     end: 'number',
+};
+
+/**
+ * Fields of the error of an exceeded limit, with the type of each.
+ */
+const LIMIT_ERROR_FIELDS: Readonly<Record<keyof LimitErrorInfo, string>> = {
+    ...ERROR_FIELDS,
+    limit: 'string',
+    max: 'number',
+    actual: 'number',
 };
 
 /**
@@ -104,12 +114,25 @@ export class AstSchema {
             case 'node':
                 return AstSchema.isNodeOf(value, field);
             case 'error':
-                return AstSchema.hasFields(value, ERROR_FIELDS);
+                return !AstSchema.isLimitError(value) && AstSchema.hasFields(value, ERROR_FIELDS);
+            case 'ruleError':
+                return AstSchema.hasFields(value, AstSchema.isLimitError(value) ? LIMIT_ERROR_FIELDS : ERROR_FIELDS);
             case 'place':
                 return AstSchema.hasFields(value, PLACE_FIELDS);
             default:
                 return field.kind satisfies never;
         }
+    }
+
+    /**
+     * Checks whether an error reports an exceeded limit.
+     *
+     * @param error Error of a node.
+     *
+     * @returns Whether its code is `LimitExceeded`.
+     */
+    private static isLimitError(error: unknown): boolean {
+        return (error as Partial<LimitErrorInfo> | undefined)?.code === 'LimitExceeded';
     }
 
     /**

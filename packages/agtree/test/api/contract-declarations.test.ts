@@ -1,25 +1,28 @@
 import { readdirSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
-
-import packageJson from '../../package.json';
 
 import {
     CONTRACT_FILES,
     ContractEntry,
-    ContractFile,
+    OLD_ENTRIES,
     REMOVED_ENTRIES,
+    ROOT_REEXPORTS,
     ROOT_SLICES,
 } from './contract-entries';
 import { ContractModel } from './contract-model';
 
-const FILES = Object.values(ContractFile);
+/**
+ * Entries that have a contract file.
+ */
+const ENTRIES = Object.keys(CONTRACT_FILES) as ContractEntry[];
 
 /**
  * Compatibility tables of the modifiers, one file for each modifier.
  */
-const MODIFIERS_DIRECTORY = path.join(__dirname, '../../src/compatibility-tables/modifiers');
+const MODIFIERS_DIRECTORY = fileURLToPath(new URL('../../src/compatibility-tables/modifiers', import.meta.url));
 
 /**
  * Values of the root entry that none of its parts exports.
@@ -64,34 +67,50 @@ const ROOT_ONLY_VALUES = [
     'parseStealthOptionList',
 ];
 
+/**
+ * Finds the names that occur more than once.
+ *
+ * @param names Names to check.
+ *
+ * @returns The second and every further occurrence.
+ */
+function getDuplicates(names: readonly string[]): string[] {
+    return names.filter((name, index) => names.indexOf(name) !== index);
+}
+
 describe('contract of 6.0.0', () => {
     const model = ContractModel.load();
+    const root = model.getExports(ContractEntry.Root);
 
-    it.each(FILES)('%s exports everything it declares', (file) => {
-        const hidden = [...model.getDeclarations(file)].filter(([, isExported]) => !isExported);
+    it.each(ENTRIES)('%s exports everything it declares', (entry) => {
+        const hidden = model.getDeclarations(entry).filter(({ isExported }) => !isExported);
 
         expect(hidden).toEqual([]);
     });
 
     it('declares every name once', () => {
-        const names = FILES.flatMap((file) => [...model.getDeclarations(file).keys()]);
+        const declarations = ENTRIES.map((entry) => model.getDeclarations(entry));
+        const inFiles = declarations.map((items) => items.map(({ name, isType }) => (isType ? `type ${name}` : name)));
+        // A type and a value can have the same name, but only in one file.
+        const inPackage = declarations.flatMap((items) => [...new Set(items.map(({ name }) => name))]);
 
-        expect(names.filter((name, index) => names.indexOf(name) !== index)).toEqual([]);
+        expect(inFiles.flatMap(getDuplicates)).toEqual([]);
+        expect(getDuplicates(inPackage)).toEqual([]);
     });
 
-    it.each(FILES)('%s describes every export', (file) => {
-        const undocumented = [...model.getExports(file)].filter(([, { isDocumented }]) => !isDocumented);
+    it.each(ENTRIES)('%s describes every export', (entry) => {
+        const undocumented = [...model.getExports(entry)].filter(([, { isDocumented }]) => !isDocumented);
 
         expect(undocumented.map(([name]) => name)).toEqual([]);
     });
 
-    it.each(FILES)('%s accepts readonly nodes wherever it takes a node', (file) => {
-        expect(model.getFunctionsForMutableNodes(file)).toEqual([]);
+    it.each(ENTRIES)('%s accepts readonly nodes wherever it takes a node', (entry) => {
+        expect(model.getParametersForMutableNodes(entry)).toEqual([]);
     });
 
     it('assigns every value of the root entry to a place', () => {
-        const values = [...model.getExports(ContractFile.Root)].filter(([, { isValue }]) => isValue);
-        const ownValues = values.filter(([, { file }]) => file === ContractFile.Root).map(([name]) => name);
+        const values = [...root].filter(([, { isValue }]) => isValue);
+        const ownValues = values.filter(([, { entry }]) => entry === ContractEntry.Root).map(([name]) => name);
         const ownNames = new Set(ownValues);
         const placed = [
             ...ROOT_ONLY_VALUES,
@@ -101,43 +120,72 @@ describe('contract of 6.0.0', () => {
         expect([...placed].sort()).toEqual([...ownValues].sort());
     });
 
-    it.each(Object.entries(ROOT_SLICES))('%s holds only exports of the root entry', (entry, names) => {
-        const root = model.getExports(ContractFile.Root);
-
+    it.each(Object.entries(ROOT_SLICES))('%s holds only exports of the root entry', (_, names) => {
         expect(names.filter((name) => !root.get(name)?.isValue)).toEqual([]);
         expect(names).toEqual([...names].sort());
     });
 
-    it('exports no name of the cursor entry from the root entry', () => {
-        const root = model.getExports(ContractFile.Root);
-        const cursor = [...model.getDeclarations(ContractFile.Cursor).keys()];
+    it('exports the documented names of the other entries from the root entry', () => {
+        const names = ENTRIES.filter((entry) => entry !== ContractEntry.Root).flatMap((entry) => (
+            [...root]
+                .filter(([, exported]) => exported.entry === entry)
+                .map(([name, { isValue }]) => `${entry} ${isValue ? name : `type ${name}`}`)
+        ));
+        const expected = Object.entries(ROOT_REEXPORTS).flatMap(([entry, items]) => (
+            items.map((item) => `${entry} ${item}`)
+        ));
 
-        expect(cursor.filter((name) => root.has(name))).toEqual([]);
+        expect(names.sort()).toEqual(expected.sort());
     });
 
-    it('has a number for every modifier of the compatibility tables', () => {
-        const values = model.getValueSet(ContractFile.Vocabulary, 'ModifierId');
-        const { Unknown: unknown, ...ids } = Object.fromEntries(values);
+    it('has only DomainItemKind in both the root entry and the cursor entry', () => {
+        const shared = [...model.getExports(ContractEntry.Cursor).keys()].filter((name) => root.has(name));
+
+        expect(shared).toEqual(['DomainItemKind']);
+    });
+
+    it.each([
+        ['CommentRuleType', 'NodeType'],
+        ['CosmeticRuleType', 'NodeType'],
+        ['NetworkRuleType', 'NodeType'],
+        ['Dialect', 'AdblockSyntax'],
+    ])('%s has only members of %s', (part, whole) => {
+        const members = model.getValueSet(ContractEntry.Root, whole);
+        const other = [...model.getValueSet(ContractEntry.Root, part)]
+            .filter(([name, value]) => members.get(name) !== value);
+
+        expect(other).toEqual([]);
+    });
+
+    it.each(['ModifierId', 'ProductCode'])('%s has another number for each member', (name) => {
+        const values = [...model.getValueSet(ContractEntry.Vocabulary, name).values()];
+
+        expect(values.filter((value) => typeof value !== 'number')).toEqual([]);
+        expect(new Set(values).size).toBe(values.length);
+    });
+
+    it('has a ModifierId for every modifier of the compatibility tables', () => {
+        const { Unknown: unknown, ...ids } = Object.fromEntries(
+            model.getValueSet(ContractEntry.Vocabulary, 'ModifierId'),
+        );
         const names = readdirSync(MODIFIERS_DIRECTORY)
             .filter((file) => file.endsWith('.yml'))
             .map((file) => path.basename(file, '.yml').split('-'))
             .map((words) => words.map((word) => word[0].toUpperCase() + word.slice(1)).join(''));
 
         expect(Object.keys(ids).sort()).toEqual(names.sort());
-        expect(new Set(Object.values(ids)).size).toBe(names.length);
         expect(unknown).toBe(-1);
     });
 
     it('describes every entry', () => {
-        const entries = [...Object.keys(CONTRACT_FILES), ...Object.keys(ROOT_SLICES)];
+        const entries = [...ENTRIES, ...Object.keys(ROOT_SLICES)];
 
         expect(entries.sort()).toEqual(Object.values(ContractEntry).sort());
     });
 
-    it('keeps or removes every entry of 5.x', () => {
+    it('keeps or removes every entry before 6.0.0', () => {
         const entries: string[] = Object.values(ContractEntry);
-        const missing = Object.keys(packageJson.exports).filter((entry) => !entries.includes(entry));
 
-        expect(missing).toEqual(REMOVED_ENTRIES);
+        expect(OLD_ENTRIES.filter((entry) => !entries.includes(entry))).toEqual(REMOVED_ENTRIES);
     });
 });

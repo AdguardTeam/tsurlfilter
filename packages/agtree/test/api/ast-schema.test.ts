@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { AstSchema, SCHEMA } from '../invariants/ast-schema';
 
-import { ContractFile } from './contract-entries';
+import { ContractEntry } from './contract-entries';
 import { ContractModel, type SchemaField } from './contract-model';
 
 /**
@@ -26,7 +26,7 @@ describe('AST schema', () => {
     const nodeTypes = ContractModel.load().getNodeTypes();
 
     it('has the node types of the contract', () => {
-        const values = [...ContractModel.load().getValueSet(ContractFile.Root, 'NodeType')];
+        const values = [...ContractModel.load().getValueSet(ContractEntry.Root, 'NodeType')];
 
         expect(values.every(([name, value]) => name === value)).toBe(true);
         expect(Object.keys(SCHEMA)).toEqual(values.map(([name]) => name));
@@ -88,6 +88,13 @@ describe('types with an empty location', () => {
     });
 });
 
+/**
+ * Error of a rule that exceeded a limit.
+ */
+const LIMIT_ERROR = {
+    code: 'LimitExceeded', message: '', start: 0, end: 1, limit: 'maxModifiers', max: 1, actual: 2,
+};
+
 describe('check of single nodes', () => {
     const value = { type: 'Value', value: 'a' };
 
@@ -113,6 +120,18 @@ describe('check of single nodes', () => {
             error: {
                 code: 'MissingName', message: '', start: 0, end: 1,
             },
+        }],
+        ['a syntax error of a rule', {
+            type: 'InvalidRule',
+            category: 'Invalid',
+            syntax: 'Common',
+            raw: '',
+            error: {
+                code: 'MissingName', message: '', start: 0, end: 1,
+            },
+        }],
+        ['an exceeded limit of a rule', {
+            type: 'InvalidRule', category: 'Invalid', syntax: 'Common', raw: '', error: LIMIT_ERROR,
         }],
         ['a missing part', { type: 'Hint', name: value, params: null }],
         ['an unparsed pattern', {
@@ -155,6 +174,29 @@ describe('check of single nodes', () => {
             },
         }],
         ['an error without its range', { type: 'CssInvalid', value: 'a', error: { code: 'MissingName', message: '' } }],
+        ['an exceeded limit in a CSS node', {
+            type: 'CssInvalid',
+            value: 'a',
+            error: {
+                code: 'LimitExceeded', message: '', start: 0, end: 1,
+            },
+        }],
+        ['an exceeded limit without its values', {
+            type: 'InvalidRule',
+            category: 'Invalid',
+            syntax: 'Common',
+            raw: '',
+            error: {
+                code: 'LimitExceeded', message: '', start: 0, end: 1,
+            },
+        }],
+        ['a syntax error with the values of a limit', {
+            type: 'InvalidRule',
+            category: 'Invalid',
+            syntax: 'Common',
+            raw: '',
+            error: { ...LIMIT_ERROR, code: 'MissingName' },
+        }],
         ['a number for a text', { type: 'Value', value: 1 }],
         ['a text for a flag', {
             type: 'Modifier', name: value, exception: 'false', value: null, place: null,

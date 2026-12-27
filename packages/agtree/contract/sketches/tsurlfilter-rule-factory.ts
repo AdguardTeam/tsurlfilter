@@ -15,15 +15,18 @@ import {
 } from '../cursor';
 import {
     type AnyCosmeticRule,
+    CosmeticRuleType,
     Dialect,
     DomainItemKind,
     generateCosmeticRuleBody,
     generateNetworkPattern,
     type HostRule,
     type NetworkRule,
+    NodeType,
     type ParseOptions,
     ProductCode,
     QuoteType,
+    RuleKind,
 } from '../index';
 import { isResourceName, ResourceKind } from '../vocabulary';
 
@@ -144,7 +147,7 @@ export class RuleFactorySketch {
     private readonly parser = new StructuralParser();
 
     /**
-     * Replaces the second parse of the domain modifiers with `parseDomainList`.
+     * Replaces `parseDomainList` of 5.x, which parsed the domain modifiers a second time.
      */
     private readonly lists = new ValueListReader();
 
@@ -169,11 +172,11 @@ export class RuleFactorySketch {
         const cursor = this.parser.parse(text, options);
         // The kind selects the type of the cursor, so no cast is needed.
         switch (cursor.kind) {
-            case 'Network':
+            case RuleKind.Network:
                 return hostRules && cursor.isHostCandidate
                     ? RuleFactorySketch.fromHostCandidate(cursor)
                     : this.fromNetworkCursor(cursor);
-            case 'Cosmetic':
+            case RuleKind.Cosmetic:
                 return RuleFactorySketch.supportsBinaryPath(cursor)
                     ? RuleFactorySketch.fromCosmeticCursor(cursor)
                     : RuleFactorySketch.fromCosmeticNode(cursor);
@@ -198,8 +201,10 @@ export class RuleFactorySketch {
      * @returns Whether no node is needed.
      */
     private static supportsBinaryPath(cursor: CosmeticCursor): boolean {
-        return !cursor.hasModifiers
-            && (cursor.ruleType === 'ElementHidingRule' || cursor.ruleType === 'ScriptletInjectionRule');
+        return !cursor.hasModifiers && (
+            cursor.ruleType === CosmeticRuleType.ElementHidingRule
+            || cursor.ruleType === CosmeticRuleType.ScriptletInjectionRule
+        );
     }
 
     /**
@@ -211,7 +216,7 @@ export class RuleFactorySketch {
      */
     private static fromHostCandidate(cursor: NetworkCursor): NodeData {
         const node = materialize(cursor);
-        return node.type === 'HostRule'
+        return node.type === NodeType.HostRule
             ? { kind: 'host', node }
             : { kind: 'network-node', node, pattern: generateNetworkPattern(node.pattern) };
     }
@@ -282,7 +287,7 @@ export class RuleFactorySketch {
      */
     private static fromCosmeticCursor(cursor: CosmeticCursor): CosmeticRuleData {
         const { source, separatorStart, separatorEnd } = cursor;
-        const isScriptlet = cursor.ruleType === 'ScriptletInjectionRule';
+        const isScriptlet = cursor.ruleType === CosmeticRuleType.ScriptletInjectionRule;
         return {
             kind: 'cosmetic',
             exception: cursor.isException,

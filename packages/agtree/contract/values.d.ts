@@ -7,14 +7,12 @@
 
 import { type SyntaxErrorCode } from './index';
 
-/** Codes of the readers, the same as those of all other syntax errors. */
-export type ValueSyntaxCode = SyntaxErrorCode;
-
-/** Parts of a modifier value. */
+/** Parts of a modifier value. Their ranges contain neither the `/` around them nor a `~`. */
 export const ValuePart: {
     readonly Pattern: 'Pattern';
     readonly Replacement: 'Replacement';
     readonly Flags: 'Flags';
+    /** The whole value of `$removeparam`, if it is no regular expression. */
     readonly Literal: 'Literal';
 };
 export type ValuePart = typeof ValuePart[keyof typeof ValuePart];
@@ -31,16 +29,22 @@ export class ValueReader {
     /**
      * Reads a `$replace` value of the form `/pattern/replacement/flags`. The result `null` means that the text has this
      * form. A value that does not start with `/` is `UnexpectedToken`, and the range is its first character.
+     *
+     * The parts are always `Pattern`, `Replacement` and `Flags`, in this order. Each one can be empty: `/a/b/` has
+     * `Flags` with an empty range at the end of the value.
      */
-    readRegexSubstitution(source: string, start: number, end: number): ValueSyntaxCode | null;
+    readRegexSubstitution(source: string, start: number, end: number): SyntaxErrorCode | null;
 
     /**
      * Reads the value of `$removeparam`: an optional `~`, then `/pattern/flags` or a literal. The result `null` means
      * that the text has this form. A value in quotes is `UnexpectedToken`, and the range is the first quote. A `~`
      * alone is `EmptyValue`, and `/abc` is `UnterminatedRegex`. Any other literal is not checked: whether it can
      * contain `|` or `=` depends on the product.
+     *
+     * The parts are `Pattern` and `Flags` for a regular expression, in this order and also with empty flags, and one
+     * `Literal` for a literal.
      */
-    readRemoveParam(source: string, start: number, end: number): ValueSyntaxCode | null;
+    readRemoveParam(source: string, start: number, end: number): SyntaxErrorCode | null;
 
     /** `false` after an error. */
     readonly isNegated: boolean;

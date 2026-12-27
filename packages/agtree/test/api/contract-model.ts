@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 import ts from 'typescript';
 
-import { ContractFile } from './contract-entries';
+import { CONTRACT_FILES, ContractEntry } from './contract-entries';
 
 const PACKAGE_DIRECTORY = fileURLToPath(new URL('../..', import.meta.url));
 
@@ -23,7 +23,7 @@ export interface SchemaField {
     /**
      * Kind of the field.
      */
-    kind: 'boolean' | 'error' | 'list' | 'node' | 'number' | 'place' | 'string';
+    kind: 'boolean' | 'error' | 'list' | 'node' | 'number' | 'place' | 'ruleError' | 'string';
 
     /**
      * Values of a string field that is no free text.
@@ -62,16 +62,16 @@ export interface ContractNodeType {
 }
 
 /**
- * One exported name of a contract file.
+ * One export of an entry.
  */
 interface ContractExport {
     /**
-     * File that declares it, relative to the package directory.
+     * Entry whose file declares it.
      */
-    file: string;
+    entry: ContractEntry;
 
     /**
-     * Whether it has a value at run time.
+     * Whether the entry exports a value, and not only a type.
      */
     isValue: boolean;
 
@@ -79,6 +79,41 @@ interface ContractExport {
      * Whether a comment describes it.
      */
     isDocumented: boolean;
+}
+
+/**
+ * One name that a contract file declares as a type or as a value.
+ */
+interface ContractDeclaration {
+    /**
+     * Declared name.
+     */
+    name: string;
+
+    /**
+     * Whether it is a type. A class is a type and a value, so it gives two declarations.
+     */
+    isType: boolean;
+
+    /**
+     * Whether the declaration has the keyword `export`.
+     */
+    isExported: boolean;
+}
+
+/**
+ * How the type of a parameter uses the nodes of the contract.
+ */
+enum NodeUsage {
+    /**
+     * A mutable node, without `DeepReadonly`.
+     */
+    Mutable = 'mutable',
+
+    /**
+     * A node in `DeepReadonly`.
+     */
+    Readonly = 'readonly',
 }
 
 /**
@@ -96,16 +131,16 @@ export class ContractModel {
     private readonly checker: ts.TypeChecker;
 
     /**
-     * Contract files by path.
+     * Contract files by entry.
      */
-    private readonly files = new Map<string, ts.SourceFile>();
+    private readonly files = new Map<ContractEntry, ts.SourceFile>();
 
     /**
      * Compiles the contract files.
      */
     private constructor() {
-        const names = Object.values(ContractFile);
-        const program = ts.createProgram(names.map((name) => path.join(PACKAGE_DIRECTORY, name)), {
+        const files = Object.entries(CONTRACT_FILES) as [ContractEntry, string][];
+        const program = ts.createProgram(files.map(([, file]) => path.join(PACKAGE_DIRECTORY, file)), {
             strict: true,
             target: ts.ScriptTarget.ES2022,
             moduleResolution: ts.ModuleResolutionKind.Bundler,
@@ -113,12 +148,12 @@ export class ContractModel {
             types: [],
         });
         this.checker = program.getTypeChecker();
-        for (const name of names) {
-            const file = program.getSourceFile(path.join(PACKAGE_DIRECTORY, name));
-            if (!file) {
-                throw new Error(`Missing contract file: ${name}`);
+        for (const [entry, file] of files) {
+            const sourceFile = program.getSourceFile(path.join(PACKAGE_DIRECTORY, file));
+            if (!sourceFile) {
+                throw new Error(`Missing contract file: ${file}`);
             }
-            this.files.set(name, file);
+            this.files.set(entry, sourceFile);
         }
     }
 
@@ -133,21 +168,27 @@ export class ContractModel {
     }
 
     /**
-     * Returns the exports of a contract file, re-exports included.
+     * Returns the exports of an entry, re-exports included.
      *
-     * @param name Path relative to the package directory.
+     * @param entry Entry with a contract file.
      *
      * @returns Exports by name.
      */
-    public getExports(name: ContractFile): Map<string, ContractExport> {
+    public getExports(entry: ContractEntry): Map<string, ContractExport> {
         const result = new Map<string, ContractExport>();
-        const moduleSymbol = this.checker.getSymbolAtLocation(this.getFile(name));
+        const entries = new Map([...this.files].map(([key, file]) => [file, key]));
+        const moduleSymbol = this.checker.getSymbolAtLocation(this.getFile(entry));
         for (const exported of moduleSymbol ? this.checker.getExportsOfModule(moduleSymbol) : []) {
             const symbol = this.resolve(exported);
-            const [declaration] = symbol.declarations ?? [];
+            const owner = entries.get(symbol.declarations![0].getSourceFile());
+            if (!owner) {
+                throw new Error(`${exported.name} is not declared in the contract`);
+            }
+            // `export { type X }` exports no value, although the symbol behind it can have one.
+            const isTypeOnly = exported.declarations?.some(ts.isTypeOnlyImportOrExportDeclaration) === true;
             result.set(exported.name, {
-                file: path.relative(PACKAGE_DIRECTORY, declaration.getSourceFile().fileName).split(path.sep).join('/'),
-                isValue: (symbol.flags & ts.SymbolFlags.Value) !== 0,
+                entry: owner,
+                isValue: !isTypeOnly && (symbol.flags & ts.SymbolFlags.Value) !== 0,
                 isDocumented: symbol.getDocumentationComment(this.checker).length > 0,
             });
         }
@@ -155,60 +196,122 @@ export class ContractModel {
     }
 
     /**
-     * Returns the names that a contract file declares itself, exported or not.
+     * Returns the names that the file of an entry declares itself.
      *
-     * @param name Path relative to the package directory.
+     * @param entry Entry with a contract file.
      *
-     * @returns Declared names with a flag for exported ones. Overloads and a type next to its value give one entry.
+     * @returns Every declaration in order. The overloads of a function are one declaration.
      */
-    public getDeclarations(name: ContractFile): Map<string, boolean> {
-        const result = new Map<string, boolean>();
-        for (const statement of this.getFile(name).statements) {
+    public getDeclarations(entry: ContractEntry): ContractDeclaration[] {
+        const result: ContractDeclaration[] = [];
+        let previousFunction = '';
+        for (const statement of this.getFile(entry).statements) {
             if (ts.isImportDeclaration(statement) || ts.isExportDeclaration(statement)) {
                 continue;
             }
             const isExported = ts.canHaveModifiers(statement)
                 && (ts.getModifiers(statement) ?? []).some(({ kind }) => kind === ts.SyntaxKind.ExportKeyword);
-            const declared = ts.isVariableStatement(statement)
+            const names = ts.isVariableStatement(statement)
                 ? statement.declarationList.declarations.map((declaration) => declaration.name.getText())
                 : [(statement as ts.DeclarationStatement).name?.getText() ?? statement.getText()];
-            for (const item of declared) {
-                result.set(item, isExported);
+            const isOverload = ts.isFunctionDeclaration(statement) && names[0] === previousFunction;
+            previousFunction = ts.isFunctionDeclaration(statement) ? names[0] : '';
+            const isClass = ts.isClassDeclaration(statement);
+            const isType = isClass || ts.isInterfaceDeclaration(statement) || ts.isTypeAliasDeclaration(statement);
+            for (const name of isOverload ? [] : names) {
+                result.push({ name, isType, isExported });
+                if (isClass) {
+                    result.push({ name, isType: false, isExported });
+                }
             }
         }
         return result;
     }
 
     /**
-     * Returns the functions of a contract file that take a node, but no `DeepReadonly` one in any overload.
+     * Returns the parameters of functions and methods that need a mutable node: no overload takes `DeepReadonly` nodes
+     * at the same place. The type checker cannot tell this, because a readonly field can be assigned to a mutable one.
      *
-     * @param name Path relative to the package directory.
+     * @param entry Entry with a contract file.
      *
-     * @returns Names of the functions.
+     * @returns Names of the functions with the name of the parameter: `generateRule(node)`.
      */
-    public getFunctionsForMutableNodes(name: ContractFile): string[] {
-        const anyNode = this.checker.getDeclaredTypeOfSymbol(this.getSymbol(ContractFile.Root, 'AnyNode'));
-        const functions = this.getFile(name).statements.filter(ts.isFunctionDeclaration);
-        const getNames = (isMatch: (parameter: ts.ParameterDeclaration) => boolean): string[] => (
-            functions.filter(({ parameters }) => parameters.some(isMatch)).map((item) => item.name?.text ?? '')
-        );
-        const readonly = getNames((parameter) => parameter.type?.getText().includes('DeepReadonly<') === true);
-        const takingNodes = getNames((parameter) => (
-            this.checker.isTypeAssignableTo(this.checker.getTypeAtLocation(parameter), anyNode)
-        ));
-        return takingNodes.filter((item) => !readonly.includes(item));
+    public getParametersForMutableNodes(entry: ContractEntry): string[] {
+        const overloads = new Map<string, ts.NodeArray<ts.ParameterDeclaration>[]>();
+        const add = (name: string, { parameters }: ts.SignatureDeclaration): void => {
+            overloads.set(name, [...overloads.get(name) ?? [], parameters]);
+        };
+        for (const statement of this.getFile(entry).statements) {
+            if (ts.isFunctionDeclaration(statement)) {
+                add(statement.name!.text, statement);
+            } else if (ts.isClassDeclaration(statement) || ts.isInterfaceDeclaration(statement)) {
+                for (const member of statement.members) {
+                    if (ts.isFunctionLike(member)) {
+                        add(`${statement.name!.text}.${member.name?.getText() ?? 'constructor'}`, member);
+                    }
+                }
+            }
+        }
+
+        const result: string[] = [];
+        for (const [name, signatures] of overloads) {
+            const longest = signatures.reduce((a, b) => (b.length > a.length ? b : a));
+            longest.forEach((parameter, index) => {
+                const usages = signatures.map((parameters) => this.getNodeUsages(parameters[index]?.type));
+                if (
+                    usages.some((usage) => usage.has(NodeUsage.Mutable))
+                    && !usages.some((usage) => usage.has(NodeUsage.Readonly) && !usage.has(NodeUsage.Mutable))
+                ) {
+                    result.push(`${name}(${parameter.name.getText()})`);
+                }
+            });
+        }
+        return result;
+    }
+
+    /**
+     * Finds the nodes of the contract in a type.
+     *
+     * @param type Type as written.
+     *
+     * @returns Kinds of nodes in it, empty for a type without nodes.
+     */
+    private getNodeUsages(type: ts.TypeNode | undefined): Set<NodeUsage> {
+        const result = new Set<NodeUsage>();
+        const anyNode = this.checker.getDeclaredTypeOfSymbol(this.getSymbol(ContractEntry.Root, 'AnyNode'));
+        const visit = (item: ts.Node): void => {
+            if (ts.isTypeReferenceNode(item)) {
+                if (item.typeName.getText() === 'DeepReadonly') {
+                    result.add(NodeUsage.Readonly);
+                    return;
+                }
+                const reference = this.checker.getTypeFromTypeNode(item);
+                if (reference.isTypeParameter()) {
+                    reference.symbol.declarations?.filter(ts.isTypeParameterDeclaration).forEach(({ constraint }) => {
+                        this.getNodeUsages(constraint).forEach((usage) => result.add(usage));
+                    });
+                } else if (this.checker.isTypeAssignableTo(reference, anyNode)) {
+                    result.add(NodeUsage.Mutable);
+                }
+            }
+            ts.forEachChild(item, visit);
+        };
+        if (type) {
+            visit(type);
+        }
+        return result;
     }
 
     /**
      * Returns the string or number values of a value set.
      *
-     * @param file Contract file that exports it.
+     * @param entry Entry that exports it.
      * @param name Name of the value set.
      *
      * @returns Values by member name.
      */
-    public getValueSet(file: ContractFile, name: string): Map<string, string | number> {
-        const type = this.checker.getTypeOfSymbol(this.getSymbol(file, name));
+    public getValueSet(entry: ContractEntry, name: string): Map<string, string | number> {
+        const type = this.checker.getTypeOfSymbol(this.getSymbol(entry, name));
         const result = new Map<string, string | number>();
         for (const member of type.getProperties()) {
             const memberType = this.checker.getTypeOfSymbol(member);
@@ -227,7 +330,7 @@ export class ContractModel {
      */
     public getNodeTypes(): Map<string, ContractNodeType> {
         const result = new Map<string, ContractNodeType>();
-        const members = this.checker.getDeclaredTypeOfSymbol(this.getSymbol(ContractFile.Root, 'AnyNode'));
+        const members = this.checker.getDeclaredTypeOfSymbol(this.getSymbol(ContractEntry.Root, 'AnyNode'));
         for (const member of members.isUnion() ? members.types : []) {
             const { symbol } = member;
             const type = ContractModel.getLiterals(this.checker.getTypeOfSymbol(this.getProperty(member, 'type')))[0];
@@ -314,8 +417,8 @@ export class ContractModel {
             const [element] = this.checker.getTypeArguments(first as ts.TypeReference);
             return { ...this.describeNodes(element.isUnion() ? element.types : [element]), kind: 'list' };
         }
-        if (first.symbol.name.endsWith('ErrorInfo')) {
-            return { kind: 'error' };
+        if (first.symbol.name === 'SyntaxErrorInfo') {
+            return { kind: present.some(({ symbol }) => symbol.name === 'LimitErrorInfo') ? 'ruleError' : 'error' };
         }
         if (first.symbol.name === 'OperatorPlace') {
             return { kind: 'place' };
@@ -377,17 +480,17 @@ export class ContractModel {
     /**
      * Returns the symbol behind an export.
      *
-     * @param file Contract file that exports it.
+     * @param entry Entry that exports it.
      * @param name Exported name.
      *
      * @returns The symbol of the declaration.
      */
-    private getSymbol(file: ContractFile, name: string): ts.Symbol {
-        const moduleSymbol = this.checker.getSymbolAtLocation(this.getFile(file));
+    private getSymbol(entry: ContractEntry, name: string): ts.Symbol {
+        const moduleSymbol = this.checker.getSymbolAtLocation(this.getFile(entry));
         const exported = moduleSymbol
             && this.checker.getExportsOfModule(moduleSymbol).find((symbol) => symbol.name === name);
         if (!exported) {
-            throw new Error(`${file} does not export ${name}`);
+            throw new Error(`${entry} does not export ${name}`);
         }
         return this.resolve(exported);
     }
@@ -404,16 +507,16 @@ export class ContractModel {
     }
 
     /**
-     * Returns a parsed contract file.
+     * Returns the parsed file of an entry.
      *
-     * @param name Path relative to the package directory.
+     * @param entry Entry with a contract file.
      *
      * @returns The file.
      */
-    private getFile(name: ContractFile): ts.SourceFile {
-        const file = this.files.get(name);
+    private getFile(entry: ContractEntry): ts.SourceFile {
+        const file = this.files.get(entry);
         if (!file) {
-            throw new Error(`No contract file: ${name}`);
+            throw new Error(`No contract file for ${entry}`);
         }
         return file;
     }

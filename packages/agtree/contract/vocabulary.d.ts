@@ -161,7 +161,10 @@ export const ValueGrammar: {
 };
 export type ValueGrammar = typeof ValueGrammar[keyof typeof ValueGrammar];
 
-/** Verdict about one modifier. If several apply, the first one in the order of the members is returned. */
+/**
+ * Verdict about one modifier. `Ok` means that no other verdict applies. If several others apply, the first one in the
+ * order of the members is returned.
+ */
 export const ModifierCheck: {
     readonly Ok: 'Ok';
     /** No product knows the modifier. */
@@ -175,7 +178,10 @@ export const ModifierCheck: {
     readonly NotNegatable: 'NotNegatable';
     readonly ValueRequired: 'ValueRequired';
     readonly ValueForbidden: 'ValueForbidden';
-    /** Only `validateModifier` returns this, because only it reads the value. */
+    /**
+     * The value does not have the right form, for example `$domain=a.com||b.com`. Only `validateModifier` and
+     * `validateRule` give this, because the functions of this entry do not read the value.
+     */
     readonly InvalidValue: 'InvalidValue';
     /** The product supports the modifier, and will remove it. */
     readonly Deprecated: 'Deprecated';
@@ -184,6 +190,7 @@ export type ModifierCheck = typeof ModifierCheck[keyof typeof ModifierCheck];
 
 /** Verdict about the modifiers of a rule together. */
 export const CombinationCheck: {
+    /** No other verdict applies. */
     readonly Ok: 'Ok';
     /** The two modifiers exclude each other. */
     readonly Conflict: 'Conflict';

@@ -20,6 +20,7 @@
  * - `node`: one node of `types`. `rawKinds` are the values of `kind` that a `Raw` can have there.
  * - `list`: an array with nodes of `types`, never with holes.
  * - `error`: the plain data of a syntax error.
+ * - `ruleError`: the plain data of a syntax error or of an exceeded limit.
  * - `place`: the plain data of the place of an operator in a selector list.
  *
  * A field with `nullable` can be `null`. The contract says when. It is also narrower than the schema where it limits
@@ -69,7 +70,7 @@ export const AST_SCHEMA = {
             category: { kind: 'string', values: ['Invalid'] },
             syntax: { kind: 'string', values: ['Common'] },
             raw: { kind: 'string' },
-            error: { kind: 'error' },
+            error: { kind: 'ruleError' },
         },
     },
     RawRule: {
