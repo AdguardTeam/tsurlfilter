@@ -77,6 +77,11 @@ const SAMPLE_VALUES: Readonly<Record<string, string>> = {
 };
 
 /**
+ * Start of the identifiers of the DNS products.
+ */
+const DNS_PLATFORM_PREFIX = 'adg_dns_';
+
+/**
  * Engine restrictions retained from the reviewed input definition.
  * AGTree conflict rows extend this set from current compatibility data.
  */
@@ -120,7 +125,12 @@ export class EngineAcceptanceGenerator {
         engineNames: readonly string[],
         table: EngineAcceptanceModifierTable = modifiersCompatibilityTableData,
     ): EngineAcceptanceCase[] {
-        const agTreeNames = [...table.rows.keys()].filter((name) => name !== '_');
+        // TSUrlFilter does not know the modifiers that only the DNS products have
+        const agTreeNames = [...table.rows]
+            .filter(([name, rows]) => name !== '_' && rows.some(({ flatMap }) => (
+                [...flatMap.keys()].some((platform) => !platform.startsWith(DNS_PLATFORM_PREFIX))
+            )))
+            .map(([name]) => name);
         const names = [...new Set([
             ...engineNames.filter((name) => name !== '_'),
             ...agTreeNames,

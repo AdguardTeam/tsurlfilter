@@ -17,12 +17,14 @@ provided `ValidationContext`.
 - `value` - String value to validate
 - `ctx` - `ValidationContext` instance to collect issues into
 - `platform` - Optional `Platform` to validate against. The products do not
-  accept the same values in `csp_value`, `permissions_value`,
-  `pipe_separated_domains`, `pipe_separated_denyallow_domains` and
-  `pipe_separated_methods`. For several products, e.g. for `Platform.AdgAny`,
+  accept the same values in `csp_value`, `dns_rewrite_value`, `permissions_value`,
+  `pipe_separated_dns_types`, `pipe_separated_domains`,
+  `pipe_separated_denyallow_domains` and `pipe_separated_methods`.
+  For several products, e.g. for `Platform.AdgAny`,
   only the values that all of them accept are valid, but the limits of content
   blockers and of Manifest V3 count only for their own platforms, e.g. for
-  `Platform.UboExtChromeMv3`. The default is `Platform.Any`.
+  `Platform.UboExtChromeMv3`. The default is `Platform.Any`, or
+  `Platform.AdgDnsAny` for the values that only the DNS products have.
 
 **Throws:** Error if the validator name is not recognized.
 
@@ -236,6 +238,94 @@ Validates stealth options for the `$stealth` modifier.
 
 ---
 
+#### `pipe_separated_clients`
+
+Validates the clients of the `$client` modifier.
+
+**Supports:**
+
+- Any text, because a client can be an IP address, a network, or any name
+- Names in quotes. An escaped `|` does not end a name
+- Negation with `~` prefix
+
+**Valid examples:**
+
+- `192.168.0.0/24`
+- `'Frank\'s laptop'|~kids`
+
+**Invalid examples:**
+
+- `|` (no client)
+- `~` (nothing after the `~`)
+
+---
+
+#### `pipe_separated_client_tags`
+
+Validates the tags of clients for the `$ctag` modifier.
+
+**Supports:**
+
+- The tags of AdGuard Home (lowercase only)
+- See `pipe-separated-client-tags.ts` for the complete list
+- Negation with `~` prefix
+
+**Valid examples:**
+
+- `device_phone`
+- `~device_pc|os_linux`
+
+**Invalid examples:**
+
+- `device_car` (unknown tag, the rule would have no effect)
+
+---
+
+#### `pipe_separated_dns_types`
+
+Validates the types of DNS records for the `$dnstype` modifier.
+
+**Supports:**
+
+- Types that the product knows, in any letter case
+- See `pipe-separated-dns-types.ts` for the complete list
+- Numbers of types, e.g. `TYPE65`, only for DNS filtering of AdGuard apps
+- Negation with `~` prefix, also together with types that are not negated
+
+**Valid examples:**
+
+- `AAAA`
+- `A|~CNAME`
+
+**Invalid examples:**
+
+- `IPV6` (unknown type)
+- `A|~A` for DNS filtering of AdGuard apps (repeated type)
+
+---
+
+#### `pipe_separated_response_locations`
+
+Validates the locations of the `$respgeo` modifier.
+
+**Supports:**
+
+- Countries as two letters, in any letter case, or `--` if the country is not known
+- Autonomous systems, e.g. `AS64496`, or `AS--` if the system is not known
+- Negation with `~` prefix
+
+**Valid examples:**
+
+- `US`
+- `~us|AS64496`
+
+**Invalid examples:**
+
+- `USA` (not two letters)
+- `as64496` (`AS` must be uppercase)
+
+---
+
 ### Special Value Validators
 
 #### `csp_value`
@@ -264,6 +354,37 @@ Validates Content Security Policy directives for the `$csp` modifier.
 - `'script-src' 'self'` (directive should not be quoted)
 - `unknown-directive 'self'` (invalid directive)
 - `report-uri /csp` (forbidden directive)
+
+---
+
+#### `dns_rewrite_value`
+
+Validates the new response of the `$dnsrewrite` modifier.
+
+**Formats:**
+
+- `response code;record type;record`
+- Only a response code, an IP address, or the name of a host
+
+**Requirements:**
+
+- The record types are `A`, `AAAA`, `CNAME`, `HTTPS`, `MX`, `PTR`, `SVCB`, `TXT`, and `SRV`, which DNS filtering of
+  AdGuard apps does not support
+- The record must be valid for its type. Only DNS filtering of AdGuard apps needs a dot at the end of a `PTR` record
+- For DNS filtering of AdGuard apps, the response code must be uppercase
+- See `dns-rewrite-value.ts` for the complete list of response codes
+
+**Valid examples:**
+
+- `192.0.2.1`
+- `NXDOMAIN`
+- `NOERROR;MX;10 mail.example.com`
+
+**Invalid examples:**
+
+- `NOERROR;A` (the record is missing)
+- `NOERROR;A;2001:db8::1` (not an IPv4 address)
+- `NOERROR;NS;example.com` (the record type is not supported)
 
 ---
 

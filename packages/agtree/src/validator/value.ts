@@ -1,7 +1,7 @@
 import { type Platform } from '../compatibility-tables/platform';
 import { redirectResourceTable } from '../compatibility-tables/redirect-resource-bridge';
 import { isRegisteredValidator, REDIRECT_RESOURCE_VALIDATOR_NAME, validate } from '../compatibility-tables/validators';
-import { PermissionsProblem, ValueIssueId } from '../compatibility-tables/validators/messages';
+import { DnsRewriteProblem, PermissionsProblem, ValueIssueId } from '../compatibility-tables/validators/messages';
 import { ValidationContext, type ValidationIssue } from '../compatibility-tables/validators/types';
 import { type Modifier } from '../nodes';
 import { EQUALS } from '../utils/constants';
@@ -25,6 +25,7 @@ const PARSE_ERRORS: ReadonlySet<string> = new Set([
  */
 const INVALID_VALUES: ReadonlySet<string> = new Set([
     ValueIssueId.InvalidAppListValues,
+    ValueIssueId.InvalidDnsListValues,
     ValueIssueId.InvalidDomainListValues,
     ValueIssueId.InvalidMethodListValues,
     ValueIssueId.InvalidStealthOptionListValues,
@@ -63,6 +64,16 @@ const PERMISSIONS_ERROR_PREFIXES: ReadonlyMap<unknown, string> = new Map([
 ]);
 
 /**
+ * Error prefixes of the problems in the value of `$dnsrewrite`.
+ */
+const DNS_REWRITE_ERROR_PREFIXES: ReadonlyMap<unknown, string> = new Map([
+    [DnsRewriteProblem.InvalidRecord, VALIDATION_ERROR_PREFIX.INVALID_DNS_RECORD],
+    [DnsRewriteProblem.InvalidRecordType, VALIDATION_ERROR_PREFIX.INVALID_DNS_RECORD_TYPE],
+    [DnsRewriteProblem.InvalidResponseCode, VALIDATION_ERROR_PREFIX.INVALID_DNS_RESPONSE_CODE],
+    [DnsRewriteProblem.WrongNumberOfParts, VALIDATION_ERROR_PREFIX.INVALID_DNS_REWRITE_PARTS],
+]);
+
+/**
  * Converts a structured validation issue from a sub-validator
  * into the human-readable string expected by the legacy API.
  *
@@ -93,6 +104,17 @@ const formatIssue = (issue: ValidationIssue, modifierName: string, modifierValue
     // Negated values
     if (NEGATED_VALUES.has(messageId)) {
         return `${VALIDATION_ERROR_PREFIX.NOT_NEGATABLE_VALUE}: '${modifierName}': ${formatValues(data?.values)}`;
+    }
+
+    // Repeated values
+    if (messageId === ValueIssueId.RepeatedDnsTypes) {
+        return `${VALIDATION_ERROR_PREFIX.REPEATED_VALUES}: '${modifierName}': ${formatValues(data?.values)}`;
+    }
+
+    // DNS rewrites
+    const dnsRewritePrefix = DNS_REWRITE_ERROR_PREFIXES.get(data?.message);
+    if (dnsRewritePrefix) {
+        return `${dnsRewritePrefix}: '${modifierName}': '${modifierValue}'`;
     }
 
     // Mixed method negations

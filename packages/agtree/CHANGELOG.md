@@ -120,8 +120,9 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
   `Platform.AdgDnsCloud` (AdGuard DNS), `Platform.AdgDnsApps` (DNS filtering of
   AdGuard apps) and `Platform.AdgDnsAny`. `Platform.Any` and `Platform.AdgAny` do not
   contain them.
-- Modifier compatibility data of the DNS products for `$important`, `$badfilter`
-  and `$denyallow`.
+- Modifier compatibility data of the DNS products: `$important`, `$badfilter` and
+  `$denyallow`, and the new `$client`, `$ctag`, `$dnsrewrite`, `$dnstype` and
+  `$respgeo`. The validator checks the values of the new modifiers too.
 - More modifier aliases in the compatibility data, e.g. `$queryprune` for AdGuard
   and uBlock Origin, `$beacon` and `$responseheader` for uBlock Origin, and
   `$background` for Adblock Plus.

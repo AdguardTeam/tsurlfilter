@@ -1,0 +1,11 @@
+common:
+  name: respgeo
+  description: |-
+    The `$respgeo` modifier limits a rule to responses with an IP address from a country
+    or from an autonomous system (ASN).
+  docs: https://adguard-dns.io/kb/general/dns-filtering-syntax/#respgeo-modifier
+  assignable: true
+  negatable: false
+  value_format: pipe_separated_response_locations
+
+adg_dns_cloud:

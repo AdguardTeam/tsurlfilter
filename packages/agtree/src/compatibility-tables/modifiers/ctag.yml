@@ -1,0 +1,9 @@
+common:
+  name: ctag
+  description: The `$ctag` modifier limits a rule to clients with a tag. The tags are set in the settings of AdGuard Home.
+  docs: https://adguard-dns.io/kb/general/dns-filtering-syntax/#ctag-modifier
+  assignable: true
+  negatable: false
+  value_format: pipe_separated_client_tags
+
+adg_dns_home:

@@ -32,6 +32,11 @@ const DNS_LIST_CHARACTERS = /[,$]/g;
 const UNESCAPED_DNS_LIST_CHARACTERS = /(?<!\\)[,$]/g;
 
 /**
+ * Name of the modifier whose value can contain any character, and that DNS filtering of AdGuard apps does not have.
+ */
+const CLIENT_MODIFIER = 'client';
+
+/**
  * Matches a text after the last `$` of a rule that AdGuard apps always read as the modifiers.
  */
 const MODIFIER_LIST = /^(?:[a-z~]|$)/i;
@@ -202,7 +207,8 @@ export class ModifierChecks {
      * @returns An error, or nothing.
      */
     private static checkDnsListCharacters(name: string, value: string, platform: Platform): ModifierProblem[] {
-        const pattern = platform.matches(Platform.AdgDnsApps) ? DNS_LIST_CHARACTERS : UNESCAPED_DNS_LIST_CHARACTERS;
+        const hasEscapes = !platform.matches(Platform.AdgDnsApps) || name === CLIENT_MODIFIER;
+        const pattern = hasEscapes ? UNESCAPED_DNS_LIST_CHARACTERS : DNS_LIST_CHARACTERS;
         const characters = [...new Set(value.match(pattern))].map((character) => `'${character}'`);
 
         return characters.length === 0 ? [] : [{

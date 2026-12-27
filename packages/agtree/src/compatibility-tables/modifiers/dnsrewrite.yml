@@ -1,0 +1,13 @@
+common:
+  name: dnsrewrite
+  description: |-
+    The `$dnsrewrite` modifier replaces the response to a DNS request.
+    An exception rule without a value turns off all rewrites of the domain.
+    AdGuard DNS supports the modifier only in the rules of a user, and not in public filter lists.
+  docs: https://adguard-dns.io/kb/general/dns-filtering-syntax/#dnsrewrite-modifier
+  assignable: true
+  negatable: false
+  value_optional: true
+  value_format: dns_rewrite_value
+
+adg_dns_any:

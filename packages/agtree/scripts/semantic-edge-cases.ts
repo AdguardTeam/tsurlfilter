@@ -326,7 +326,7 @@ export const SEMANTIC_CASES: readonly EdgeCase[] = [
         `doc-validation-${String(36 + index).padStart(3, '0')}`,
         `||example.com^$${name}=example`,
         ['RES-07'],
-        rules(ADG_UNSUPPORTED, ValidationVerdict.Error, KnownIssue.LibraryDefect, 'does not support'),
+        rules(ADG_UNSUPPORTED, ValidationVerdict.Error, undefined, 'does not support'),
     )),
     network(
         'doc-validation-040',

@@ -1,0 +1,13 @@
+common:
+  name: dnstype
+  description: The `$dnstype` modifier limits a rule to the types of DNS records, e.g. `AAAA`.
+  docs: https://adguard-dns.io/kb/general/dns-filtering-syntax/#dnstype-modifier
+  assignable: true
+  negatable: false
+  value_format: pipe_separated_dns_types
+
+adg_dns_home|adg_dns_cloud:
+
+adg_dns_apps:
+  value_optional: true
+  value_optional_exception_only: true

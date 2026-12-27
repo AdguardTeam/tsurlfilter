@@ -112,6 +112,21 @@ const REQUEST_HEADER_PREFIX = 'request:';
 const ANY_DOMAIN_PATTERN = /^\|{1,2}(?:[a-z]+:\/\/)?[*^]?$/i;
 
 /**
+ * Name of the modifier that rewrites a DNS response.
+ */
+const DNSREWRITE_MODIFIER = 'dnsrewrite';
+
+/**
+ * Matches a `$dnsrewrite` value with a `PTR` record as the apps read it, e.g. `NOERROR;PTR;example.net.`.
+ */
+const PTR_RECORD = /^;*[^;]+;+\s*PTR\s*;/i;
+
+/**
+ * Matches the pattern that the apps need for a `PTR` record, e.g. `||1.0.0.127.in-addr.arpa.^`.
+ */
+const REVERSED_ADDRESS_PATTERN = /^\|\|?[^*]*\.(?:in-addr|ip6)\.arpa\.[|^/]+$/;
+
+/**
  * Child combinator of CSS selectors.
  */
 const CHILD_COMBINATOR = '>';
@@ -362,6 +377,17 @@ export class RuleValidator {
                     modifier,
                 );
             }
+        }
+
+        // The DNS filtering of the apps accepts a `PTR` record only for a reversed address with a dot at its end
+        if (
+            isDnsOfApps
+            && !REVERSED_ADDRESS_PATTERN.test(rule.pattern.value)
+            && modifiers.some(({ value }, index) => (
+                names[index] === DNSREWRITE_MODIFIER && PTR_RECORD.test(value?.value ?? '')
+            ))
+        ) {
+            ctx.addErrorFromNode(RULE_VALIDATION_MESSAGE.PTR_PATTERN, rule.pattern);
         }
 
         // https://adguard.com/kb/general/ad-filtering/create-own-filters/#denyallow-modifier

@@ -1941,6 +1941,13 @@ describe('characters of the modifier list in a value for DNS products', () => {
             expect(ModifierChecks.checkListCharacters(modifier, platform)).toEqual(problems);
         }
     });
+
+    test('can be escaped in $client for all products, because the apps do not have it', () => {
+        for (const platform of [HOME, CLOUD, ANY]) {
+            expect(ModifierChecks.checkListCharacters(parseModifier(String.raw`client=a\,b\$c`), platform)).toEqual([]);
+            expect(ModifierChecks.checkListCharacters(parseModifier('client=a,b'), platform)).toHaveLength(1);
+        }
+    });
 });
 
 test.each([
@@ -2179,6 +2186,10 @@ describe('value validators', () => {
 
     test.each([
         ['csp_value', 'EMPTY_CSP_VALUE'],
+        ['pipe_separated_client_tags', 'EMPTY_DNS_LIST'],
+        ['pipe_separated_clients', 'EMPTY_DNS_LIST'],
+        ['pipe_separated_dns_types', 'EMPTY_DNS_LIST'],
+        ['pipe_separated_response_locations', 'EMPTY_DNS_LIST'],
         ['permissions_value', 'EMPTY_PERMISSIONS_VALUE'],
         ['pipe_separated_apps', 'EMPTY_APP_LIST'],
         ['pipe_separated_denyallow_domains', 'EMPTY_DOMAIN_LIST'],
@@ -2202,7 +2213,22 @@ describe('value validators', () => {
         ]);
     });
 
+    test('dns_rewrite_value reports an empty value for every product', () => {
+        for (const platform of [Platform.AdgDnsHome, Platform.AdgDnsCloud, Platform.AdgDnsApps, Platform.AdgDnsAny]) {
+            const context = new ValidationContext();
+            validate('dns_rewrite_value', '', context, platform);
+
+            expect(context.issues?.map(({ messageId, data }) => [messageId, data?.message]))
+                .toEqual([['INVALID_DNS_REWRITE', 'Wrong number of parts']]);
+        }
+    });
+
     test.each([
+        ['dns_rewrite_value', 'NOERROR;SRV;1 2 3 example.net', ['INVALID_DNS_REWRITE']],
+        ['pipe_separated_dns_types', 'A', []],
+        ['pipe_separated_dns_types', 'NOTYPE|A|~A', ['INVALID_DNS_LIST_VALUES', 'REPEATED_DNS_TYPES']],
+        ['pipe_separated_dns_types', 'TYPE65', ['INVALID_DNS_LIST_VALUES']],
+        ['pipe_separated_dns_types', 'RESINFO', ['INVALID_DNS_LIST_VALUES']],
         ['regexp', 'a', []],
         ['regexp', '/a/', []],
         ['regexp', '[', ['INVALID_REGEXP']],

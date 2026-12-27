@@ -19,7 +19,6 @@ const UBO_MV3 = [Platform.UboExtChromeMv3, Platform.UboExtOperaMv3, Platform.Ubo
 const ABP_CHROMIUM_MV2 = [Platform.AbpExtChrome, Platform.AbpExtOpera, Platform.AbpExtEdge];
 const ABP_MV2 = [...ABP_CHROMIUM_MV2, Platform.AbpExtFirefox];
 const ABP_MV3 = [Platform.AbpExtChromeMv3, Platform.AbpExtOperaMv3, Platform.AbpExtEdgeMv3];
-const DNS = [Platform.AdgDnsHome, Platform.AdgDnsCloud, Platform.AdgDnsApps];
 
 /**
  * Validates one modifier for one product.
@@ -145,13 +144,21 @@ describe('modifier data', () => {
     });
 
     describe('DNS products', () => {
-        test.each(DNS.map((platform) => [platform.toString(), platform] as const))(
-            '%s supports only the DNS modifiers',
-            (_id, platform) => {
-                expect([...modifiersCompatibilityTable.getAll(platform).keys()].sort())
-                    .toEqual(['badfilter', 'denyallow', 'important']);
-            },
-        );
+        test.each([
+            [Platform.AdgDnsHome, ['client', 'ctag', 'dnsrewrite', 'dnstype']],
+            [Platform.AdgDnsCloud, ['client', 'dnsrewrite', 'dnstype', 'respgeo']],
+            [Platform.AdgDnsApps, ['dnsrewrite', 'dnstype']],
+        ])('%s supports only the DNS modifiers', (platform, ownNames) => {
+            expect([...modifiersCompatibilityTable.getAll(platform).keys()].sort())
+                .toEqual(['badfilter', 'denyallow', 'important', ...ownNames].sort());
+        });
+
+        test.each(['client', 'ctag', 'dnsrewrite', 'dnstype', 'respgeo'])('$%s is only for DNS products', (name) => {
+            expect(modifiersCompatibilityTable.supports(name, Platform.Any)).toBe(false);
+            expect(modifiersCompatibilityTable.supports(name, Platform.AdgDnsAny)).toBe(true);
+            expect(modifiersCompatibilityTable.queryAll(name, Platform.AdgDnsAny).map(({ docs }) => docs))
+                .toContain(`https://adguard-dns.io/kb/general/dns-filtering-syntax/#${name}-modifier`);
+        });
 
         test('are not in the answers for the other products of AdGuard', () => {
             const { docs } = modifiersCompatibilityTable.get('important', Platform.AdgDnsHome)!;

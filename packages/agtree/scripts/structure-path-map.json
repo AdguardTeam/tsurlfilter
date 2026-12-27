@@ -488,6 +488,12 @@
             "issue": "v6-architecture"
         },
         {
+            "current": "src/compatibility-tables/validators/dns-rewrite-value.ts",
+            "target": "src/validator/values/dns-rewrite-value.ts",
+            "action": "move",
+            "issue": "v6-architecture"
+        },
+        {
             "current": "src/compatibility-tables/validators/domain-checks.ts",
             "target": "src/validator/values/domain-checks.ts",
             "action": "move",
@@ -518,8 +524,26 @@
             "issue": "v6-architecture"
         },
         {
+            "current": "src/compatibility-tables/validators/pipe-separated-client-tags.ts",
+            "target": "src/validator/values/pipe-separated-client-tags.ts",
+            "action": "move",
+            "issue": "v6-architecture"
+        },
+        {
+            "current": "src/compatibility-tables/validators/pipe-separated-clients.ts",
+            "target": "src/validator/values/pipe-separated-clients.ts",
+            "action": "move",
+            "issue": "v6-architecture"
+        },
+        {
             "current": "src/compatibility-tables/validators/pipe-separated-denyallow-domains.ts",
             "target": "src/validator/values/pipe-separated-denyallow-domains.ts",
+            "action": "move",
+            "issue": "v6-architecture"
+        },
+        {
+            "current": "src/compatibility-tables/validators/pipe-separated-dns-types.ts",
+            "target": "src/validator/values/pipe-separated-dns-types.ts",
             "action": "move",
             "issue": "v6-architecture"
         },
@@ -532,6 +556,12 @@
         {
             "current": "src/compatibility-tables/validators/pipe-separated-methods.ts",
             "target": "src/validator/values/pipe-separated-methods.ts",
+            "action": "move",
+            "issue": "v6-architecture"
+        },
+        {
+            "current": "src/compatibility-tables/validators/pipe-separated-response-locations.ts",
+            "target": "src/validator/values/pipe-separated-response-locations.ts",
             "action": "move",
             "issue": "v6-architecture"
         },
