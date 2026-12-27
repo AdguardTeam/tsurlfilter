@@ -184,15 +184,31 @@ export class ContractModel {
             if (!owner) {
                 throw new Error(`${exported.name} is not declared in the contract`);
             }
-            // `export { type X }` exports no value, although the symbol behind it can have one.
-            const isTypeOnly = exported.declarations?.some(ts.isTypeOnlyImportOrExportDeclaration) === true;
             result.set(exported.name, {
                 entry: owner,
-                isValue: !isTypeOnly && (symbol.flags & ts.SymbolFlags.Value) !== 0,
+                isValue: !this.isTypeOnly(exported) && (symbol.flags & ts.SymbolFlags.Value) !== 0,
                 isDocumented: symbol.getDocumentationComment(this.checker).length > 0,
             });
         }
         return result;
+    }
+
+    /**
+     * Checks whether `type` in an export or in an import behind it removes the value of a name.
+     *
+     * @param exported Exported symbol.
+     *
+     * @returns Whether only the type is exported.
+     */
+    private isTypeOnly(exported: ts.Symbol): boolean {
+        let symbol: ts.Symbol | undefined = exported;
+        while (symbol && (symbol.flags & ts.SymbolFlags.Alias) !== 0) {
+            if (symbol.declarations?.some(ts.isTypeOnlyImportOrExportDeclaration)) {
+                return true;
+            }
+            symbol = this.checker.getImmediateAliasedSymbol(symbol);
+        }
+        return false;
     }
 
     /**
@@ -237,9 +253,49 @@ export class ContractModel {
      * @returns Names of the functions with the name of the parameter: `generateRule(node)`.
      */
     public getParametersForMutableNodes(entry: ContractEntry): string[] {
-        const overloads = new Map<string, ts.NodeArray<ts.ParameterDeclaration>[]>();
-        const add = (name: string, { parameters }: ts.SignatureDeclaration): void => {
-            overloads.set(name, [...overloads.get(name) ?? [], parameters]);
+        const result: string[] = [];
+        for (const [name, signatures] of this.getSignatures(entry)) {
+            const parameterLists = signatures.map(({ parameters }) => parameters);
+            const longest = parameterLists.reduce((a, b) => (b.length > a.length ? b : a));
+            longest.forEach((parameter, index) => {
+                const usages = parameterLists.map((parameters) => this.getNodeUsages(parameters[index]?.type));
+                if (
+                    usages.some((usage) => usage.has(NodeUsage.Mutable))
+                    && !usages.some((usage) => usage.has(NodeUsage.Readonly) && !usage.has(NodeUsage.Mutable))
+                ) {
+                    result.push(`${name}(${parameter.name.getText()})`);
+                }
+            });
+        }
+        return result;
+    }
+
+    /**
+     * Returns the functions and methods that take readonly nodes and return mutable ones. This is right only for a
+     * copy, because any other result can be a part of the input.
+     *
+     * @param entry Entry with a contract file.
+     *
+     * @returns Names of the functions.
+     */
+    public getFunctionsWithMutableResults(entry: ContractEntry): string[] {
+        return [...this.getSignatures(entry)].filter(([, signatures]) => signatures.some(({ parameters, type }) => (
+            parameters.some((parameter) => this.getNodeUsages(parameter.type).has(NodeUsage.Readonly))
+            && this.getNodeUsages(type).has(NodeUsage.Mutable)
+        ))).map(([name]) => name);
+    }
+
+    /**
+     * Returns the signatures of all functions, methods and constructors.
+     *
+     * @param entry Entry with a contract file.
+     *
+     * @returns Overloads by name. A method has the name of its class or interface in front.
+     */
+    private getSignatures(entry: ContractEntry): Map<string, ts.SignatureDeclaration[]> {
+        const result = new Map<string, ts.SignatureDeclaration[]>();
+        const add = (name: string, signature: ts.SignatureDeclaration): void => {
+            result.set(name, [...result.get(name) ?? [], signature]);
         };
         for (const statement of this.getFile(entry).statements) {
             if (ts.isFunctionDeclaration(statement)) {
@@ -251,20 +307,6 @@ export class ContractModel {
                     }
                 }
             }
-        }
-
-        const result: string[] = [];
-        for (const [name, signatures] of overloads) {
-            const longest = signatures.reduce((a, b) => (b.length > a.length ? b : a));
-            longest.forEach((parameter, index) => {
-                const usages = signatures.map((parameters) => this.getNodeUsages(parameters[index]?.type));
-                if (
-                    usages.some((usage) => usage.has(NodeUsage.Mutable))
-                    && !usages.some((usage) => usage.has(NodeUsage.Readonly) && !usage.has(NodeUsage.Mutable))
-                ) {
-                    result.push(`${name}(${parameter.name.getText()})`);
-                }
-            });
         }
         return result;
     }
@@ -278,7 +320,7 @@ export class ContractModel {
      */
     private getNodeUsages(type: ts.TypeNode | undefined): Set<NodeUsage> {
         const result = new Set<NodeUsage>();
-        const anyNode = this.checker.getDeclaredTypeOfSymbol(this.getSymbol(ContractEntry.Root, 'AnyNode'));
+        const node = this.checker.getDeclaredTypeOfSymbol(this.getSymbol(ContractEntry.Root, 'Node'));
         const visit = (item: ts.Node): void => {
             if (ts.isTypeReferenceNode(item)) {
                 if (item.typeName.getText() === 'DeepReadonly') {
@@ -290,7 +332,7 @@ export class ContractModel {
                     reference.symbol.declarations?.filter(ts.isTypeParameterDeclaration).forEach(({ constraint }) => {
                         this.getNodeUsages(constraint).forEach((usage) => result.add(usage));
                     });
-                } else if (this.checker.isTypeAssignableTo(reference, anyNode)) {
+                } else if (this.checker.isTypeAssignableTo(reference, node)) {
                     result.add(NodeUsage.Mutable);
                 }
             }
@@ -311,16 +353,49 @@ export class ContractModel {
      * @returns Values by member name.
      */
     public getValueSet(entry: ContractEntry, name: string): Map<string, string | number> {
-        const type = this.checker.getTypeOfSymbol(this.getSymbol(entry, name));
+        const result = this.readValueSet(this.getSymbol(entry, name));
+        if (!result) {
+            throw new Error(`${name} is no value set`);
+        }
+        return result;
+    }
+
+    /**
+     * Returns all value sets of an entry.
+     *
+     * @param entry Entry with a contract file.
+     *
+     * @returns Values by the name of the set and the name of the member.
+     */
+    public getValueSets(entry: ContractEntry): Map<string, Map<string, string | number>> {
+        const result = new Map<string, Map<string, string | number>>();
+        for (const [name, { isValue }] of this.getExports(entry)) {
+            const values = isValue ? this.readValueSet(this.getSymbol(entry, name)) : null;
+            if (values) {
+                result.set(name, values);
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Reads the members of a constant that is a value set.
+     *
+     * @param symbol Symbol of the constant.
+     *
+     * @returns Values by member name, `null` for a value that is no object with only literals.
+     */
+    private readValueSet(symbol: ts.Symbol): Map<string, string | number> | null {
         const result = new Map<string, string | number>();
-        for (const member of type.getProperties()) {
+        const type = this.checker.getTypeOfSymbol(symbol);
+        for (const member of (type.flags & ts.TypeFlags.Object) !== 0 ? type.getProperties() : []) {
             const memberType = this.checker.getTypeOfSymbol(member);
             if (!memberType.isStringLiteral() && !memberType.isNumberLiteral()) {
-                throw new Error(`${name}.${member.name} is no literal`);
+                return null;
             }
             result.set(member.name, memberType.value);
         }
-        return result;
+        return result.size > 0 ? result : null;
     }
 
     /**

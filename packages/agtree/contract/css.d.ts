@@ -151,7 +151,7 @@ export function decodeCssIdent(text: string): string;
 // Options
 // ---------------------------------------------------------------------------------------------------------------------
 
-/** Limit of all functions and readers. A value out of range is a `RangeError`. */
+/** Limit of all parse functions and readers. A value out of range is a `RangeError`. */
 export interface CssTokenLimit {
     /** Default 4,194,304, highest value 16,777,215. */
     maxTokens?: number;
@@ -169,9 +169,7 @@ export interface CssReaderOptions extends CssTokenLimit {
 }
 
 /** Options of {@link CssStylesheetReader}. */
-export interface CssStylesheetReaderOptions extends CssLimits {
-    dialect: CssDialect;
-}
+export interface CssStylesheetReaderOptions extends CssReaderOptions, CssLimits {}
 
 /** Options that all parse functions of this entry have. */
 export interface CssFragmentOptions extends FragmentOptions, CssTokenLimit {}

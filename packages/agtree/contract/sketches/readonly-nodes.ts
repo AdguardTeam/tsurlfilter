@@ -1,7 +1,7 @@
 /**
  * @file Sketch of a consumer that keeps a deep-frozen filter list and changes only copies of its rules. It only has to
- * compile: it shows that every function that reads takes the readonly nodes without a cast, and that a copy keeps the
- * type of its node.
+ * compile: it shows that the functions it uses take the readonly nodes without a cast, and that a copy keeps the type
+ * of its node.
  */
 
 import {
@@ -49,7 +49,7 @@ export class FrozenListSketch {
     }
 
     /**
-     * Moves the pattern of one rule to a copy of another one.
+     * Copies a rule and gives the copy the pattern of another rule.
      *
      * @param target Rule that keeps its modifiers.
      * @param source Rule with the new pattern.
