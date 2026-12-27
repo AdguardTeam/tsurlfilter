@@ -1,15 +1,18 @@
 /**
  * @file Sketch of a consumer that keeps a deep-frozen filter list and changes only copies of its rules. It only has to
- * compile: it shows that the functions it uses take the readonly nodes without a cast, and that a copy keeps the type
- * of its node.
+ * compile: it shows that the functions it uses take the readonly nodes without a cast, that a copy keeps the type of
+ * its node, and that a search in a mutable list gives mutable nodes.
  */
 
 import {
+    type AnyNode,
     cloneNode,
     type DeepReadonly,
     detachNode,
     type FilterList,
     find,
+    findAll,
+    findLast,
     generateRule,
     getModifierCheckMessage,
     type Modifier,
@@ -84,6 +87,53 @@ export class FrozenListSketch {
     public getFirstParameter(): string | null {
         const parameter = find(this.list, (node) => node.type === NodeType.Parameter);
         return parameter ? unescapeParameter(parameter) : null;
+    }
+
+    /**
+     * Changes the first parameter of a mutable list. The test gives the type of the node, so it needs no cast.
+     *
+     * @param list Mutable list.
+     * @param value New value.
+     */
+    public static setFirstParameter(list: FilterList, value: string): void {
+        const parameter = find(list, (node) => node.type === NodeType.Parameter);
+        if (parameter) {
+            parameter.value = value;
+        }
+    }
+
+    /**
+     * Makes every network rule of a mutable list an exception.
+     *
+     * @param list Mutable list.
+     */
+    public static allowAll(list: FilterList): void {
+        for (const rule of findAll(list, FrozenListSketch.isNetworkRule)) {
+            rule.exception = true;
+        }
+    }
+
+    /**
+     * Makes only the last network rule of a mutable list an exception.
+     *
+     * @param list Mutable list.
+     */
+    public static allowLast(list: FilterList): void {
+        const rule = findLast(list, FrozenListSketch.isNetworkRule);
+        if (rule) {
+            rule.exception = true;
+        }
+    }
+
+    /**
+     * Tests the type of a node.
+     *
+     * @param node Node to test.
+     *
+     * @returns Whether it is a network rule.
+     */
+    private static isNetworkRule(node: AnyNode): node is NetworkRule {
+        return node.type === NodeType.NetworkRule;
     }
 
     /**
