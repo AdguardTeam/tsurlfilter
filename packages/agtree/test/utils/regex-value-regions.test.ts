@@ -259,11 +259,13 @@ describe('findNetworkRuleSeparatorIndex', () => {
         ['/ads[/$domain=a.com]x$/', -1],
         ['/ads[/$domain=/x/', 6],
         ['/ads[/$]/$script', 9],
+        ['/[/$a,]b/', -1],
         [String.raw`||example.com^\$script`, -1],
         ['||example.com^', -1],
         ['$script', 0],
         [' $script', 1],
         ['$a=/b/,$c', 7],
+        ['$a=/b$c,d/', 0],
         ['a$replace=/a/b/$c', 15],
         ['a$b=/c$d/,e', 1],
         ['a$b=/c$d/x$e', 10],
@@ -275,8 +277,13 @@ describe('findNetworkRuleSeparatorIndex', () => {
         expect(node).toMatchObject({ pattern: { end: expected === -1 ? rule.length : expected } });
     });
 
-    test('scans only the given range', () => {
-        expect(findNetworkRuleSeparatorIndex('||example.com^$script', 14)).toBe(-1);
-        expect(findNetworkRuleSeparatorIndex('||example.com^$script', 15)).toBe(-1);
+    test.each([
+        ['||example.com^$script', 14, -1],
+        ['||example.com^$script', 15, -1],
+        ['/ads[$a,b/]/', 10, -1],
+        ['/a$b,c/d', 7, -1],
+        ['a$b=/c$d,e/x', 11, 1],
+    ])('scans %s only up to %i', (rule, end, expected) => {
+        expect(findNetworkRuleSeparatorIndex(rule, end)).toBe(expected);
     });
 });

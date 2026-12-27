@@ -100,6 +100,8 @@ structural parse, and SHOULD NOT create objects for a usual rule:
       regexp value.
     - `isRegexValue()` creates a `RegexLiteralFinder` for a value such as the one
       in `$removeparam=/abc/`.
+    - `isWholeRuleRegex()` creates a `RegexLiteralFinder` for a network rule that
+      starts and ends with a `/`, such as `/ads/`.
     - The parsers of CSS injection rules and declaration lists create a
       `CssScanner`.
     - The preprocessor parser creates a view of `ctx.data` for `!#if` and
