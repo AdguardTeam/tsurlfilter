@@ -45,6 +45,26 @@ describe('AST schema', () => {
         }
     });
 
+    it('allows an empty location only for lists, texts and damaged CSS', () => {
+        const types = Object.keys(SCHEMA).filter((type) => SCHEMA[type].canBeEmpty);
+
+        expect(types.sort()).toEqual([
+            'CssBlock',
+            'CssDeclarationList',
+            'CssInvalid',
+            'CssStylesheet',
+            'DomainList',
+            'EmptyRule',
+            'FilterList',
+            'ModifierList',
+            'NetworkPattern',
+            'Parameter',
+            'ParameterList',
+            'Raw',
+            'Value',
+        ]);
+    });
+
     it('gives every kind of Raw the name of a node type', () => {
         const kinds = SCHEMA.Raw.fields.kind.values ?? [];
 
