@@ -72,6 +72,7 @@ export const ROOT_REEXPORTS: Readonly<Partial<Record<ContractEntry, readonly str
         'listConversionToText',
         'parseConversionSourceMap',
         'type ConversionDiagnostic',
+        'type ConversionOutcomeBase',
         'type ListConversion',
         'type ListConversionOptions',
         'type RuleNodeConversion',

@@ -1,7 +1,3 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-
 import { describe, expect, it } from 'vitest';
 
 import { FieldKind } from '../../src/ast/schema';
@@ -79,18 +75,11 @@ describe('AST schema', () => {
  * @returns Description of the field.
  */
 function describeField(field: string): SchemaField {
-    const directory = mkdtempSync(path.join(tmpdir(), 'agtree-contract-'));
-    try {
-        const file = path.join(directory, 'index.d.ts');
-        writeFileSync(file, `
-            export interface Value { type: 'Value'; ${field} }
-            export interface Other { type: 'Other' }
-            export type AnyNode = Value | Other;
-        `);
-        return new ContractModel({ [ContractEntry.Root]: file }).getNodeTypes().get('Value')!.fields.field;
-    } finally {
-        rmSync(directory, { recursive: true, force: true });
-    }
+    return ContractModel.compile(`
+        export interface Value { type: 'Value'; ${field} }
+        export interface Other { type: 'Other' }
+        export type AnyNode = Value | Other;
+    `).getNodeTypes().get('Value')!.fields.field;
 }
 
 describe('fields of the contract', () => {
