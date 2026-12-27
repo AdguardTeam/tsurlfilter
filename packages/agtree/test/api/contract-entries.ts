@@ -1,8 +1,9 @@
 /**
  * @file Public entries of the planned 6.0.0 package, as data.
  *
- * Six entries have a file in `contract/`. The other entries are parts of the root entry: they export the same
- * objects under the same names. `contract-declarations.test.ts` checks that the names exist and that none is missing.
+ * The entries of `CONTRACT_FILES` have a file in `contract/`. The entries of `ROOT_SLICES` are parts of the root entry:
+ * they export the same objects under the same names. `contract-declarations.test.ts` checks that the names exist and
+ * that none is missing.
  */
 
 /**
