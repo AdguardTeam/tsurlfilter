@@ -87,20 +87,24 @@ export class StructuralConverter {
     release(): void;
 }
 
-/** A diagnostic of a list. */
-export interface ConversionDiagnostic {
+/** Why a rule was not converted exactly. */
+export interface RuleTextDiagnostic {
+    readonly code: ConversionDiagnosticCode;
+    /** Relative to the first character of the trimmed rule. The value -1 stands for the whole rule. */
+    readonly start: number;
+    /** Relative to the first character of the trimmed rule. The value -1 stands for the whole rule. */
+    readonly end: number;
+}
+
+/** The same for a line of a list. */
+export interface ConversionDiagnostic extends RuleTextDiagnostic {
     /** Number of the line, from 0. */
     readonly line: number;
-    readonly code: ConversionDiagnosticCode;
-    /** Relative to the first character of the rule. The value -1 stands for the whole rule. */
-    readonly start: number;
-    /** Relative to the first character of the rule. The value -1 stands for the whole rule. */
-    readonly end: number;
 }
 
 /**
  * Outcome for a list, as plain data. `structuredClone` keeps it, and so do storages that work in the same way, such as
- * IndexedDB. `JSON` does not, because it writes an `Int32Array` as an object with the keys `0`, `1`, ….
+ * IndexedDB. `JSON` does not, because it writes a typed array as an object with the keys `0`, `1`, ….
  */
 export interface ListConversion {
     readonly format: 2;
@@ -143,23 +147,9 @@ export class ListConversionBuilder {
     finish(lineCount: number): ListConversion;
 }
 
-/** Diagnostic of a single rule. */
-export interface RuleTextDiagnostic {
-    readonly code: ConversionDiagnosticCode;
-    /** Relative to the first character of the trimmed rule. The value -1 stands for the whole rule. */
-    readonly start: number;
-    /** Relative to the first character of the trimmed rule. The value -1 stands for the whole rule. */
-    readonly end: number;
-}
-
-/** Outcome for the text of a rule. */
-export interface RuleTextConversion {
+/** Common fields of the outcome for one rule. */
+export interface ConversionOutcomeBase {
     readonly status: ConversionStatus;
-    /**
-     * The rules that replace the text. `Unchanged` has one, the trimmed text. `Converted` and `Lossy` have at least
-     * one, always in the same order for the same rule. `Unsupported` and `Invalid` have none.
-     */
-    readonly forms: readonly string[];
     /**
      * `null` for `Converted`, and for `Unchanged` unless the rule was kept because of a limit. Every other status has
      * one.
@@ -167,16 +157,23 @@ export interface RuleTextConversion {
     readonly diagnostic: RuleTextDiagnostic | null;
 }
 
-/** Outcome for the node of a rule. */
-export interface RuleNodeConversion {
-    readonly status: ConversionStatus;
+/** Outcome for the text of a rule. */
+export interface RuleTextConversion extends ConversionOutcomeBase {
     /**
-     * The nodes of {@link RuleTextConversion.forms}, with the same number and order. For `Unchanged` it is the input
-     * node itself.
+     * The rules that replace the text: one for `Unchanged`, the trimmed text, at least one for `Converted` and `Lossy`,
+     * and none for `Unsupported` and `Invalid`. If a rule calls several scriptlets, their rules have the same order. In
+     * all other cases, the order has no meaning, but it is always the same for the same rule.
      */
-    readonly result: readonly AnyRule[];
-    /** The same as {@link RuleTextConversion.diagnostic}. */
-    readonly diagnostic: RuleTextDiagnostic | null;
+    readonly forms: readonly string[];
+}
+
+/** Outcome for the node of a rule. */
+export interface RuleNodeConversion extends ConversionOutcomeBase {
+    /**
+     * The rules that replace the node, with the same number and order as {@link RuleTextConversion.forms}. For
+     * `Unchanged` it is the input node itself, so the nodes are readonly. `cloneNode` gives a copy that can be changed.
+     */
+    readonly result: readonly DeepReadonly<AnyRule>[];
 }
 
 /** Converts a list to AdGuard syntax. */
@@ -188,7 +185,7 @@ export function convertRuleText(text: string): RuleTextConversion;
 /**
  * Converts a node. It never throws because of the rule and never changes the input. To AdGuard syntax it converts the
  * generated text, read with the default options, so `syntax` of the node does not matter. To uBlock Origin syntax, a
- * rule with a `CssInvalid` is `Invalid`.
+ * rule with a `CssInvalid` is `Invalid`. A node that `generateRule` refuses is a `TypeError`.
  */
 export function convertRule(node: DeepReadonly<AnyRule>, target: ConversionTarget): RuleNodeConversion;
 
@@ -212,9 +209,9 @@ export function getConverterFingerprint(): string;
 export function getConversionMessage(code: ConversionDiagnosticCode): string;
 
 /**
- * Names of the modifiers that the conversion to AdGuard syntax writes as `name`, for example `inline-font` and
- * `inline-script` for `csp`, or `1p`, `3p` and `first-party` for `third-party`. So this includes modifiers that are no
- * aliases in the compatibility tables. The array is empty if there are none.
+ * Names of all modifiers that the conversion to AdGuard syntax replaces with the modifier `name` or its negation, for
+ * example `inline-font` and `inline-script` for `csp`, or `1p`, `3p` and `first-party` for `third-party`. Some of them
+ * are no aliases in the compatibility tables. The array is empty if there are none.
  */
 export function getModifierAliases(name: string): readonly string[];
 
@@ -231,7 +228,7 @@ export interface StoredConversionSourceMap {
 }
 
 /**
- * Reads conversion data that version 5 stored. Other data is a `TypeError`, also a key of `conversions` that is no
- * offset and a value that is no index of `originals`. Only version 6 has this function.
+ * Reads conversion data that version 5 stored. It throws a `TypeError` for other data, for a key of `conversions` that
+ * is no integer from 0, and for a value that is no index of `originals`. Only version 6 has this function.
  */
 export function parseConversionSourceMap(value: unknown): StoredConversionSourceMap;

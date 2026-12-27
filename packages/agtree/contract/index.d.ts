@@ -925,45 +925,45 @@ export interface Domain extends Node {
 }
 
 /** Common fields of the items of `$app`, `$method` and `$stealth`. The location of an item includes the `~`. */
-export interface ListItemBase extends Node {
+export interface PipeListItemBase extends Node {
     /** Without the `~`. */
     value: string;
     exception: boolean;
 }
 
 /** Common fields of the values of `$app`, `$method` and `$stealth`. */
-export interface ListBase<T extends ListItemBase> extends Node {
+export interface PipeListBase<T extends PipeListItemBase> extends Node {
     separator: '|';
     children: T[];
 }
 
 /** Value of `$app`. */
-export interface AppList extends ListBase<App> {
+export interface AppList extends PipeListBase<App> {
     type: 'AppList';
 }
 
 /** One app. */
-export interface App extends ListItemBase {
+export interface App extends PipeListItemBase {
     type: 'App';
 }
 
 /** Value of `$method`. */
-export interface MethodList extends ListBase<Method> {
+export interface MethodList extends PipeListBase<Method> {
     type: 'MethodList';
 }
 
 /** One request method. */
-export interface Method extends ListItemBase {
+export interface Method extends PipeListItemBase {
     type: 'Method';
 }
 
 /** Value of `$stealth`. */
-export interface StealthOptionList extends ListBase<StealthOption> {
+export interface StealthOptionList extends PipeListBase<StealthOption> {
     type: 'StealthOptionList';
 }
 
 /** One option of `$stealth`. */
-export interface StealthOption extends ListItemBase {
+export interface StealthOption extends PipeListItemBase {
     type: 'StealthOption';
 }
 
@@ -1132,7 +1132,7 @@ export type CssSimpleSelector =
     | CssPseudoClassSelector
     | CssPseudoElementSelector;
 
-/** Declarations without nested rules, which only a {@link CssBlock} can have. A filter rule never has such a block. */
+/** Declarations without nested rules. Only a {@link CssBlock} can have nested rules, and a filter rule has no block. */
 export interface CssDeclarationList extends Node {
     type: 'CssDeclarationList';
     children: CssDeclaration[];
@@ -1368,8 +1368,8 @@ export function parseNetworkRule(source: string, options?: NetworkRuleOptions & 
 export function parseNetworkRule(
     source: string,
     options: NetworkRuleOptions & { hostRules: true },
-): NetworkRule | HostRule;
-export function parseNetworkRule(source: string, options?: NetworkRuleOptions): NetworkRule | HostRule;
+): AnyNetworkRule;
+export function parseNetworkRule(source: string, options?: NetworkRuleOptions): AnyNetworkRule;
 
 /** Parses a cosmetic rule. Text without a separator is the error `MissingCosmeticSeparator`. */
 export function parseCosmeticRule(source: string, options?: CosmeticRuleOptions): AnyCosmeticRule;
@@ -1385,9 +1385,11 @@ export function parseCommentRule(source: string, options?: CommentRuleOptions): 
 // them.
 //
 // Given the range of a node of a parsed rule, a function returns an equal node. Given the range of a `Raw`, it returns
-// the node of its kind. There are four exceptions:
+// the node of its kind. Exceptions:
 // - The body of an HTML filtering rule: only `components.html` gives an `HtmlFilteringRuleBody`.
-// - The selector list of a rule with operators of uBlock Origin, because its range contains the operators.
+// - Operators of uBlock Origin: no function reads them, and the range of a selector list or of a scriptlet body
+//   contains them.
+// - The empty modifier list of a cosmetic rule: `parseModifierList` throws `EmptyModifier`.
 // - The last raw argument in the body of an HTML filtering rule can have unbalanced brackets. `parseCssSelectorList`
 //   refuses them.
 // - A rule keeps a list value as `Raw` without a check. So `$domain=a.com||b.com` is a valid rule for the parser, but
@@ -1461,10 +1463,11 @@ export function parseNetworkPattern(source: string, options?: FragmentOptions): 
 //
 // The functions write every text as it is. They escape nothing, because the nodes hold escaped text. These texts are a
 // `TypeError`, because the result would be another rule or more than one:
-// - A line break in a rule, also in the `text` of its `raws`. Only the `raw` of an `InvalidRule` can have one, in
-//   `generateRule`.
-// - Text in quotes that ends before its closing quote or after it: `a'b` in single quotes, or a `\` at the end.
-//   `QuoteUtils` can escape such a text.
+// - A line break in a rule, or in the `text` of its `raws`. But `generateRule` writes the `raw` of an `InvalidRule` as
+//   it is.
+// - Text in quotes that ends before its closing quote, for example `a'b` in single quotes, or after it, with an odd
+//   number of `\` at its end. `QuoteUtils.quoteAndEscape` escapes the quotes, but not the `\`. A doubled quote in an
+//   attribute value of an AdGuard HTML filtering rule is allowed.
 // - The closing mark in the text of a `CssComment`.
 //
 // No other text is checked. For example, the consumer has to escape a `,` in the value of a modifier, else another
@@ -1544,7 +1547,7 @@ export const RuleProblemSeverity: {
 };
 export type RuleProblemSeverity = typeof RuleProblemSeverity[keyof typeof RuleProblemSeverity];
 
-/** Codes for all problems that no {@link ModifierCheck}, {@link CombinationCheck} or {@link SyntaxErrorCode} names. */
+/** Codes of an {@link OtherRuleProblem}, and `MissingModifier` of a {@link CombinationProblem}. */
 export const RuleProblemCode: {
     readonly SyntaxNotSupported: 'SyntaxNotSupported';
     /**
@@ -1858,12 +1861,12 @@ export class QuoteUtils {
     /** Removes the backslash before every escaped `char`. */
     static unescapeSingleEscapedOccurrences(text: string, char: string): string;
 
-    /** Type of the quotes around the text, `none` unless the same quote stands at both ends. */
+    /** Type of the quotes around the text, `none` if there are none. A single quote character is no pair. */
     static getStringQuoteType(text: string): QuoteType;
 
     /**
      * Changes the quotes around the text. The escapes follow the new type: `"a'b"` becomes `'a\'b'`. With `none`, the
-     * quotes of the old type stay escaped in the text.
+     * quotes of the old type are escaped in the result: `'a'b'` becomes `a\'b`.
      */
     static setStringQuoteType(text: string, quoteType: QuoteType): string;
 
@@ -1931,7 +1934,7 @@ export class RegExpUtils {
     /** Whether the pattern has the form that {@link RegExpUtils.negateRegexPattern} writes. */
     static isNegatedRegexPattern(pattern: string): boolean;
 
-    /** Reverses {@link RegExpUtils.negateRegexPattern}. Any other pattern stays as it is. */
+    /** Reverses {@link RegExpUtils.negateRegexPattern}. Any other pattern is only trimmed. */
     static removeNegationFromRegexPattern(pattern: string): string;
 
     /**
@@ -1961,11 +1964,14 @@ export class RegExpUtils {
 
 /** Functions for domains. */
 export class DomainUtils {
-    /** Whether the text is a domain, a hostname or an IPv4 address. `*.example.com` and `example.*` are valid too. */
+    /**
+     * Whether the text is a domain, a hostname or an IPv4 address. `*.example.com`, `example.*` and `*` are valid too.
+     * Uppercase ASCII letters and IPv6 addresses are not.
+     */
     static isValidDomainOrHostname(domain: string): boolean;
 }
 
-/** Values of the variables of a logical expression. A missing name is `false`, also the name `true`. */
+/** Values of the variables of a logical expression. A name that is not there is `false`, even the name `true`. */
 export type VariableTable = Readonly<Record<string, boolean>>;
 
 /** Functions for the condition of `!#if`. */
@@ -1998,7 +2004,7 @@ export class PositionProvider {
 /** A product, or a group in the meaning "at least one product of the group". */
 export type ProductQuery = ProductCode | ProductGroup;
 
-/** Common fields of the data of a modifier, a scriptlet and a redirect resource. A field is `null` without data. */
+/** Common fields of the data of a modifier, a scriptlet and a redirect resource. `null` means that there is no data. */
 export interface CompatibilityData {
     readonly name: string;
     /** Other names with the same meaning in this product. */
@@ -2034,9 +2040,9 @@ export interface ModifierData extends CompatibilityData {
     readonly blockOnly: boolean;
     /** It can stand only in an exception rule. */
     readonly exceptionOnly: boolean;
-    /** The value of an `assignable` modifier can be absent: `@@||example.com^$cookie`. */
+    /** The value of an `assignable` modifier can be absent: `||example.com^$removeparam`. */
     readonly valueOptional: boolean;
-    /** The value can be absent only in an exception rule. Then `valueOptional` is `true` too. */
+    /** Only an exception rule can leave out the value: `@@||example.com^$csp`. Then `valueOptional` is `true` too. */
     readonly valueOptionalExceptionOnly: boolean;
     /**
      * Form of the value: the source of a regular expression, or the name of a check that the validator has, such as
@@ -2047,11 +2053,9 @@ export interface ModifierData extends CompatibilityData {
     readonly valueFormatFlags: string | null;
 }
 
-/** Data of a scriptlet parameter. */
-export interface ScriptletParameterData {
+/** Data of a parameter of a scriptlet that takes any number of parameters. */
+export interface VariadicParameterData {
     readonly name: string;
-    /** Whether the parameter must be there. An empty one counts as absent. */
-    readonly required: boolean;
     readonly description: string | null;
     /** Source of a regular expression for the value. `null` allows every value. */
     readonly pattern: string | null;
@@ -2061,17 +2065,21 @@ export interface ScriptletParameterData {
     readonly debug: boolean;
 }
 
-/** Data of a parameter of a scriptlet that takes any number of parameters. */
-export type VariadicParameterData = Omit<ScriptletParameterData, 'required'>;
+/** Data of a scriptlet parameter at a fixed place. */
+export interface ScriptletParameterData extends VariadicParameterData {
+    /** Whether the parameter must be there. An empty one counts as absent. */
+    readonly required: boolean;
+}
 
-/** Rules for the parameters that can follow those of {@link ScriptletData.parameters}, in any number. */
+/** Rules for the parameters that can follow those of {@link ScriptletData.parameters}. */
 export interface VariadicParametersData {
     /** Rules for all parameters that `parameters` does not have. Without it, they can have any value. */
     readonly allParameters?: VariadicParameterData;
     /** Rules for single parameters. The key is an index from `'0'`, which is the first of these parameters. */
     readonly parameters?: Readonly<Record<string, VariadicParameterData>>;
+    /** Smallest number of these parameters. Those of `ScriptletData.parameters` do not count. */
     readonly minCount: number;
-    /** `null` for any number. */
+    /** Largest number of these parameters, `null` for no limit. */
     readonly maxCount: number | null;
 }
 
@@ -2102,7 +2110,7 @@ export interface ScriptletData extends CompatibilityData {
 export interface RedirectData extends CompatibilityData {
     /** Whether the user has to click before the content loads, as for `click2load.html`. */
     readonly isBlocking: boolean;
-    /** Types of requests that the resource can replace, with the names of the `declarativeNetRequest` API. */
+    /** Types of requests that it can replace, with the names of the `declarativeNetRequest` API. Empty without data. */
     readonly resourceTypes: readonly string[];
 }
 
