@@ -15,7 +15,7 @@ and work offline.
 | `compliance/` | Seven runners over the shared cases. |
 | `golden/` | Literal full-AST and fact fixtures. |
 | `unit/` | Unit tests and architecture self-tests. |
-| `api/` | Public export, type, misuse, and error tests. |
+| `api/` | Public export, type, misuse, and error tests, and checks of `contract/`. |
 | `converter/` | Conversion tests. |
 | `validator/` | Validation tests. |
 | `compatibility-tables/` | Compatibility-data tests. |
@@ -354,9 +354,11 @@ pnpm build
 pnpm test:package
 ```
 
-The command packs version `0.0.0` into a temporary directory. It derives an
-offline consumer lockfile from the workspace lockfile. The isolated consumer
-installs the tarball with `--ignore-scripts --offline --frozen-lockfile`.
+The command packs the package into a temporary directory. The tarball has the
+version of `package.json`, or `0.0.0` if there is none. The lockfile of the
+isolated consumer has the packages of the workspace lockfile that the tarballs
+need. The consumer installs them with
+`--ignore-scripts --offline --frozen-lockfile --trust-lockfile`.
 The check covers these contracts:
 
 - Tarball export targets, declarations, LICENSE, and forbidden files.
