@@ -5,6 +5,7 @@ import {
     ALL_BODIES,
     parseAppComponent,
     parseAst,
+    parseCssRuleFragment,
     parseList,
     parseMethodComponent,
     parseStealthComponent,
@@ -42,10 +43,8 @@ const MATCHING_TYPES: ReadonlySet<string> = new Set<keyof typeof AST_SCHEMA>([
  */
 const OTHER_PARSERS: ReadonlySet<string> = new Set<keyof typeof AST_SCHEMA>([
     'CssAtRule',
-    'CssBlock',
     'CssComment',
     'CssInvalid',
-    'CssRule',
     'CssStylesheet',
     'NetworkPattern',
     'NetworkPatternDomainAnchor',
@@ -57,7 +56,9 @@ const OTHER_PARSERS: ReadonlySet<string> = new Set<keyof typeof AST_SCHEMA>([
 ]);
 
 /**
- * Node types whose text 5.x never parses: it keeps a selector list with a pseudo-element as `Raw`.
+ * Node types whose text 5.x never parses: it keeps a selector list with a pseudo-element as `Raw`. The samples have
+ * such a selector, so unlike the types in `OTHER_PARSERS`, these have a test of their shape. It fails until the parser
+ * of selectors returns the node.
  */
 const UNPARSED_TYPES: ReadonlySet<string> = new Set<keyof typeof AST_SCHEMA>(['CssPseudoElementSelector']);
 
@@ -112,6 +113,8 @@ function parseSamples(): Map<string, Record<string, unknown>[]> {
     }
     collect(parseAst('||example.com^', { ignoreNetwork: true }), nodes);
     collect(parseList('||example.com^$\n', { locations: true }, true), nodes);
+    // The parser of 5.x for whole CSS rules is not used for the rules of a filter list.
+    collect(parseCssRuleFragment('.ad { color: red }'), nodes);
     // The values of these modifiers stay `Raw` in a rule, so their nodes come from the component parsers.
     collect(parseAppComponent('com.example.app|~example.exe'), nodes);
     collect(parseMethodComponent('get|~post'), nodes);
@@ -130,6 +133,13 @@ describe('planned shape of the nodes', () => {
 
     it.each([...RENAMED_TYPES])('%s is %s in 5.x', (_, oldName) => {
         expect(nodes.has(oldName)).toBe(true);
+    });
+
+    it('every old name belongs to one type and is gone in 6.0.0', () => {
+        const oldNames = [...RENAMED_TYPES.values()];
+
+        expect(new Set(oldNames).size).toBe(oldNames.length);
+        expect(oldNames.filter((name) => Object.hasOwn(SCHEMA, name))).toEqual([]);
     });
 
     it('every node type of 5.x is in the schema, renamed or removed', () => {

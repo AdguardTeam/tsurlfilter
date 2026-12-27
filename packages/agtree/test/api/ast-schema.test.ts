@@ -1,5 +1,10 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
+import { FieldKind } from '../../src/ast/schema';
 import { AstSchema, SCHEMA } from '../invariants/ast-schema';
 
 import { ContractEntry } from './contract-entries';
@@ -63,6 +68,48 @@ describe('AST schema', () => {
         visit('CssDeclarationList');
 
         expect([...reachable].filter((type) => !type.startsWith('Css'))).toEqual(['Value']);
+    });
+});
+
+/**
+ * Describes a node type in a small contract.
+ *
+ * @param field Declaration of its only field, named `field`.
+ *
+ * @returns Description of the field.
+ */
+function describeField(field: string): SchemaField {
+    const directory = mkdtempSync(path.join(tmpdir(), 'agtree-contract-'));
+    try {
+        const file = path.join(directory, 'index.d.ts');
+        writeFileSync(file, `
+            export interface Value { type: 'Value'; ${field} }
+            export interface Other { type: 'Other' }
+            export type AnyNode = Value | Other;
+        `);
+        return new ContractModel({ [ContractEntry.Root]: file }).getNodeTypes().get('Value')!.fields.field;
+    } finally {
+        rmSync(directory, { recursive: true, force: true });
+    }
+}
+
+describe('fields of the contract', () => {
+    it.each([
+        ['field: string | null;', { kind: FieldKind.String, nullable: true }],
+        ['field: Value;', { kind: FieldKind.Node, types: ['Value'] }],
+    ])('describes `%s`', (field, expected) => {
+        expect(describeField(field)).toEqual(expected);
+    });
+
+    it.each([
+        'field: string | number;',
+        "field: 'a' | 1;",
+        'field: true;',
+        'field: Value | string;',
+        'field: { a: string };',
+        'field?: string;',
+    ])('cannot describe `%s`', (field) => {
+        expect(() => describeField(field)).toThrow(/^Value\.field\b/);
     });
 });
 

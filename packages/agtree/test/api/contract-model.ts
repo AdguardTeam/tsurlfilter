@@ -128,7 +128,7 @@ enum NodeUsage {
 }
 
 /**
- * The declarations of all contract files.
+ * The declarations of the contract files.
  */
 export class ContractModel {
     /**
@@ -147,11 +147,15 @@ export class ContractModel {
     private readonly files = new Map<ContractEntry, ts.SourceFile>();
 
     /**
-     * Compiles the contract files.
+     * Compiles declaration files.
+     *
+     * @param declarations Path of the file by entry, relative to the package or absolute. Optional, by default the
+     * contract files.
      */
-    private constructor() {
-        const files = Object.entries(CONTRACT_FILES) as [ContractEntry, string][];
-        const program = ts.createProgram(files.map(([, file]) => path.join(PACKAGE_DIRECTORY, file)), {
+    constructor(declarations: Readonly<Partial<Record<ContractEntry, string>>> = CONTRACT_FILES) {
+        const files = Object.entries(declarations)
+            .map(([entry, file]) => [entry as ContractEntry, path.resolve(PACKAGE_DIRECTORY, file)] as const);
+        const program = ts.createProgram(files.map(([, file]) => file), {
             strict: true,
             target: ts.ScriptTarget.ES2022,
             moduleResolution: ts.ModuleResolutionKind.Bundler,
@@ -160,7 +164,7 @@ export class ContractModel {
         });
         this.checker = program.getTypeChecker();
         for (const [entry, file] of files) {
-            const sourceFile = program.getSourceFile(path.join(PACKAGE_DIRECTORY, file));
+            const sourceFile = program.getSourceFile(file);
             if (!sourceFile) {
                 throw new Error(`Missing contract file: ${file}`);
             }
@@ -169,7 +173,7 @@ export class ContractModel {
     }
 
     /**
-     * Returns the model. It is compiled once per test file.
+     * Returns the model of the contract. It is compiled once per test file.
      *
      * @returns The model.
      */
@@ -413,6 +417,8 @@ export class ContractModel {
      * Describes the node types of the contract in the format of `src/ast/schema.ts`.
      *
      * @returns Fields by the value of `type`. The fields of a base interface come first.
+     *
+     * @throws If the schema cannot describe a field. The message starts with the name of the node type and the field.
      */
     public getNodeTypes(): Map<string, ContractNodeType> {
         const result = new Map<string, ContractNodeType>();
@@ -428,7 +434,11 @@ export class ContractModel {
                     throw new Error(`${type}.${name} must ${isOptional ? 'not ' : ''}be optional`);
                 }
                 if (!isOptional && name !== 'type') {
-                    fields[name] = this.describeField(this.checker.getTypeOfSymbol(property));
+                    try {
+                        fields[name] = this.describeField(this.checker.getTypeOfSymbol(property));
+                    } catch (cause) {
+                        throw new Error(`${type}.${name}: ${(cause as Error).message}`, { cause });
+                    }
                 }
             }
             result.set(type, { isRule: member.getProperty('raws') !== undefined, fields });

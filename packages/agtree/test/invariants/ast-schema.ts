@@ -19,9 +19,16 @@ interface SchemaNodeType extends ContractNodeType {
 }
 
 /**
+ * Result of `typeof` for each field of an object without nodes.
+ */
+type FieldTypes<T> = {
+    readonly [K in keyof T]: T[K] extends string ? 'string' : T[K] extends number ? 'number' : 'boolean';
+};
+
+/**
  * Fields of a syntax error, with the type of each.
  */
-const ERROR_FIELDS: Readonly<Record<keyof SyntaxErrorInfo, string>> = {
+const ERROR_FIELDS: FieldTypes<SyntaxErrorInfo> = {
     code: 'string',
     message: 'string',
     start: 'number',
@@ -31,7 +38,7 @@ const ERROR_FIELDS: Readonly<Record<keyof SyntaxErrorInfo, string>> = {
 /**
  * Fields of the error of an exceeded limit, with the type of each.
  */
-const LIMIT_ERROR_FIELDS: Readonly<Record<keyof LimitErrorInfo, string>> = {
+const LIMIT_ERROR_FIELDS: FieldTypes<LimitErrorInfo> = {
     ...ERROR_FIELDS,
     limit: 'string',
     max: 'number',
@@ -41,7 +48,7 @@ const LIMIT_ERROR_FIELDS: Readonly<Record<keyof LimitErrorInfo, string>> = {
 /**
  * Fields of the place of an operator, with the type of each.
  */
-const PLACE_FIELDS: Readonly<Record<keyof OperatorPlace, string>> = {
+const PLACE_FIELDS: FieldTypes<OperatorPlace> = {
     offset: 'number',
     order: 'number',
     spaceBefore: 'boolean',

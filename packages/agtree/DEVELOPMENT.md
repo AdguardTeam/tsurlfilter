@@ -131,9 +131,8 @@ select another base. `GITHUB_BASE_REF` also selects the base when `--base` is
 absent. The guard needs git history, compares against the working tree, and is
 not part of `pnpm test`. CI does not run it.
 
-Added cases are exempt. An existing expectation change needs a diff in
-`packages/agtree/CHANGELOG.md`. Internal test architecture changes need no
-changelog entry.
+See [test/README.md](test/README.md#changelog-guard) for the changes that need
+a diff in `packages/agtree/CHANGELOG.md`.
 
 ### Running Browser Benchmarks
 

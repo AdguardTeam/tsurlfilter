@@ -617,10 +617,14 @@ a `packages/agtree/CHANGELOG.md` diff. So does a change of
 `test/cases/dialects/_sets.ts`, whose functions create expectations.
 Metadata-only changes to `known`, `refs`, and `origin` are exempt.
 
-There is one exception. If only a wrong expectation is corrected and the
-behavior of the package stays the same, do not add a changelog entry. The
-guard still fails and lists the cases. Name them in the PR description, with
-the reason.
+There is one exception. Do not add a changelog entry if the behavior of the
+package stays the same:
+
+- only a wrong expectation is corrected, or
+- `_sets.ts` changes, but no expectation, for example with a new helper.
+
+The guard still fails and lists the changes. Name them in the PR description,
+with the reason.
 
 ## Placement rules
 

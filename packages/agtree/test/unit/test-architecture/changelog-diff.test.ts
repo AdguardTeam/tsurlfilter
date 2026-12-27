@@ -40,6 +40,8 @@ const CASE_FILES = readdirSync(CASE_DIRECTORY, { recursive: true, encoding: 'utf
  */
 const HELPER_FILE = 'packages/agtree/test/cases/dialects/_sets.ts';
 
+const HELPER_SOURCE = 'export const SETS = [1, 2];\n';
+
 const tsxBinary = fileURLToPath(new URL('../../../node_modules/.bin/tsx', import.meta.url));
 const guardScript = fileURLToPath(new URL('../../../scripts/check-changelog-diff.ts', import.meta.url));
 
@@ -126,7 +128,7 @@ function createMoveRepository(): string {
             'packages/agtree/test/cases/network/second.cases.ts',
             moveCasesSource([['net-other-001', '||example.org^']]),
         );
-        writeFixture(cwd, HELPER_FILE, 'export const SETS = [1, 2];\n');
+        writeFixture(cwd, HELPER_FILE, HELPER_SOURCE);
         writeFixture(cwd, 'packages/agtree/CHANGELOG.md', '# Changelog\n');
         fixtureGit(cwd, ['add', '.']);
         fixtureGit(cwd, ['commit', '--quiet', '-m', 'base']);
@@ -226,10 +228,10 @@ describe('changelog diff guard', () => {
         expect(compareCaseSources(source, source)).toEqual([]);
     });
 
-    it('compares the code of the helpers without comments and formatting', () => {
+    it('compares the code of the helpers without comments', () => {
         const helper = '/** Text. */\nexport const SETS = [1, 2]; // Text\n';
 
-        expect(isSameCode(helper, 'export const SETS = [1,\n    2];')).toBe(true);
+        expect(isSameCode(helper, 'export const SETS = [1, 2];')).toBe(true);
         expect(isSameCode(helper, helper.replace('[1, 2]', '[1]'))).toBe(false);
     });
 
@@ -283,9 +285,9 @@ export default defineCases('network/basic', cases);
         expect(() => parseBaseArgument(args)).toThrow('`--base` needs a Git reference');
     });
 
-    it('prints each changed id and the required changelog path', () => {
+    it('prints each changed id, the changelog path and the exception', () => {
         expect(formatChangelogFailure(['net-basic-001', 'cos-basic-002'])).toMatch(
-            /net-basic-001[\s\S]*cos-basic-002[\s\S]*packages\/agtree\/CHANGELOG.md/,
+            /net-basic-001[\s\S]*cos-basic-002[\s\S]*packages\/agtree\/CHANGELOG.md[\s\S]*PR description/,
         );
     });
 
@@ -330,17 +332,36 @@ export default defineCases('network/basic', cases);
         }
     }, GUARD_TIMEOUT_MS);
 
-    it('detects a changed helper file', () => {
+    it.each([
+        ['reports changed code of', (cwd: string) => writeFixture(cwd, HELPER_FILE, 'export const SETS = [1];\n'), 1],
+        ['ignores a new comment in', (cwd: string) => writeFixture(cwd, HELPER_FILE, `// a\n${HELPER_SOURCE}`), 0],
+        ['reports a deleted', (cwd: string) => fixtureGit(cwd, ['rm', '--quiet', HELPER_FILE]), 1],
+        ['reports a moved', (cwd: string) => fixtureGit(cwd, ['mv', HELPER_FILE, `${HELPER_FILE}.moved.ts`]), 1],
+        ['ignores an added', (cwd: string) => {
+            fixtureGit(cwd, ['rm', '--quiet', HELPER_FILE]);
+            fixtureGit(cwd, ['commit', '--quiet', '-m', 'remove helper']);
+            writeFixture(cwd, HELPER_FILE, HELPER_SOURCE);
+            fixtureGit(cwd, ['add', '.']);
+        }, 0],
+    ] as const)('%s helper file', (_, change, status) => {
         const cwd = createMoveRepository();
         try {
-            writeFixture(cwd, HELPER_FILE, 'export const SETS = [1];\n');
+            change(cwd);
 
             const result = runMoveGuard(cwd, 'HEAD');
-            expect(result.status, `${result.stdout}${result.stderr}`).toBe(1);
-            expect(`${result.stdout}${result.stderr}`).toContain(HELPER_FILE);
+            const output = `${result.stdout}${result.stderr}`;
+            expect(result.status, output).toBe(status);
+            expect(output.includes(`\n- ${HELPER_FILE}\n`), output).toBe(status === 1);
         } finally {
             rmSync(cwd, { recursive: true, force: true });
         }
+    }, GUARD_TIMEOUT_MS);
+
+    it('prints one line for an argument without a value', () => {
+        const result = spawnSync(tsxBinary, [guardScript, '--base'], { encoding: 'utf8', timeout: GUARD_TIMEOUT_MS });
+
+        expect(result.status).toBe(1);
+        expect(result.stderr).toBe('`--base` needs a Git reference: `--base <ref>`.\n');
     }, GUARD_TIMEOUT_MS);
 
     it('rejects an expectation changed while moving a case', () => {

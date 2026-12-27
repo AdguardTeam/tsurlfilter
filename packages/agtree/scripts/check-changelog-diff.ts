@@ -291,6 +291,7 @@ export function formatChangelogFailure(ids: readonly string[]): string {
         'Existing case expectations changed without a CHANGELOG diff:',
         ...ids.map((id) => `- ${id}`),
         'Update packages/agtree/CHANGELOG.md in the same PR.',
+        'If the behavior of the package stays the same, name the changes in the PR description instead.',
     ].join('\n');
 }
 
@@ -346,7 +347,7 @@ function readWorkingTreeCase(cwd: string, relativePath: string): string {
 }
 
 /**
- * Compares the code of two versions of a file, without comments and formatting.
+ * Compares the code of two versions of a file, without comments.
  *
  * @param baseSource Code at the merge base.
  * @param currentSource Code in the working tree.
@@ -384,7 +385,8 @@ function changedExpectations(cwd: string, mergeBase: string): string[] {
     for (const line of output.split('\n').filter(Boolean)) {
         const [status, oldPath, newPath] = line.split('\t');
         if (oldPath === HELPER_FILE && status !== 'A') {
-            const file = path.join(cwd, newPath ?? oldPath);
+            const file = path.join(cwd, HELPER_FILE);
+            // A deleted or moved file has no code here
             const source = existsSync(file) ? readFileSync(file, 'utf8') : '';
             if (!isSameCode(git(cwd, ['show', `${mergeBase}:${oldPath}`]), source)) {
                 changedHelpers.push(oldPath);
@@ -430,7 +432,14 @@ export function parseBaseArgument(args: readonly string[]): string | undefined {
  * Runs the PR-only guard.
  */
 function main(): void {
-    const base = resolveBase(parseBaseArgument(process.argv.slice(2)), process.env);
+    let base: string;
+    try {
+        base = resolveBase(parseBaseArgument(process.argv.slice(2)), process.env);
+    } catch (error) {
+        console.error((error as Error).message);
+        process.exitCode = 1;
+        return;
+    }
     const cwd = git(process.cwd(), ['rev-parse', '--show-toplevel']);
     let mergeBase: string;
     try {
