@@ -34,6 +34,7 @@ and a rule converter for translating rules between syntaxes.
 
 ```text
 packages/agtree/
+├── contract/                   # Declarations of the 6.0.0 API, not implemented or exported yet
 ├── src/
 │   ├── index.ts                # Main public API barrel
 │   ├── version.ts              # Package version constant
@@ -58,7 +59,7 @@ packages/agtree/
 ├── vitest.config.ts            # Vitest config
 ├── .eslintrc.cjs               # ESLint config
 ├── .markdownlint.json          # Markdownlint config
-├── tsconfig*.json              # TypeScript configs (base, build, main)
+├── tsconfig*.json              # TypeScript configs (base, bench, build, contract, main, mjs)
 └── package.json
 ```
 

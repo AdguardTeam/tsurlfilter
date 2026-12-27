@@ -560,7 +560,7 @@ async function main(): Promise<void> {
                 throw new Error(`missing export targets: ${missing.join(', ')}`);
             }
             const stray = relative.filter((file) => (
-                /^(?:src|test|scripts|node_modules)\//.test(file)
+                /^(?:src|test|contract|scripts|node_modules)\//.test(file)
                 || /(?:^|\/)testing(?:\/|$)/.test(file)
                 || file.includes('TestAccess')
                 || /\.tsbuildinfo$/.test(file)
