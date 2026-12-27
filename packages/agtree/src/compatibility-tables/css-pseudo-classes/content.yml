@@ -1,0 +1,6 @@
+ubo_ext_chrome|ubo_ext_opera|ubo_ext_edge|ubo_ext_firefox:
+  name: content
+  version_added: 1.74.0
+  description: Selects matching elements in the content of a `<template>` element.
+  html_filtering: true
+  argument_type: selector_list

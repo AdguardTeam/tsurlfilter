@@ -10,6 +10,9 @@ import {
     RuleParserPipeline,
     ValidationContext,
     ValueKind,
+    CssPseudoClassArgumentType,
+    CssPseudoClassParentheses,
+    cssPseudoClassesCompatibilityTable,
     modifiersCompatibilityTable,
     parseAppList,
     parseDomainList,
@@ -31,6 +34,11 @@ ok(generatedRuleText === ruleText);
 const modifierData = modifiersCompatibilityTable.get('third-party', Platform.AdgExtChrome);
 
 ok(modifierData);
+
+const pseudoClassData = cssPseudoClassesCompatibilityTable.get('contains', Platform.AdgExtChrome);
+
+ok(pseudoClassData?.argumentType === CssPseudoClassArgumentType.Text);
+ok(pseudoClassData.parentheses === CssPseudoClassParentheses.Required);
 
 // Root value exports — node discriminant enums are importable as values.
 ok(NodeType);

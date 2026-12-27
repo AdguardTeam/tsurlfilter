@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { generateDataModuleCode, serializeCompact } from '../../rollup.plugins';
 import {
+    cssPseudoClassesCompatibilityTableData,
     modifiersCompatibilityTableData,
     redirectsCompatibilityTableData,
     scriptletsCompatibilityTableData,
@@ -67,7 +68,7 @@ const compareTables = <T extends object>(
 };
 
 describe('Compatibility table serialization', () => {
-    it('round-trips redirects, scriptlets and modifiers tables', () => {
+    it('round-trips every table', () => {
         const redirects = rebuildRows('redirectsCompatibilityTableData', redirectsCompatibilityTableData);
         compareTables('redirects', redirectsCompatibilityTableData, redirects);
         expect(redirects.get('silent-noeval.js')).toHaveLength(2);
@@ -78,6 +79,12 @@ describe('Compatibility table serialization', () => {
 
         const modifiers = rebuildRows('modifiersCompatibilityTableData', modifiersCompatibilityTableData);
         compareTables('modifiers', modifiersCompatibilityTableData, modifiers);
+
+        const pseudoClasses = rebuildRows(
+            'cssPseudoClassesCompatibilityTableData',
+            cssPseudoClassesCompatibilityTableData,
+        );
+        compareTables('pseudo-classes', cssPseudoClassesCompatibilityTableData, pseudoClasses);
     });
 
     it('freezes row lists in the source loader', () => {

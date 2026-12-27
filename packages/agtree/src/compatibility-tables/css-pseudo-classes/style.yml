@@ -1,0 +1,10 @@
+ubo_any:
+  name: style
+  version_added: 1.8.0
+  description: |-
+    Applies the style to the elements instead of hiding them. The style must not load anything, e.g. with `url()`.
+  docs: https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#subjectstylearg
+  action: true
+  end_only: true
+  argument_type: declaration_list
+  argument_format: '^(?![\s\S]*[uU][rR][lL]\()\s*[\w-]+\s*:'

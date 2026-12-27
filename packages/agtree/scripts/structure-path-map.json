@@ -320,6 +320,24 @@
             "issue": "v6-architecture"
         },
         {
+            "current": "src/compatibility-tables/css-pseudo-class-types.ts",
+            "target": "src/compatibility-tables/css-pseudo-class-types.ts",
+            "action": "keep",
+            "issue": "v6-architecture"
+        },
+        {
+            "current": "src/compatibility-tables/css-pseudo-classes-compatibility-table-data.ts",
+            "target": "src/compatibility-tables/css-pseudo-classes-compatibility-table-data.ts",
+            "action": "keep",
+            "issue": "v6-architecture"
+        },
+        {
+            "current": "src/compatibility-tables/css-pseudo-classes.ts",
+            "target": "src/compatibility-tables/css-pseudo-classes.ts",
+            "action": "keep",
+            "issue": "v6-architecture"
+        },
+        {
             "current": "src/compatibility-tables/index.ts",
             "target": "src/compatibility-tables/index.ts",
             "action": "keep",
@@ -388,6 +406,12 @@
         {
             "current": "src/compatibility-tables/schemas/base.ts",
             "target": "src/compatibility-tables/schemas/base.ts",
+            "action": "keep",
+            "issue": "v6-architecture"
+        },
+        {
+            "current": "src/compatibility-tables/schemas/css-pseudo-class.ts",
+            "target": "src/compatibility-tables/schemas/css-pseudo-class.ts",
             "action": "keep",
             "issue": "v6-architecture"
         },

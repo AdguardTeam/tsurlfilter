@@ -1,0 +1,15 @@
+common:
+  name: matches-css
+  description: |-
+    Selects elements by a computed style property of the element or of its pseudo-element, e.g.
+    `:matches-css(before, content: Ad)`.
+  argument_type: css_property
+
+adg_os_any|adg_ext_any|adg_safari_any:
+  docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#extended-css-matches-css
+  argument_format: '^\s*(?:[\w-]+\s*,\s*)?[\w-]+\s*:\s*\S'
+
+ubo_any:
+  version_added: 1.9.0
+  docs: https://github.com/gorhill/uBlock/wiki/Procedural-cosmetic-filters#subjectmatches-cssarg
+  argument_format: '^\s*(?:[\w-]+\s*,\s*)?[\w-]+\s*:'

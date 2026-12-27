@@ -1,0 +1,18 @@
+common:
+  name: upward
+  description: |-
+    Selects the ancestor at the given distance, from 1 to 255, or the closest ancestor that matches the selector.
+  argument_type: number_or_selector_list
+
+adg_os_any|adg_ext_any|adg_safari_any:
+  version_added: 1.2.7
+  docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#extended-css-upward
+  argument_format: '^(?:\s*0*(?:[1-9]\d?|1\d\d|2[0-4]\d|25[0-5])\s*$|(?!\s*[-+]?\d))'
+
+ubo_any:
+  aliases:
+    - nth-ancestor
+  version_added: 1.26.0
+  docs: https://github.com/gorhill/uBlock/wiki/Procedural-cosmetic-filters#subjectupwardarg
+  html_filtering: true
+  argument_format: '^(?:0*(?:[1-9]\d?|1\d\d|2[0-4]\d|25[0-5])$|(?!\s*[-+]?\d))'

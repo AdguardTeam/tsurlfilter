@@ -1,0 +1,20 @@
+common:
+  name: xpath
+  description: Selects the elements that the XPath expression gives.
+  argument_type: xpath
+
+adg_os_any|adg_ext_any|adg_safari_any:
+  version_added: 1.2.0
+  description: |-
+    Selects the elements that the XPath expression gives. Only an action, e.g. `:remove()`, may follow it.
+  docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#extended-css-xpath
+  end_only: true
+
+ubo_any:
+  version_added: 1.8.0
+  docs: https://github.com/gorhill/uBlock/wiki/Procedural-cosmetic-filters#subjectxpatharg
+  html_filtering: true
+
+abp_any:
+  version_added: "3.13"
+  docs: https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Extended-CSS-selectors

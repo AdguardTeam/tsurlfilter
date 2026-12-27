@@ -1,0 +1,46 @@
+common:
+  name: has
+  native: true
+  argument_type: selector_list
+
+adg_os_any|adg_safari_any:
+  aliases:
+    - "-abp-has"
+  description: |-
+    Selects elements that contain an element matching one of the selectors. The alias `-abp-has` never uses the
+    implementation of the browser.
+  docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#extended-css-has
+
+adg_ext_any:
+  aliases:
+    - "-abp-has"
+  description: |-
+    Selects elements that contain an element matching one of the selectors. The alias `-abp-has` never uses the
+    implementation of the browser.
+  docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#extended-css-has
+  html_filtering: true
+
+adg_cb_android:
+  description: |-
+    Selects elements that contain an element matching one of the selectors. The product has no Extended CSS, so only
+    the implementation of the browser works.
+  docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#extended-css-has
+  extended: false
+
+ubo_any:
+  aliases:
+    - "-abp-has"
+  version_added: 1.8.0
+  description: |-
+    Selects elements that contain an element matching one of the selectors. The alias `-abp-has` works only in
+    filters with the `#?#` separator.
+  docs: https://github.com/gorhill/uBlock/wiki/Procedural-cosmetic-filters#subjecthasarg
+  html_filtering: true
+
+abp_any:
+  aliases:
+    - "-abp-has"
+  description: |-
+    Selects elements that contain an element matching one of the selectors. The name `has` works as an extended
+    selector since version 3.13.
+  docs: https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Extended-CSS-selectors

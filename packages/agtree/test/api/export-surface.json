@@ -170,6 +170,29 @@
                     "ScriptletInjectionRule"
                 ]
             },
+            "CssPseudoClassArgumentType": {
+                "kind": "object",
+                "keys": [
+                    "CssProperty",
+                    "DeclarationList",
+                    "MediaQuery",
+                    "NameList",
+                    "NameValue",
+                    "Number",
+                    "NumberOrSelectorList",
+                    "SelectorList",
+                    "Text",
+                    "Xpath"
+                ]
+            },
+            "CssPseudoClassParentheses": {
+                "kind": "object",
+                "keys": [
+                    "Forbidden",
+                    "Optional",
+                    "Required"
+                ]
+            },
             "DomainUtils": {
                 "kind": "class",
                 "static": [
@@ -768,6 +791,13 @@
             },
             "createEmptyConversionSourceMap": {
                 "kind": "function"
+            },
+            "cssPseudoClassesCompatibilityTable": {
+                "kind": "object",
+                "keys": [
+                    "data",
+                    "nameTransformer"
+                ]
             },
             "defaultParserOptions": {
                 "kind": "object",
@@ -1782,6 +1812,8 @@
             "CssDeclarationList": "interface",
             "CssInjectionRule": "interface",
             "CssInjectionRuleBody": "interface",
+            "CssPseudoClassArgumentType": "enum",
+            "CssPseudoClassParentheses": "enum",
             "CssRule": "interface",
             "Domain": "type",
             "DomainItem": "interface",
@@ -1910,6 +1942,7 @@
             "combineSyntax": "function",
             "conversionSourceMapValidator": "const",
             "createEmptyConversionSourceMap": "function",
+            "cssPseudoClassesCompatibilityTable": "const",
             "defaultParserOptions": "const",
             "getHumanReadableProductName": "const",
             "getModifierAliases": "function",

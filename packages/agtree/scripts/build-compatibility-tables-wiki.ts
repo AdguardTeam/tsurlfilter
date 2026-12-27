@@ -10,6 +10,7 @@ import { markdownTable } from 'markdown-table';
 import * as prettier from 'prettier';
 
 import { type CompatibilityTableBase } from '../src/compatibility-tables/base';
+import { cssPseudoClassesCompatibilityTable } from '../src/compatibility-tables/css-pseudo-classes';
 import { modifiersCompatibilityTable } from '../src/compatibility-tables/modifiers';
 import { Platform } from '../src/compatibility-tables/platform';
 import { redirectsCompatibilityTable } from '../src/compatibility-tables/redirects';
@@ -302,6 +303,12 @@ const main = async (): Promise<void> => {
         'Scriptlets Compatibility Table',
         scriptletsCompatibilityTable,
         path.join(WIKI_PATH, 'scriptlets-compatibility-table.md'),
+    );
+
+    await writeMarkdownFile(
+        'CSS Pseudo-Classes Compatibility Table',
+        cssPseudoClassesCompatibilityTable,
+        path.join(WIKI_PATH, 'css-pseudo-classes-compatibility-table.md'),
     );
 };
 

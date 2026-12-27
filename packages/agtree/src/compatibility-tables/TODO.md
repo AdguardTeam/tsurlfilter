@@ -20,7 +20,7 @@
 - [ ] Consider adding a field called `limited` and `limitationMessage` to the compatibility tables.
       This field will be used to indicate that the entity is limited in some way and provide a message with details.
 - [ ] Add documentation link and description to all redirect resources.
-- [ ] Add Extended CSS features to the compatibility tables.
+- [x] Add Extended CSS features to the compatibility tables.
 - [ ] Add more tests for the compatibility tables API.
 
 ## Linter rules

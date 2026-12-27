@@ -1,0 +1,16 @@
+common:
+  argument_type: name_value
+
+adg_os_any|adg_ext_any|adg_safari_any:
+  name: matches-property
+  version_added: 1.2.15
+  description: |-
+    Selects elements by the name and, optionally, the value of a property of their JavaScript object. The name can
+    be a chain, e.g. `a.b.c`.
+  docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#extended-css-property
+
+ubo_any:
+  name: matches-prop
+  version_added: 1.59.0
+  description: Selects elements by the name and, optionally, the value of a property of their JavaScript object.
+  docs: https://github.com/gorhill/uBlock/wiki/Procedural-cosmetic-filters#subjectmatches-proparg
