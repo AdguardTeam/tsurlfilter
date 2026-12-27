@@ -666,7 +666,7 @@ export const REPLACED_SYMBOLS: readonly ReplacedSymbol[] = [
         symbol: 'parseDomainList',
         consumers: [Consumer.Tsurlfilter, Consumer.DnrConverter],
         replacements: ['ValueListReader', 'parseDomainList'],
-        note: 'The signature is new: `separator`, `start` and `end` are options.',
+        note: 'The signature is new: `separator`, `start` and `end` are options, and `separator` is required.',
     },
     {
         symbol: 'parseRawPlatforms',

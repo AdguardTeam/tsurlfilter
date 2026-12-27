@@ -83,7 +83,7 @@ export class FrozenListSketch {
      */
     public getFirstParameter(): string | null {
         const parameter = find(this.list, (node) => node.type === NodeType.Parameter);
-        return parameter?.type === NodeType.Parameter ? unescapeParameter(parameter) : null;
+        return parameter ? unescapeParameter(parameter) : null;
     }
 
     /**
