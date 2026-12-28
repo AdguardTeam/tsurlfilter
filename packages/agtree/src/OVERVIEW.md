@@ -9,7 +9,7 @@ source string
  Tokenizer          (src/tokenizer/)
     │  Tokenizer output — typed-array token stream (types, ends, tokenCount)
     ▼
- Parser             (src/parser/)
+ Parser             (src/structural/)
     │  ctx.data — flat Int32Array of source offsets
     ▼
  AST builder        (src/ast-builder/)
@@ -133,7 +133,7 @@ than the token buffer, with the `ignoreNetwork` option, and in `parseRange()`.
 
 ## 2. Structural Parser
 
-**Files:** `parser/`
+**Files:** `structural/`, `parser/css/`
 
 Walks the token stream and identifies the structural boundaries of a rule —
 where the directive name starts, where parameters end, etc. — **without**
@@ -303,8 +303,8 @@ For advanced callers that need manual control over the pipeline:
 
 ```typescript
 import { Tokenizer } from './tokenizer/tokenizer';
-import { createParserContext, initParserContext } from './parser/context';
-import { StructuralRuleParser, RuleKind } from './parser/rule';
+import { createParserContext, initParserContext } from './structural/context';
+import { StructuralRuleParser, RuleKind } from './structural/rule';
 import { CommentAstBuilder } from './ast-builder/comment/comment';
 
 // Allocate once
@@ -338,7 +338,7 @@ contributors **must** follow all of them when adding or modifying parsers.
    values. For example, there is a scanner for a CSS block, and
    `collectRegexValueRegions()` creates an array for some rules with a regexp
    value. There are more examples in
-   [`parser/README.md`](parser/README.md#heap-allocations).
+   [`structural/README.md`](structural/README.md#heap-allocations).
 
 2. **Buffers grow on demand up to a hard cap.**
    Buffers are allocated at construction with a caller-chosen capacity. If a
@@ -369,7 +369,7 @@ contributors **must** follow all of them when adding or modifying parsers.
    reference to sub-parsers and sub-builders as-is.
 
 6. **Structural parsers and pipeline parsers both use `parse()` / `parseRange()`.**
-   - Structural parsers (in `src/parser/`): `static parse(ctx, startTi?,
+   - Structural parsers (in `src/structural/`): `static parse(ctx, startTi?,
      endTi?, dataOffset?)` — writes to `ctx.data`.
    - Pipeline parsers (in `src/ast-builder/`): `parse(source, options?)` and
      `parseRange(ctx, startTi, endTi, dataOffset, options?)`.
@@ -389,7 +389,7 @@ The three-stage pipeline has two consumer-facing tiers:
 
 | | Pipeline Parser (Tier 1) | AST Builder (Tier 2) |
 |---|---|---|
-| Location | `src/ast-builder/rule-parser.ts`, `src/filter-list/pipeline.ts` | `src/ast-builder/*/` (non-parser files) |
+| Location | `src/ast-builder/rule-parser.ts`, `src/parser/filter-list-parser.ts` | `src/ast-builder/*/` (other files) |
 | Owns buffers | ✅ yes — `Tokenizer` + `ParserContext` | ❌ no — reads caller-provided buffers |
 | Entry point | `parse(source, options?)` | static methods: `parse(source, data, ...)` |
 | Allocates | Yes — mostly in stage 3 (AST nodes, strings) | Yes — AST nodes, strings |
@@ -454,7 +454,7 @@ interface ParseOptions {
     parseHostRules?:               boolean;  // @default false — /etc/hosts-style → HostRule
 }
 
-// See src/ast-builder/options.ts for authoritative JSDoc.
+// See src/options/parse-options.ts for authoritative JSDoc.
 ```
 
 ### `parse(source, options?)` — full pipeline entry point
@@ -585,7 +585,7 @@ three-stage pipeline.
 
 ### Step 1: Define data layout constants
 
-Create `src/parser/foo/constants.ts`:
+Create `src/structural/foo/constants.ts`:
 
 ```typescript
 // Header fields
@@ -602,7 +602,7 @@ export const FOO_MIN_DATA_SLOTS =
 
 ### Step 2: Create the structural parser
 
-Create `src/parser/foo/foo.ts`:
+Create `src/structural/foo/foo.ts`:
 
 ```typescript
 import type { ParserContext } from '../context';
@@ -624,11 +624,11 @@ export class FooParser {
 
 ### Step 3: Register in the dispatcher
 
-In `src/parser/rule.ts`, add a `RuleKind.Foo` branch inside
+In `src/structural/rule.ts`, add a `RuleKind.Foo` branch inside
 `StructuralRuleParser.parse()` and call `FooParser.parse(ctx, startTi,
 endTi, dataOffset)`.
 
-In `src/parser/classifier.ts`, extend `RuleClassifier.classify()` to detect
+In `src/structural/classifier.ts`, extend `RuleClassifier.classify()` to detect
 the new separator/prefix and return the new `RuleKind`.
 
 ### Step 4: Create the AST builder
@@ -636,9 +636,9 @@ the new separator/prefix and return the new `RuleKind`.
 Create `src/ast-builder/foo/foo.ts`:
 
 ```typescript
-import type { ParseOptions } from '../options';
-import type { FooRule } from '../../ast/types';
-import { FOO_FIELD_A_OFFSET, FOO_HEADER_SIZE, FOO_RECORD_STRIDE } from '../../parser/foo/constants';
+import type { ParseOptions } from '../../options/parse-options';
+import type { FooRule } from '../../nodes';
+import { FOO_FIELD_A_OFFSET, FOO_HEADER_SIZE, FOO_RECORD_STRIDE } from '../../structural/foo/constants';
 
 export class FooAstBuilder {
     public static parse(
@@ -659,12 +659,12 @@ Create `src/ast-builder/foo/foo-parser.ts`:
 
 ```typescript
 import type { ParserCapacity } from '../capacity';
-import type { ParseOptions } from '../options';
+import type { ParseOptions } from '../../options/parse-options';
 import { Tokenizer } from '../../tokenizer/tokenizer';
-import { createParserContext, initParserContext } from '../../parser/context';
-import { FooParser } from '../../parser/foo/foo';
+import { createParserContext, initParserContext } from '../../structural/context';
+import { FooParser } from '../../structural/foo/foo';
 import { FooAstBuilder } from './foo';
-import type { FooRule } from '../../ast/types';
+import type { FooRule } from '../../nodes';
 
 const DEFAULT_TOKEN_CAPACITY = 1024;
 const DEFAULT_ITEM_CAPACITY = 32;

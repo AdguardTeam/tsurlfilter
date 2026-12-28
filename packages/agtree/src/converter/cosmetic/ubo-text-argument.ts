@@ -7,7 +7,7 @@ import {
     EMPTY,
     ESCAPE_CHARACTER,
     SINGLE_QUOTE,
-} from '../../utils/constants';
+} from '../../shared/constants';
 
 /**
  * Reads the text arguments of uBO operators, e.g. of `:has-text()` and

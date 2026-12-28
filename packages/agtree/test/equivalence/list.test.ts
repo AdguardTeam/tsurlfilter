@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ParseOptions } from '../../src/ast-builder/options';
 import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
-import { FilterListPipeline } from '../../src/filter-list/pipeline';
 import { type AnyRule, NodeType } from '../../src/nodes';
+import type { ParseOptions } from '../../src/options/parse-options';
+import { FilterListPipeline } from '../../src/parser/filter-list-parser';
 import { readFixtureLines } from '../state/fixtures';
 
 const FULL_OPTIONS: ParseOptions = {

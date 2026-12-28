@@ -21,12 +21,12 @@
  * @see {@link https://www.w3.org/TR/css-syntax-3/#consume-qualified-rule}
  */
 
-import { isCssWhitespace } from '../../../css/tokenizer/css-token-utils';
 import { AdblockSyntaxError } from '../../../errors/adblock-syntax-error';
+import type { ParserContext } from '../../../structural/context';
+import { tokenStart } from '../../../structural/context';
+import type { StructuralParser } from '../../../structural/types';
+import { isCssWhitespace } from '../../../tokenizer/css/css-token-utils';
 import { TokenType } from '../../../tokenizer/token-types';
-import type { ParserContext } from '../../context';
-import { tokenStart } from '../../context';
-import type { StructuralParser } from '../../types';
 
 import {
     CR_CLOSE_BRACE_SOURCE_POS,

@@ -14,7 +14,7 @@ import {
     CHILD_FIELD_SOURCE_END,
     CHILD_FIELD_SOURCE_START,
     NO_VALUE,
-} from '../../../parser/css/selector-list/constants';
+} from '../../../structural/css/selector-list/constants';
 import { ValueAstBuilder } from '../../misc/value';
 
 /**

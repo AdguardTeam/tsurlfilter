@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
 import { GenericPlatform } from '../../src/compatibility-tables/platform-compat';
-import { FilterListPipeline } from '../../src/filter-list/pipeline';
-import { FilterListScanner } from '../../src/filter-list/scanner';
+import { FilterListScanner } from '../../src/cursor/filter-list-scanner';
 import { RuleGenerator } from '../../src/generator/rule-generator';
 import type { NetworkRule } from '../../src/nodes';
 import { CosmeticRuleDataReader, NetworkRuleDataReader, RuleKind } from '../../src/parser';
+import { FilterListPipeline } from '../../src/parser/filter-list-parser';
 import { modifierValidator } from '../../src/validator';
 import { type ValidationResult } from '../../src/validator/helpers';
 import { KnownIssue, KnownIssues } from '../known-issues';

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { ListItemsGenerator } from '../../../src/generator/misc/list-items-generator';
 import { type Domain, ListItemNodeType } from '../../../src/nodes';
-import { COMMA, NEGATION_MARKER, PIPE } from '../../../src/utils/constants';
+import { COMMA, NEGATION_MARKER, PIPE } from '../../../src/shared/constants';
 
 /**
  * Creates the items of a domain list.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { SeparatorFinder } from '../../../src/parser/network/separator-finder';
+import { SeparatorFinder } from '../../../src/structural/network/separator-finder';
 import { measureNativeSearches } from '../../setup/measure-operations';
 
 describe('SeparatorFinder', () => {

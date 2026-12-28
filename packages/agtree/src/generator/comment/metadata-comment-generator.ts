@@ -1,5 +1,5 @@
 import type { MetadataCommentRule } from '../../nodes';
-import { COLON, EMPTY, SPACE } from '../../utils/constants';
+import { COLON, EMPTY, SPACE } from '../../shared/constants';
 import { BaseGenerator } from '../base-generator';
 import { ValueGenerator } from '../misc/value-generator';
 

@@ -10,8 +10,8 @@ import { ModifierChecks, type ModifierProblem } from '../compatibility-tables/mo
 import { modifiersCompatibilityTable } from '../compatibility-tables/modifiers';
 import { type ModifierDataSchema } from '../compatibility-tables/schemas';
 import { type Modifier } from '../nodes';
-import { NEWLINE, SPACE, UNDERSCORE } from '../utils/constants';
-import { isValidNoopModifier } from '../utils/noop-modifier';
+import { NEWLINE, SPACE, UNDERSCORE } from '../shared/constants';
+import { isValidNoopModifier } from '../shared/noop-modifier';
 
 import { SOURCE_DATA_ERROR_PREFIX, VALIDATION_ERROR_PREFIX } from './constants';
 import { getInvalidValidationResult, getValueRequiredValidationResult, type ValidationResult } from './helpers';

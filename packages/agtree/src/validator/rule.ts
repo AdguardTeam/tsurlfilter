@@ -41,16 +41,16 @@ import {
     UBO_MATCHES_PATH_OPERATOR,
     UNDERSCORE,
     WILDCARD,
-} from '../utils/constants';
-import { DomainUtils } from '../utils/domain';
-import { DomainPath } from '../utils/domain-path';
-import { QuoteType, QuoteUtils } from '../utils/quotes';
-import { RegExpUtils } from '../utils/regexp';
-import { APP_ESCAPED_CHARACTERS, RegExpSyntax } from '../utils/regexp-syntax';
-import { AdgAttributeSelectors } from '../utils/special-attributes';
-import { SPECIAL_PSEUDO_CLASS_NAMES } from '../utils/special-pseudo-classes';
-import { hasProduct, SYNTAX_ADG, SYNTAX_UBO } from '../utils/syntax-flags';
-import { UNESCAPED_COMMA } from '../utils/unescaped-comma';
+} from '../shared/constants';
+import { DomainUtils } from '../shared/domain';
+import { DomainPath } from '../shared/domain-path';
+import { QuoteType, QuoteUtils } from '../shared/quotes';
+import { RegExpUtils } from '../shared/regexp';
+import { APP_ESCAPED_CHARACTERS, RegExpSyntax } from '../shared/regexp-syntax';
+import { UNESCAPED_COMMA } from '../shared/unescaped-comma';
+import { AdgAttributeSelectors } from '../vocabulary/special-attributes';
+import { SPECIAL_PSEUDO_CLASS_NAMES } from '../vocabulary/special-pseudo-classes';
+import { hasProduct, SYNTAX_ADG, SYNTAX_UBO } from '../vocabulary/syntax-flags';
 
 import { RULE_VALIDATION_MESSAGE, VALIDATION_ERROR_PREFIX } from './constants';
 import { modifierValidator } from './modifier';

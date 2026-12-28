@@ -8,8 +8,8 @@ import {
     NodeType,
     RuleCategory,
 } from '../../../src/nodes';
-import { findHostRuleComment, splitHostRule } from '../../../src/parser/host-candidate';
-import { getErrorMessage } from '../../../src/utils/error';
+import { getErrorMessage } from '../../../src/shared/error';
+import { findHostRuleComment, splitHostRule } from '../../../src/structural/network/host-candidate';
 import {
     generateRule,
     listSourceRanges,

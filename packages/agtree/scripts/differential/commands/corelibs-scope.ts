@@ -6,7 +6,7 @@ import {
     SYNTAX_ADG,
     SYNTAX_UBO,
     type SyntaxFlags,
-} from '../../../src/utils/syntax-flags';
+} from '../../../src/vocabulary/syntax-flags';
 import { ReleasedSyntax } from '../adapters/agtree-released';
 
 import { type OfflineDocument } from './corpus';

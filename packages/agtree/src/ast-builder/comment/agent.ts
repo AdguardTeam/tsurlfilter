@@ -4,7 +4,6 @@
  * Builds {@link AgentCommentRule} nodes from parsed data.
  */
 
-import { getAdblockSyntax } from '../../common/agent-common';
 import { AdblockSyntaxError } from '../../errors/adblock-syntax-error';
 import {
     type Agent,
@@ -13,6 +12,8 @@ import {
     NodeType,
     RuleCategory,
 } from '../../nodes';
+import type { ParseOptions } from '../../options/parse-options';
+import { CHAR_SPACE, CHAR_TAB } from '../../shared/char-codes';
 import {
     AGENT_FIELD_END,
     AGENT_FIELD_START,
@@ -20,12 +21,12 @@ import {
     CM_AGENT_COUNT_OFFSET,
     CM_AGENT_RECORDS_OFFSET,
     MAX_AGENT_COUNT,
-} from '../../parser/comment/agent';
-import { isAgentVersion } from '../../parser/comment/agent-version';
-import { CHAR_SPACE, CHAR_TAB } from '../../tokenizer/char-codes';
-import { SYNTAX_ALL } from '../../utils/syntax-flags';
+} from '../../structural/comment/agent';
+import { isAgentVersion } from '../../structural/comment/agent-version';
+import { SYNTAX_ALL } from '../../vocabulary/syntax-flags';
 import { ValueAstBuilder } from '../misc/value';
-import type { ParseOptions } from '../options';
+
+import { getAdblockSyntax } from './agent-common';
 
 /**
  * Builds {@link AgentCommentRule} AST nodes from parsed data.

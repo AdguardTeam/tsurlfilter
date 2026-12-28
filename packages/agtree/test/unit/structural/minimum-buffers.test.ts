@@ -9,15 +9,15 @@ import {
     ModifierParser,
     ParameterListParser,
 } from '../../../src/parser';
-import { domainRecordsOffset } from '../../../src/parser/context';
+import { domainRecordsOffset } from '../../../src/structural/context';
 import {
     CR_DOMAIN_COUNT,
     DOMAIN_FIELD_VALUE_END,
     DOMAIN_FIELD_VALUE_START,
     DOMAIN_RECORD_STRIDE,
-} from '../../../src/parser/cosmetic/constants';
-import { PL_COUNT } from '../../../src/parser/misc/parameter-list';
-import { NR_MODIFIER_RECORDS_OFFSET } from '../../../src/parser/network/constants';
+} from '../../../src/structural/cosmetic/constants';
+import { PL_COUNT } from '../../../src/structural/misc/parameter-list';
+import { NR_MODIFIER_RECORDS_OFFSET } from '../../../src/structural/network/constants';
 import { TokenType } from '../../../src/tokenizer/token-types';
 import { Tokenizer } from '../../../src/tokenizer/tokenizer';
 

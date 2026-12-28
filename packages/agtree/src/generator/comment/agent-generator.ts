@@ -1,6 +1,6 @@
 import type { Agent } from '../../nodes';
-import { EMPTY, SPACE } from '../../utils/constants';
-import { isUndefined } from '../../utils/type-guards';
+import { EMPTY, SPACE } from '../../shared/constants';
+import { isUndefined } from '../../shared/type-guards';
 import { BaseGenerator } from '../base-generator';
 
 /**

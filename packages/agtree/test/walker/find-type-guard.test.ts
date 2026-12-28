@@ -19,7 +19,7 @@ import {
     NodeType,
     type RawRule,
 } from '../../src/nodes';
-import { combineSyntax, SYNTAX_ADG, SYNTAX_UBO } from '../../src/utils/syntax-flags';
+import { combineSyntax, SYNTAX_ADG, SYNTAX_UBO } from '../../src/vocabulary/syntax-flags';
 import { find, findAll, findLast } from '../../src/walker';
 
 const parser = new RuleParserPipeline();

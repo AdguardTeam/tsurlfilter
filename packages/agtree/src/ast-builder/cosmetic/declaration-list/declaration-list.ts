@@ -8,8 +8,8 @@
 
 import type { CssDeclaration, CssDeclarationList, Value } from '../../../nodes';
 import { NodeType } from '../../../nodes';
-import { DeclarationListParser } from '../../../parser/css/declaration-list';
-import { DEFAULT_MAX_DECLARATIONS } from '../../../parser/css/declaration-list/constants';
+import { DeclarationListParser } from '../../../structural/css/declaration-list';
+import { DEFAULT_MAX_DECLARATIONS } from '../../../structural/css/declaration-list/constants';
 
 /**
  * Parse options for the declaration list AST builder.

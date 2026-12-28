@@ -1,5 +1,5 @@
 import { type ListItem, type ListItemNodeType } from '../../nodes';
-import { EMPTY, NEGATION_MARKER } from '../../utils/constants';
+import { EMPTY, NEGATION_MARKER } from '../../shared/constants';
 
 /**
  * Utility class for generating string representations of list items.

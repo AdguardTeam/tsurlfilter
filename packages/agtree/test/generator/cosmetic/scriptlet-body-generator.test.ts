@@ -9,7 +9,7 @@ import {
 } from '../../../src/generator/cosmetic/scriptlet-body/ubo-scriptlet-injection-body-generator';
 import { CosmeticRuleType, NodeType, type ScriptletInjectionRuleBody } from '../../../src/nodes';
 import { CosmeticRuleDataReader } from '../../../src/parser';
-import { QuoteType } from '../../../src/utils/quotes';
+import { QuoteType } from '../../../src/shared/quotes';
 
 /**
  * Creates a scriptlet rule body.

@@ -9,7 +9,7 @@ import {
     NodeType,
     type SelectorList,
 } from '../../../src/nodes';
-import { QuoteType } from '../../../src/utils/quotes';
+import { QuoteType } from '../../../src/shared/quotes';
 import { DialectConfiguration } from '../../cases/_schema';
 import {
     type CaseParseOptions,

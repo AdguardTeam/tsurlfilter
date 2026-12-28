@@ -2,7 +2,7 @@
  * @file Validator for pipe-separated types of DNS records.
  */
 
-import { NEGATION_MARKER } from '../../utils/constants';
+import { NEGATION_MARKER } from '../../shared/constants';
 import { Platform } from '../platform';
 
 import { DnsChecks } from './dns-checks';

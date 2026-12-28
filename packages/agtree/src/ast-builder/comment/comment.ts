@@ -7,8 +7,8 @@
  */
 
 import type { AnyCommentRule } from '../../nodes';
-import { CommentKind } from '../../parser/comment/types';
-import type { ParseOptions } from '../options';
+import type { ParseOptions } from '../../options/parse-options';
+import { CommentKind } from '../../structural/comment/types';
 
 import { AgentCommentAstBuilder } from './agent';
 import { HintCommentAstBuilder } from './hint';

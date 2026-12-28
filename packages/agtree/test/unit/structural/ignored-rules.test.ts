@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { RuleKind } from '../../../src/parser/classifier';
-import { createParserContext, initParserContext } from '../../../src/parser/context';
-import { NR_PATTERN_END_OFFSET, NR_PATTERN_START_OFFSET } from '../../../src/parser/network/constants';
-import { StructuralRuleParser } from '../../../src/parser/rule';
+import { RuleKind } from '../../../src/structural/classifier';
+import { createParserContext, initParserContext } from '../../../src/structural/context';
+import { NR_PATTERN_END_OFFSET, NR_PATTERN_START_OFFSET } from '../../../src/structural/network/constants';
+import { StructuralRuleParser } from '../../../src/structural/rule';
 import { poison } from '../../../src/testing';
 import { Tokenizer } from '../../../src/tokenizer/tokenizer';
 

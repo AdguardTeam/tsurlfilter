@@ -2,7 +2,6 @@
  * @file Parser of converted rules.
  */
 
-import { type ParseOptions } from '../ast-builder/options';
 import { AdblockSyntaxError } from '../errors/adblock-syntax-error';
 import { RuleConversionError } from '../errors/rule-conversion-error';
 import { RuleGenerator } from '../generator';
@@ -12,6 +11,7 @@ import {
     NodeType,
     RuleCategory,
 } from '../nodes';
+import { type ParseOptions } from '../options/parse-options';
 import { RuleKind } from '../parser';
 
 import { CONVERTER_PARSE_OPTIONS } from './parse-options';

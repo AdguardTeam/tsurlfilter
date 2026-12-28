@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'vitest';
 
 import type { ParserCapacity } from '../../src/ast-builder/capacity';
-import type { ParseOptions } from '../../src/ast-builder/options';
 import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
 import { CapacityOverflowError, REGION_SCRIPTLET_BODY } from '../../src/errors/capacity-overflow-error';
 import { MAX_DOMAIN_CAPACITY, MAX_SCRIPTLET_BODY_CAPACITY, MAX_TOKEN_CAPACITY } from '../../src/limits';
 import { type AnyRule, CosmeticRuleType, NetworkRuleType } from '../../src/nodes';
+import type { ParseOptions } from '../../src/options/parse-options';
 
 /**
  * Creates a rule with the given number of items.

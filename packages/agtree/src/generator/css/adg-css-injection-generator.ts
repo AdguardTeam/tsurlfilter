@@ -8,13 +8,13 @@ import {
     OPEN_CURLY_BRACKET,
     SEMICOLON,
     SPACE,
-} from '../../utils/constants';
+} from '../../shared/constants';
 import {
     formatCssDeclaration,
     isDebugDeclaration,
     isRemovalDeclaration,
     splitCssDeclarations,
-} from '../../utils/css-text';
+} from '../../shared/css-text';
 import { BaseGenerator } from '../base-generator';
 import { SelectorListOrRawGenerator } from '../cosmetic/selector/selector-list-or-raw-generator';
 

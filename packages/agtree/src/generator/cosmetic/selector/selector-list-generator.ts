@@ -1,5 +1,5 @@
 import { type SelectorList } from '../../../nodes';
-import { COMMA, EMPTY, SPACE } from '../../../utils/constants';
+import { COMMA, EMPTY, SPACE } from '../../../shared/constants';
 import { BaseGenerator } from '../../base-generator';
 
 import { ComplexSelectorGenerator } from './complex-selector-generator';

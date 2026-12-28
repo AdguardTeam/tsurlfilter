@@ -14,11 +14,11 @@ import {
     DEFAULT_MAX_COMPLEX,
     NO_VALUE,
     SelectorListParser,
-} from '../../../src/parser/css/selector-list';
+} from '../../../src/structural/css/selector-list';
 import {
     isSelectorListCapacityError,
     SELECTOR_LIST_MAX_COMPLEX_MESSAGE,
-} from '../../../src/parser/css/selector-list/selector-list';
+} from '../../../src/structural/css/selector-list/selector-list';
 import { createTokenizedContext } from '../../helpers/tokenized-context';
 
 /**

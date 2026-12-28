@@ -1,5 +1,5 @@
 import { type AnyRule, NetworkRuleType, RuleCategory } from '../nodes';
-import { EMPTY } from '../utils/constants';
+import { EMPTY } from '../shared/constants';
 
 import { BaseGenerator } from './base-generator';
 import { CommentRuleGenerator } from './comment';

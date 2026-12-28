@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
-import { findNetworkRuleSeparatorIndex } from '../../src/utils/regex-value-regions';
+import { findNetworkRuleSeparatorIndex } from '../../src/structural/network/regex-value-regions';
 import { measureOperations } from '../setup/measure-operations';
 
 const SIZE = 10_000;

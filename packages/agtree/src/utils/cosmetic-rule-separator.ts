@@ -4,19 +4,18 @@
 
 import { MAX_TOKEN_CAPACITY } from '../limits';
 import { CosmeticRuleSeparator } from '../nodes';
+import { AT_SIGN } from '../shared/constants';
 import {
     createParserContext,
     initParserContext,
     resetCtxData,
     skipWs,
     tokenStart,
-} from '../parser/context';
-import { cosmeticSepStartIndex, cosmeticSepTokenCount } from '../parser/cosmetic-separator';
-import { findAdgModifierListEnd, hasAdgModifierList } from '../parser/misc/modifier-list-end';
-import { findRuleSeparator } from '../parser/rule-separator';
+} from '../structural/context';
+import { cosmeticSepStartIndex, cosmeticSepTokenCount } from '../structural/cosmetic/separator';
+import { findAdgModifierListEnd, hasAdgModifierList } from '../structural/misc/modifier-list-end';
+import { findRuleSeparator } from '../structural/rule-separator';
 import { Tokenizer } from '../tokenizer/tokenizer';
-
-import { AT_SIGN } from './constants';
 
 /**
  * Initial number of tokens that the shared buffers hold.

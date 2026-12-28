@@ -2,7 +2,7 @@
  * @file Validator for pipe-separated locations of the IP addresses in a DNS response.
  */
 
-import { PIPE } from '../../utils/constants';
+import { PIPE } from '../../shared/constants';
 
 import { ValueIssueId } from './messages';
 import { type ValidationContext, type Validator } from './types';

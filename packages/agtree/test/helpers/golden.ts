@@ -1,15 +1,15 @@
 import { CssRuleAstBuilder } from '../../src/ast-builder/cosmetic/rule';
+import { CapacityOverflowError, REGION_TOKENS } from '../../src/errors/capacity-overflow-error';
+import { MAX_TOKEN_CAPACITY } from '../../src/limits';
+import { CssRuleParser } from '../../src/parser/css/rule';
 import {
     parseAppList,
     parseDomainList,
     parseMethodList,
     parseModifier,
     parseStealthOptionList,
-} from '../../src/ast-utils/parsing';
-import { CapacityOverflowError, REGION_TOKENS } from '../../src/errors/capacity-overflow-error';
-import { MAX_TOKEN_CAPACITY } from '../../src/limits';
-import { createParserContext, initParserContext } from '../../src/parser/context';
-import { CssRuleParser } from '../../src/parser/css/rule';
+} from '../../src/parser/fragments';
+import { createParserContext, initParserContext } from '../../src/structural/context';
 import { Tokenizer } from '../../src/tokenizer/tokenizer';
 import type { CaseOptions } from '../cases/_schema';
 

@@ -7,7 +7,7 @@ import {
     NodeType,
     RuleCategory,
 } from '../../src/nodes';
-import { SYNTAX_ALL } from '../../src/utils/syntax-flags';
+import { SYNTAX_ALL } from '../../src/vocabulary/syntax-flags';
 import { walk } from '../../src/walker';
 import type { AnyWalkNode } from '../../src/walker';
 

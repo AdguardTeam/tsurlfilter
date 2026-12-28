@@ -2,7 +2,7 @@
  * @file Filter list scanner and pipeline re-exports.
  */
 
-export { FilterListScanner } from './scanner';
-export type { ScanCallback, EmptyLineCallback, ScanErrorCallback } from './scanner';
-export { FilterListPipeline } from './pipeline';
-export type { FilterListParseOptions } from './types';
+export { FilterListScanner } from '../cursor/filter-list-scanner';
+export type { ScanCallback, EmptyLineCallback, ScanErrorCallback } from '../cursor/filter-list-scanner';
+export { FilterListPipeline } from '../parser/filter-list-parser';
+export type { FilterListParseOptions } from '../parser/filter-list-options';

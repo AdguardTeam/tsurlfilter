@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { countVersionWords, isAgentVersion } from '../../../src/parser/comment/agent-version';
+import { countVersionWords, isAgentVersion } from '../../../src/structural/comment/agent-version';
 
 describe('agent versions', () => {
     it.each([

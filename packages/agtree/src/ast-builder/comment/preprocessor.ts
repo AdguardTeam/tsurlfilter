@@ -5,6 +5,7 @@
  */
 
 import { CommentRuleType, type PreProcessorCommentRule, RuleCategory } from '../../nodes';
+import type { ParseOptions } from '../../options/parse-options';
 import {
     CM_PREP_LE_DATA_OFFSET,
     CM_PREP_NAME_END_OFFSET,
@@ -13,17 +14,16 @@ import {
     CM_PREP_PARAMS_START_OFFSET,
     CM_PREP_PL_DATA_OFFSET,
     PreprocessorDirective,
-} from '../../parser/comment/preprocessor';
+} from '../../structural/comment/preprocessor';
 import {
     combineSyntax,
     SYNTAX_ADG,
     SYNTAX_UBO,
     type SyntaxFlags,
-} from '../../utils/syntax-flags';
+} from '../../vocabulary/syntax-flags';
 import { LogicalExpressionAstBuilder } from '../misc/logical-expression';
 import { ParameterListAstBuilder } from '../misc/parameter-list';
 import { ValueAstBuilder } from '../misc/value';
-import type { ParseOptions } from '../options';
 
 /**
  * Syntaxes of the directives.

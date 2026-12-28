@@ -6,7 +6,6 @@
  * Reads parsed data from ctx.data and builds ElementHidingRule AST nodes.
  */
 
-import { UboPseudoName } from '../../common/ubo-selector-common';
 import {
     CosmeticRuleType,
     ListNodeType,
@@ -22,7 +21,7 @@ import type {
     Raw,
     Value,
 } from '../../nodes';
-import { domainRecordsOffsetFor } from '../../parser/context';
+import { domainRecordsOffsetFor } from '../../structural/context';
 import {
     CR_BODY_END,
     CR_BODY_START,
@@ -46,15 +45,16 @@ import {
     UBO_MOD_FIELD_VALUE_END,
     UBO_MOD_FIELD_VALUE_START,
     UBO_MODIFIER_RECORD_STRIDE,
-} from '../../parser/cosmetic/constants';
-import { MODIFIER_FLAG_NEGATED, NO_VALUE } from '../../parser/network/constants';
+} from '../../structural/cosmetic/constants';
+import { MODIFIER_FLAG_NEGATED, NO_VALUE } from '../../structural/network/constants';
 import {
     SYNTAX_ABP,
     SYNTAX_ADG,
     SYNTAX_ALL,
     SYNTAX_UBO,
     type SyntaxFlags,
-} from '../../utils/syntax-flags';
+} from '../../vocabulary/syntax-flags';
+import { UboPseudoName } from '../../vocabulary/ubo-selector-common';
 import { DomainListAstBuilder } from '../misc/domain-list';
 import { ModifierListAstBuilder } from '../misc/modifier-list';
 

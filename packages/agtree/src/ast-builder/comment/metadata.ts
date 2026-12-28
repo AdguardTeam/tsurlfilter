@@ -5,6 +5,7 @@
  */
 
 import { CommentRuleType, type MetadataCommentRule, RuleCategory } from '../../nodes';
+import type { ParseOptions } from '../../options/parse-options';
 import {
     CM_META_HEADER_END_OFFSET,
     CM_META_HEADER_START_OFFSET,
@@ -12,15 +13,14 @@ import {
     CM_META_MARKER_OFFSET,
     CM_META_VALUE_END_OFFSET,
     CM_META_VALUE_START_OFFSET,
-} from '../../parser/comment/metadata';
+} from '../../structural/comment/metadata';
 import {
     combineSyntax,
     SYNTAX_ADG,
     SYNTAX_ALL,
     SYNTAX_UBO,
-} from '../../utils/syntax-flags';
+} from '../../vocabulary/syntax-flags';
 import { ValueAstBuilder } from '../misc/value';
-import type { ParseOptions } from '../options';
 
 /**
  * Builds {@link MetadataCommentRule} AST nodes from parsed data.

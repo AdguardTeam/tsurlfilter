@@ -10,8 +10,8 @@
  */
 
 import { AdblockSyntaxError } from '../../errors/adblock-syntax-error';
-import type { ParserContext } from '../../parser/context';
-import { CTX_STATUS_OK } from '../../parser/context';
+import type { ParserContext } from '../../structural/context';
+import { CTX_STATUS_OK } from '../../structural/context';
 
 /**
  * Runs a strict CSS sub-parse and returns its result only when the sub-parser

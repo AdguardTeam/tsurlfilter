@@ -13,10 +13,10 @@
 import { describe, expect, test } from 'vitest';
 
 import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
-import { FilterListPipeline } from '../../src/filter-list/pipeline';
 import { RuleGenerator } from '../../src/generator/rule-generator';
 import type { HintCommentRule } from '../../src/nodes';
 import { NodeType } from '../../src/nodes';
+import { FilterListPipeline } from '../../src/parser/filter-list-parser';
 
 /**
  * Returns a unique hint name.

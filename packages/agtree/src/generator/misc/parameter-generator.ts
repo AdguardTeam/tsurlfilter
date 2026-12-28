@@ -6,7 +6,7 @@
  */
 
 import type { Parameter } from '../../nodes';
-import { QuoteUtils } from '../../utils';
+import { QuoteUtils } from '../../shared/quotes';
 import { BaseGenerator } from '../base-generator';
 
 /**

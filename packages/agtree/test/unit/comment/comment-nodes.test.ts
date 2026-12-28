@@ -18,13 +18,13 @@ import {
     type PreProcessorCommentRule,
     RuleCategory,
 } from '../../../src/nodes';
-import { QuoteType } from '../../../src/utils/quotes';
+import { QuoteType } from '../../../src/shared/quotes';
 import {
     SYNTAX_ABP,
     SYNTAX_ADG,
     SYNTAX_ALL,
     SYNTAX_UBO,
-} from '../../../src/utils/syntax-flags';
+} from '../../../src/vocabulary/syntax-flags';
 import {
     createAstParser,
     listSourceRanges,

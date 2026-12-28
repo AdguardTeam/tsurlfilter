@@ -10,7 +10,7 @@ import { AdblockSyntaxError } from '../../../src/errors/adblock-syntax-error';
 import { NotImplementedError } from '../../../src/errors/not-implemented-error';
 import { RuleGenerator } from '../../../src/generator';
 import { type HtmlFilteringRule } from '../../../src/nodes';
-import { SYNTAX_ABP, SYNTAX_ADG, SYNTAX_UBO } from '../../../src/utils/syntax-flags';
+import { SYNTAX_ABP, SYNTAX_ADG, SYNTAX_UBO } from '../../../src/vocabulary/syntax-flags';
 import { type ConversionErrorRow, type ConversionRow, expectConversionError } from '../conversion-table';
 
 const parser = new RuleParserPipeline();

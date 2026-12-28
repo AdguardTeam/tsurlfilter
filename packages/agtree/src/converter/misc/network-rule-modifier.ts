@@ -14,9 +14,9 @@ import {
     CSP_MODIFIER,
     SEMICOLON,
     SPACE,
-} from '../../utils/constants';
-import { MultiValueMap } from '../../utils/multi-value-map';
-import { isValidNoopModifier } from '../../utils/noop-modifier';
+} from '../../shared/constants';
+import { MultiValueMap } from '../../shared/multi-value-map';
+import { isValidNoopModifier } from '../../shared/noop-modifier';
 import { BaseConverter } from '../base-interfaces/base-converter';
 import { type ConversionResult, createConversionResult } from '../base-interfaces/conversion-result';
 

@@ -2,8 +2,8 @@
  * @file Validator for regular expression values.
  */
 
-import { RegExpUtils } from '../../utils';
-import { RegExpSyntax } from '../../utils/regexp-syntax';
+import { RegExpUtils } from '../../shared/regexp';
+import { RegExpSyntax } from '../../shared/regexp-syntax';
 
 import { ValueIssueId } from './messages';
 import { type ValidationContext, type Validator } from './types';

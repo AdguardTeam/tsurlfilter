@@ -3,15 +3,14 @@
  */
 
 import { type CssInjectionRuleBody, NodeType } from '../nodes';
-
-import { CSS_IMPORTANT, EMPTY } from './constants';
+import { CSS_IMPORTANT, EMPTY } from '../shared/constants';
 import {
     isDebugDeclaration,
     isRemovalDeclaration,
     splitCssDeclaration,
     splitCssDeclarations,
     TRUE_VALUE,
-} from './css-text';
+} from '../shared/css-text';
 
 const GLOBAL_VALUE = 'global';
 

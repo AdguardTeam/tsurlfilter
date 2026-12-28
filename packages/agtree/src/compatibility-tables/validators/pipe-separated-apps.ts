@@ -2,12 +2,12 @@
  * @file Validator for pipe-separated apps.
  */
 
-import { parseAppList } from '../../ast-utils/parsing';
 import { type AppList } from '../../nodes';
-import { PIPE, SLASH, WILDCARD } from '../../utils/constants';
-import { getErrorMessage } from '../../utils/error';
-import { RegExpSyntax } from '../../utils/regexp-syntax';
-import { UNESCAPED_COMMA } from '../../utils/unescaped-comma';
+import { parseAppList } from '../../parser/fragments';
+import { PIPE, SLASH, WILDCARD } from '../../shared/constants';
+import { getErrorMessage } from '../../shared/error';
+import { RegExpSyntax } from '../../shared/regexp-syntax';
+import { UNESCAPED_COMMA } from '../../shared/unescaped-comma';
 
 import { ValueIssueId } from './messages';
 import { type ValidationContext, type Validator } from './types';

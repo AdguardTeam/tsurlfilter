@@ -3,8 +3,8 @@
  */
 
 import { NodeType, type PseudoClassSelector, type Value } from '../nodes';
-import { COLON, OPEN_PARENTHESIS } from '../utils/constants';
-import { isString } from '../utils/type-guards';
+import { COLON, OPEN_PARENTHESIS } from '../shared/constants';
+import { isString } from '../shared/type-guards';
 
 import { CompatibilityTableBase } from './base';
 import { ExtendedCssPseudoClassParentheses } from './extended-css-pseudo-class-types';

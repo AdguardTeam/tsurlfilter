@@ -7,8 +7,8 @@ import {
     EMPTY,
     OPEN_PARENTHESIS,
     SPACE,
-} from '../../utils/constants';
-import { SYNTAX_UBO } from '../../utils/syntax-flags';
+} from '../../shared/constants';
+import { SYNTAX_UBO } from '../../vocabulary/syntax-flags';
 import { BaseGenerator } from '../base-generator';
 
 import { CosmeticRuleBodyGenerator } from './cosmetic-rule-body-generator';

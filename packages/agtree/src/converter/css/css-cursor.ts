@@ -24,7 +24,7 @@ import {
     cssPercentageLength,
     cssStringLength,
     cssWhitespaceLength,
-} from '../../css/tokenizer/css-token-mapping';
+} from '../../tokenizer/css/css-token-mapping';
 import { TokenType } from '../../tokenizer/token-types';
 import { Tokenizer } from '../../tokenizer/tokenizer';
 

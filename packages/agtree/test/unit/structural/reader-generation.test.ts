@@ -6,9 +6,9 @@
 import { describe, expect, test } from 'vitest';
 
 import { RuleParserPipeline } from '../../../src/ast-builder/rule-parser';
-import { RuleKind } from '../../../src/parser/classifier';
 import { CosmeticRuleDataReader } from '../../../src/parser/cosmetic/cosmetic-rule-data-reader';
 import { NetworkRuleDataReader } from '../../../src/parser/network/network-rule-data-reader';
+import { RuleKind } from '../../../src/structural/classifier';
 
 const STALE_MESSAGE = /reader is stale/i;
 

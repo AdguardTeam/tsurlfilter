@@ -2,9 +2,9 @@
  * @file Validator for pipe-separated stealth options.
  */
 
-import { parseStealthOptionList } from '../../ast-utils/parsing';
 import { type StealthOptionList } from '../../nodes';
-import { getErrorMessage } from '../../utils/error';
+import { parseStealthOptionList } from '../../parser/fragments';
+import { getErrorMessage } from '../../shared/error';
 
 import { ValueIssueId } from './messages';
 import { type ValidationContext, type Validator } from './types';

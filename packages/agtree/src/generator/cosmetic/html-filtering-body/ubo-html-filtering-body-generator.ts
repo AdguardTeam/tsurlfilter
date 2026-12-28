@@ -1,11 +1,11 @@
-import { isUboResponseHeaderRemovalRuleBody } from '../../../common/ubo-html-filtering-body-common';
+import { isUboResponseHeaderRemovalRuleBody } from '../../../ast/predicates';
 import { type HtmlFilteringRuleBody, type PseudoClassSelector, type Value } from '../../../nodes';
 import {
     CLOSE_PARENTHESIS,
     EMPTY,
     OPEN_PARENTHESIS,
     UBO_RESPONSEHEADER_FN,
-} from '../../../utils/constants';
+} from '../../../shared/constants';
 import { BaseGenerator } from '../../base-generator';
 import { ValueGenerator } from '../../misc/value-generator';
 

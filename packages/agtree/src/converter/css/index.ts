@@ -2,7 +2,6 @@ import { AdblockSyntaxError } from '../../errors/adblock-syntax-error';
 import { RuleConversionError } from '../../errors/rule-conversion-error';
 import { SelectorListOrRawGenerator } from '../../generator/cosmetic/selector/selector-list-or-raw-generator';
 import { NodeType, type Raw, type SelectorList } from '../../nodes';
-import { QuoteUtils } from '../../utils';
 import {
     CLOSE_PARENTHESIS,
     COLON,
@@ -10,18 +9,18 @@ import {
     EMPTY,
     EQUALS,
     OPEN_PARENTHESIS,
-} from '../../utils/constants';
-import { QuoteType } from '../../utils/quotes';
-import { startsWithName } from '../../utils/raw-argument-pseudo-classes';
-import { SpecialPseudoClass } from '../../utils/special-pseudo-classes';
-import { BaseConverter } from '../base-interfaces/base-converter';
-import { type ConversionResult, createConversionResult } from '../base-interfaces/conversion-result';
+} from '../../shared/constants';
+import { QuoteType, QuoteUtils } from '../../shared/quotes';
 import {
     ABP_EXT_CSS_PREFIX,
     EXT_CSS_PSEUDO_CLASSES_STRICT,
     LEGACY_EXT_CSS_ATTRIBUTE_PREFIX,
     UBO_ONLY_PSEUDO_CLASSES,
-} from '../data/css';
+} from '../../vocabulary/css-pseudo-classes';
+import { startsWithName } from '../../vocabulary/raw-argument-pseudo-classes';
+import { SpecialPseudoClass } from '../../vocabulary/special-pseudo-classes';
+import { BaseConverter } from '../base-interfaces/base-converter';
+import { type ConversionResult, createConversionResult } from '../base-interfaces/conversion-result';
 
 import { CssCursor } from './css-cursor';
 import { CssTokenKind } from './css-token-kind';

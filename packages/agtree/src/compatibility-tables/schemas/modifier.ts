@@ -4,8 +4,8 @@
 
 import zod from 'zod';
 
-import { EMPTY } from '../../utils/constants';
-import { getErrorMessage } from '../../utils/error';
+import { EMPTY } from '../../shared/constants';
+import { getErrorMessage } from '../../shared/error';
 import { zodToCamelCase } from '../utils/zod-camelcase';
 import { KNOWN_VALIDATORS } from '../validators';
 

@@ -12,12 +12,12 @@ import { runInNewContext } from 'node:vm';
 import { describe, expect, test } from 'vitest';
 
 import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
-import { parseHtmlFilteringBody } from '../../src/ast-utils/parsing';
 import { HeaderRemovalRuleConverter } from '../../src/converter/cosmetic/header-removal';
 import { RawFilterListConverter } from '../../src/converter/raw-filter-list';
 import { RawRuleConverter } from '../../src/converter/raw-rule';
-import { FilterListPipeline } from '../../src/filter-list/pipeline';
 import { type AnyRule, NodeType, type Raw } from '../../src/nodes';
+import { FilterListPipeline } from '../../src/parser/filter-list-parser';
+import { parseHtmlFilteringBody } from '../../src/parser/fragments';
 
 /**
  * Size of the list used to detect a retained source, in characters (one byte each).

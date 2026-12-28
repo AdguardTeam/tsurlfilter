@@ -4,8 +4,8 @@ import { isRegisteredValidator, REDIRECT_RESOURCE_VALIDATOR_NAME, validate } fro
 import { DnsRewriteProblem, PermissionsProblem, ValueIssueId } from '../compatibility-tables/validators/messages';
 import { ValidationContext, type ValidationIssue } from '../compatibility-tables/validators/types';
 import { type Modifier } from '../nodes';
-import { EQUALS } from '../utils/constants';
-import { isString } from '../utils/type-guards';
+import { EQUALS } from '../shared/constants';
+import { isString } from '../shared/type-guards';
 
 import { SOURCE_DATA_ERROR_PREFIX, VALIDATION_ERROR_PREFIX } from './constants';
 import { getInvalidValidationResult, getValueRequiredValidationResult, type ValidationResult } from './helpers';

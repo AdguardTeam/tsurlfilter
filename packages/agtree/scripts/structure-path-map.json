@@ -2,14 +2,14 @@
     "format": "agtree-structure-path-map/1",
     "entries": [
         {
-            "current": "src/ast/schema.ts",
-            "target": "src/ast/schema.ts",
-            "action": "add",
+            "current": "src/ast-builder/capacity.ts",
+            "target": "src/options/limits.ts",
+            "action": "merge",
             "issue": "v6-architecture"
         },
         {
-            "current": "src/ast-builder/capacity.ts",
-            "target": "src/options/limits.ts",
+            "current": "src/ast-builder/comment/agent-common.ts",
+            "target": "src/ast-builder/comment/agent.ts",
             "action": "merge",
             "issue": "v6-architecture"
         },
@@ -230,12 +230,6 @@
             "issue": "v6-architecture"
         },
         {
-            "current": "src/ast-builder/options.ts",
-            "target": "src/options/parse-options.ts",
-            "action": "move",
-            "issue": "v6-architecture"
-        },
-        {
             "current": "src/ast-builder/rule-parser.ts",
             "target": "src/parser/rule-parser.ts",
             "action": "split",
@@ -260,45 +254,23 @@
             "issue": "v6-architecture"
         },
         {
-            "current": "src/ast-utils/parsing.ts",
-            "target": "src/parser/fragments.ts",
-            "action": "move",
-            "issue": "v6-architecture"
+            "current": "src/ast/logical-expression.ts",
+            "target": "src/ast/logical-expression.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/utils/logical-expression.ts"
         },
         {
-            "current": "src/ast-utils/scriptlets.ts",
-            "target": "src/converter/scriptlet-arguments.ts",
-            "action": "move",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/buffer-growth.ts",
-            "target": "src/shared/buffer-growth.ts",
-            "action": "move",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/common/abp-snippet-injection-body-common.ts",
-            "target": "src/vocabulary/markers.ts",
-            "action": "merge",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/common/agent-common.ts",
-            "target": "src/ast-builder/comment/agent.ts",
-            "action": "merge",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/common/ubo-html-filtering-body-common.ts",
+            "current": "src/ast/predicates.ts",
             "target": "src/ast/predicates.ts",
-            "action": "move",
-            "issue": "v6-architecture"
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/common/ubo-html-filtering-body-common.ts"
         },
         {
-            "current": "src/common/ubo-selector-common.ts",
-            "target": "src/vocabulary/markers.ts",
-            "action": "merge",
+            "current": "src/ast/schema.ts",
+            "target": "src/ast/schema.ts",
+            "action": "add",
             "issue": "v6-architecture"
         },
         {
@@ -350,6 +322,12 @@
             "issue": "v6-architecture"
         },
         {
+            "current": "src/compatibility-tables/legacy-platform-mapper.ts",
+            "target": "src/compatibility-tables/legacy-platform-mapper.ts",
+            "action": "keep",
+            "issue": "v6-architecture"
+        },
+        {
             "current": "src/compatibility-tables/modifier-checks.ts",
             "target": "src/compatibility-tables/modifier-checks.ts",
             "action": "keep",
@@ -364,12 +342,6 @@
         {
             "current": "src/compatibility-tables/modifiers.ts",
             "target": "src/compatibility-tables/modifiers.ts",
-            "action": "keep",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/compatibility-tables/legacy-platform-mapper.ts",
-            "target": "src/compatibility-tables/legacy-platform-mapper.ts",
             "action": "keep",
             "issue": "v6-architecture"
         },
@@ -704,22 +676,16 @@
             "issue": "v6-architecture"
         },
         {
-            "current": "src/converter/cosmetic/path-converter.ts",
-            "target": "src/converter/cosmetic/path-converter.ts",
-            "action": "keep",
-            "issue": "v6-architecture"
-        },
-        {
             "current": "src/converter/cosmetic/media-query.ts",
             "target": "src/converter/cosmetic/media-query.ts",
             "action": "keep",
             "issue": "converter-redesign"
         },
         {
-            "current": "src/converter/cosmetic/ubo-text-argument.ts",
-            "target": "src/converter/cosmetic/ubo-text-argument.ts",
+            "current": "src/converter/cosmetic/path-converter.ts",
+            "target": "src/converter/cosmetic/path-converter.ts",
             "action": "keep",
-            "issue": "converter-redesign"
+            "issue": "v6-architecture"
         },
         {
             "current": "src/converter/cosmetic/rule-modifiers/adg.ts",
@@ -740,6 +706,12 @@
             "issue": "v6-architecture"
         },
         {
+            "current": "src/converter/cosmetic/ubo-text-argument.ts",
+            "target": "src/converter/cosmetic/ubo-text-argument.ts",
+            "action": "keep",
+            "issue": "converter-redesign"
+        },
+        {
             "current": "src/converter/css/css-cursor.ts",
             "target": "src/converter/css/css-cursor.ts",
             "action": "keep",
@@ -755,12 +727,6 @@
             "current": "src/converter/css/index.ts",
             "target": "src/converter/css/index.ts",
             "action": "keep",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/converter/data/css.ts",
-            "target": "src/vocabulary/css-pseudo-classes.ts",
-            "action": "merge",
             "issue": "v6-architecture"
         },
         {
@@ -818,6 +784,13 @@
             "issue": "v6-architecture"
         },
         {
+            "current": "src/converter/scriptlet-arguments.ts",
+            "target": "src/converter/scriptlet-arguments.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/ast-utils/scriptlets.ts"
+        },
+        {
             "current": "src/converter/shared-rule-parser.ts",
             "target": "src/converter/shared-rule-parser.ts",
             "action": "keep",
@@ -830,16 +803,11 @@
             "issue": "v6-architecture"
         },
         {
-            "current": "src/css/tokenizer/css-token-mapping.ts",
-            "target": "src/tokenizer/css/css-token-mapping.ts",
-            "action": "move",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/css/tokenizer/css-token-utils.ts",
-            "target": "src/tokenizer/css/css-token-utils.ts",
-            "action": "move",
-            "issue": "v6-architecture"
+            "current": "src/cursor/filter-list-scanner.ts",
+            "target": "src/cursor/filter-list-scanner.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/filter-list/scanner.ts"
         },
         {
             "current": "src/errors/adblock-syntax-error.ts",
@@ -876,24 +844,6 @@
             "target": null,
             "action": "remove",
             "issue": "public-api"
-        },
-        {
-            "current": "src/filter-list/pipeline.ts",
-            "target": "src/parser/filter-list-parser.ts",
-            "action": "move",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/filter-list/scanner.ts",
-            "target": "src/cursor/filter-list-scanner.ts",
-            "action": "move",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/filter-list/types.ts",
-            "target": "src/parser/types.ts",
-            "action": "move",
-            "issue": "v6-architecture"
         },
         {
             "current": "src/generator/base-generator.ts",
@@ -944,7 +894,7 @@
             "issue": "v6-architecture"
         },
         {
-            "current": "src/generator/comment/pre-processor-comment-generator.ts",
+            "current": "src/generator/comment/preprocessor-comment-generator.ts",
             "target": "src/generator/comment.ts",
             "action": "merge",
             "issue": "v6-architecture"
@@ -1088,7 +1038,7 @@
             "issue": "v6-architecture"
         },
         {
-            "current": "src/generator/filterlist-generator.ts",
+            "current": "src/generator/filter-list-generator.ts",
             "target": "src/generator/rule.ts",
             "action": "merge",
             "issue": "v6-architecture"
@@ -1190,123 +1140,22 @@
             "issue": "v6-architecture"
         },
         {
-            "current": "src/parser/agent-comment-classifier.ts",
-            "target": "src/structural/comment/agent.ts",
+            "current": "src/options/parse-options.ts",
+            "target": "src/options/parse-options.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/ast-builder/options.ts"
+        },
+        {
+            "current": "src/options/rule-parser-options.ts",
+            "target": "src/options/resolve.ts",
             "action": "merge",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/parser/classifier.ts",
-            "target": "src/structural/classifier.ts",
-            "action": "rename",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/parser/comment/agent-version.ts",
-            "target": "src/structural/comment/agent-version.ts",
-            "action": "rename",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/parser/comment/agent.ts",
-            "target": "src/structural/comment/agent.ts",
-            "action": "rename",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/parser/comment/classifier.ts",
-            "target": "src/structural/comment/classifier.ts",
-            "action": "rename",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/parser/comment/hint.ts",
-            "target": "src/structural/comment/hint.ts",
-            "action": "rename",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/parser/comment/index.ts",
-            "target": "src/structural/comment/index.ts",
-            "action": "rename",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/parser/comment/metadata.ts",
-            "target": "src/structural/comment/metadata.ts",
-            "action": "rename",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/parser/comment/preprocessor.ts",
-            "target": "src/structural/comment/preprocessor.ts",
-            "action": "rename",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/parser/comment/simple.ts",
-            "target": "src/structural/comment/simple.ts",
-            "action": "rename",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/parser/comment/types.ts",
-            "target": "src/structural/comment/types.ts",
-            "action": "rename",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/parser/context.ts",
-            "target": "src/structural/context.ts",
-            "action": "rename",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/parser/cosmetic-separator.ts",
-            "target": "src/structural/cosmetic/separator.ts",
-            "action": "rename",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/parser/cosmetic/constants.ts",
-            "target": "src/structural/cosmetic/constants.ts",
-            "action": "rename",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/parser/cosmetic/cosmetic-common.ts",
-            "target": "src/structural/cosmetic/cosmetic-common.ts",
-            "action": "rename",
             "issue": "v6-architecture"
         },
         {
             "current": "src/parser/cosmetic/cosmetic-rule-data-reader.ts",
             "target": "src/cursor/cosmetic-cursor.ts",
             "action": "split",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/parser/cosmetic/css-injection.ts",
-            "target": "src/structural/cosmetic/css-injection.ts",
-            "action": "rename",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/parser/cosmetic/element-hiding.ts",
-            "target": "src/structural/cosmetic/element-hiding.ts",
-            "action": "rename",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/parser/cosmetic/html-filtering.ts",
-            "target": "src/structural/cosmetic/html-filtering.ts",
-            "action": "rename",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/parser/cosmetic/scriptlet-body.ts",
-            "target": "src/structural/cosmetic/scriptlet-body.ts",
-            "action": "rename",
             "issue": "v6-architecture"
         },
         {
@@ -1328,30 +1177,6 @@
             "issue": "public-api"
         },
         {
-            "current": "src/parser/css/declaration-list/constants.ts",
-            "target": "src/structural/css/declaration-list/constants.ts",
-            "action": "rename",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/parser/css/declaration-list/declaration-list.ts",
-            "target": "src/structural/css/declaration-list/declaration-list.ts",
-            "action": "rename",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/parser/css/declaration-list/index.ts",
-            "target": "src/structural/css/declaration-list/index.ts",
-            "action": "rename",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/parser/css/extended-css-argument.ts",
-            "target": "src/structural/css/extended-css-argument.ts",
-            "action": "rename",
-            "issue": "v6-architecture"
-        },
-        {
             "current": "src/parser/css/rule/constants.ts",
             "target": null,
             "action": "remove",
@@ -1370,70 +1195,25 @@
             "issue": "public-api"
         },
         {
-            "current": "src/parser/css/selector-list/attribute-selector.ts",
-            "target": "src/structural/css/selector-list/attribute-selector.ts",
-            "action": "rename",
-            "issue": "v6-architecture"
+            "current": "src/parser/filter-list-options.ts",
+            "target": "src/parser/filter-list-options.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/filter-list/types.ts"
         },
         {
-            "current": "src/parser/css/selector-list/class-selector.ts",
-            "target": "src/structural/css/selector-list/class-selector.ts",
-            "action": "rename",
-            "issue": "v6-architecture"
+            "current": "src/parser/filter-list-parser.ts",
+            "target": "src/parser/filter-list-parser.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/filter-list/pipeline.ts"
         },
         {
-            "current": "src/parser/css/selector-list/combinator.ts",
-            "target": "src/structural/css/selector-list/combinator.ts",
-            "action": "rename",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/parser/css/selector-list/constants.ts",
-            "target": "src/structural/css/selector-list/constants.ts",
-            "action": "rename",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/parser/css/selector-list/id-selector.ts",
-            "target": "src/structural/css/selector-list/id-selector.ts",
-            "action": "rename",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/parser/css/selector-list/index.ts",
-            "target": "src/structural/css/selector-list/index.ts",
-            "action": "rename",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/parser/css/selector-list/pseudo-class-selector.ts",
-            "target": "src/structural/css/selector-list/pseudo-class-selector.ts",
-            "action": "rename",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/parser/css/selector-list/selector-list.ts",
-            "target": "src/structural/css/selector-list/selector-list.ts",
-            "action": "rename",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/parser/css/selector-list/type-selector.ts",
-            "target": "src/structural/css/selector-list/type-selector.ts",
-            "action": "rename",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/parser/css/xpath-argument.ts",
-            "target": "src/structural/css/xpath-argument.ts",
-            "action": "rename",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/parser/host-candidate.ts",
-            "target": "src/structural/network/host-candidate.ts",
-            "action": "rename",
-            "issue": "v6-architecture"
+            "current": "src/parser/fragments.ts",
+            "target": "src/parser/fragments.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/ast-utils/parsing.ts"
         },
         {
             "current": "src/parser/index.ts",
@@ -1442,118 +1222,567 @@
             "issue": "public-api"
         },
         {
-            "current": "src/parser/misc/domain-list.ts",
-            "target": "src/structural/misc/domain-list.ts",
-            "action": "rename",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/parser/misc/logical-expression.ts",
-            "target": "src/structural/misc/logical-expression.ts",
-            "action": "rename",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/parser/misc/modifier-kind.ts",
-            "target": "src/structural/misc/modifier-kind.ts",
-            "action": "rename",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/parser/misc/modifier-list-end.ts",
-            "target": "src/structural/misc/modifier-list-end.ts",
-            "action": "move",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/parser/misc/modifier-list.ts",
-            "target": "src/structural/misc/modifier-list.ts",
-            "action": "rename",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/parser/misc/modifier.ts",
-            "target": "src/structural/misc/modifier.ts",
-            "action": "rename",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/parser/misc/parameter-list.ts",
-            "target": "src/structural/misc/parameter-list.ts",
-            "action": "rename",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/parser/misc/shared.ts",
-            "target": "src/structural/misc/shared.ts",
-            "action": "rename",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/parser/misc/value.ts",
-            "target": "src/structural/misc/value.ts",
-            "action": "rename",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/parser/network/constants.ts",
-            "target": "src/structural/network/constants.ts",
-            "action": "rename",
-            "issue": "v6-architecture"
-        },
-        {
             "current": "src/parser/network/network-rule-data-reader.ts",
             "target": "src/cursor/network-cursor.ts",
             "action": "split",
             "issue": "v6-architecture"
         },
         {
-            "current": "src/parser/network/network-rule.ts",
-            "target": "src/structural/network/network-rule.ts",
-            "action": "rename",
+            "current": "src/shared/bit-count.ts",
+            "target": "src/shared/bit-count.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/utils/bit-count.ts"
+        },
+        {
+            "current": "src/shared/buffer-growth.ts",
+            "target": "src/shared/buffer-growth.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/buffer-growth.ts"
+        },
+        {
+            "current": "src/shared/char-codes.ts",
+            "target": "src/shared/char-codes.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/tokenizer/char-codes.ts"
+        },
+        {
+            "current": "src/shared/clone.ts",
+            "target": null,
+            "action": "remove",
+            "issue": "public-api"
+        },
+        {
+            "current": "src/shared/constants.ts",
+            "target": "src/shared/constants.ts",
+            "action": "split",
             "issue": "v6-architecture"
         },
         {
-            "current": "src/parser/network/network-rule-header.ts",
-            "target": "src/structural/network/network-rule-header.ts",
-            "action": "rename",
-            "issue": "v6-architecture"
+            "current": "src/shared/css-comment.ts",
+            "target": "src/shared/css-comment.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/tokenizer/css-comment.ts"
         },
         {
-            "current": "src/parser/network/plain-network-rule.ts",
-            "target": "src/structural/network/plain-network-rule.ts",
-            "action": "rename",
-            "issue": "v6-architecture"
+            "current": "src/shared/css-text.ts",
+            "target": "src/shared/css-text.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/utils/css-text.ts"
         },
         {
-            "current": "src/parser/network/separator-finder.ts",
-            "target": "src/structural/network/separator-finder.ts",
-            "action": "rename",
-            "issue": "v6-architecture"
+            "current": "src/shared/deep-freeze.ts",
+            "target": "src/shared/deep-freeze.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/utils/deep-freeze.ts"
         },
         {
-            "current": "src/parser/options.ts",
-            "target": "src/options/resolve.ts",
+            "current": "src/shared/domain-path.ts",
+            "target": "src/shared/domain-path.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/utils/domain-path.ts"
+        },
+        {
+            "current": "src/shared/domain.ts",
+            "target": "src/shared/domain.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/utils/domain.ts"
+        },
+        {
+            "current": "src/shared/error.ts",
+            "target": "src/shared/error.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/utils/error.ts"
+        },
+        {
+            "current": "src/shared/hostname.ts",
+            "target": "src/shared/hostname.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/utils/hostname.ts"
+        },
+        {
+            "current": "src/shared/lines/find-line-end.ts",
+            "target": "src/shared/lines/find-line-end.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/utils/lines/find-line-end.ts"
+        },
+        {
+            "current": "src/shared/lines/first-line-start.ts",
+            "target": "src/shared/lines/first-line-start.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/utils/lines/first-line-start.ts"
+        },
+        {
+            "current": "src/shared/lines/skip-line-break.ts",
+            "target": "src/shared/lines/skip-line-break.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/utils/lines/skip-line-break.ts"
+        },
+        {
+            "current": "src/shared/modifier-value-form.ts",
+            "target": "src/shared/modifier-value-form.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/utils/modifier-value-form.ts"
+        },
+        {
+            "current": "src/shared/multi-value-map.ts",
+            "target": "src/shared/multi-value-map.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/utils/multi-value-map.ts"
+        },
+        {
+            "current": "src/shared/noop-modifier.ts",
+            "target": "src/shared/noop-modifier.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/utils/noop-modifier.ts"
+        },
+        {
+            "current": "src/shared/position-provider.ts",
+            "target": "src/shared/position-provider.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/utils/position-provider.ts"
+        },
+        {
+            "current": "src/shared/quotes.ts",
+            "target": "src/shared/quotes.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/utils/quotes.ts"
+        },
+        {
+            "current": "src/shared/regex-pattern.ts",
+            "target": "src/shared/regex-pattern.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/utils/regex-pattern.ts"
+        },
+        {
+            "current": "src/shared/regexp-syntax.ts",
+            "target": "src/shared/regexp-syntax.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/utils/regexp-syntax.ts"
+        },
+        {
+            "current": "src/shared/regexp.ts",
+            "target": "src/shared/regexp.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/utils/regexp.ts"
+        },
+        {
+            "current": "src/shared/rule-range.ts",
+            "target": "src/shared/rule-range.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/utils/rule-range.ts"
+        },
+        {
+            "current": "src/shared/string.ts",
+            "target": "src/shared/string.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/utils/string.ts"
+        },
+        {
+            "current": "src/shared/type-guards.ts",
+            "target": "src/shared/type-guards.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/utils/type-guards.ts"
+        },
+        {
+            "current": "src/shared/types.ts",
+            "target": "src/shared/types.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/utils/types.ts"
+        },
+        {
+            "current": "src/shared/unescaped-comma.ts",
+            "target": "src/shared/unescaped-comma.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/utils/unescaped-comma.ts"
+        },
+        {
+            "current": "src/structural/classifier.ts",
+            "target": "src/structural/classifier.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/parser/classifier.ts"
+        },
+        {
+            "current": "src/structural/comment/agent-comment-classifier.ts",
+            "target": "src/structural/comment/agent.ts",
             "action": "merge",
             "issue": "v6-architecture"
         },
         {
-            "current": "src/parser/rule-separator.ts",
+            "current": "src/structural/comment/agent-version.ts",
+            "target": "src/structural/comment/agent-version.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/parser/comment/agent-version.ts"
+        },
+        {
+            "current": "src/structural/comment/agent.ts",
+            "target": "src/structural/comment/agent.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/parser/comment/agent.ts"
+        },
+        {
+            "current": "src/structural/comment/classifier.ts",
+            "target": "src/structural/comment/classifier.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/parser/comment/classifier.ts"
+        },
+        {
+            "current": "src/structural/comment/hint.ts",
+            "target": "src/structural/comment/hint.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/parser/comment/hint.ts"
+        },
+        {
+            "current": "src/structural/comment/index.ts",
+            "target": "src/structural/comment/index.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/parser/comment/index.ts"
+        },
+        {
+            "current": "src/structural/comment/metadata.ts",
+            "target": "src/structural/comment/metadata.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/parser/comment/metadata.ts"
+        },
+        {
+            "current": "src/structural/comment/preprocessor.ts",
+            "target": "src/structural/comment/preprocessor.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/parser/comment/preprocessor.ts"
+        },
+        {
+            "current": "src/structural/comment/simple.ts",
+            "target": "src/structural/comment/simple.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/parser/comment/simple.ts"
+        },
+        {
+            "current": "src/structural/comment/types.ts",
+            "target": "src/structural/comment/types.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/parser/comment/types.ts"
+        },
+        {
+            "current": "src/structural/context.ts",
+            "target": "src/structural/context.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/parser/context.ts"
+        },
+        {
+            "current": "src/structural/cosmetic/constants.ts",
+            "target": "src/structural/cosmetic/constants.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/parser/cosmetic/constants.ts"
+        },
+        {
+            "current": "src/structural/cosmetic/cosmetic-common.ts",
+            "target": "src/structural/cosmetic/cosmetic-common.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/parser/cosmetic/cosmetic-common.ts"
+        },
+        {
+            "current": "src/structural/cosmetic/css-injection.ts",
+            "target": "src/structural/cosmetic/css-injection.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/parser/cosmetic/css-injection.ts"
+        },
+        {
+            "current": "src/structural/cosmetic/element-hiding.ts",
+            "target": "src/structural/cosmetic/element-hiding.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/parser/cosmetic/element-hiding.ts"
+        },
+        {
+            "current": "src/structural/cosmetic/html-filtering.ts",
+            "target": "src/structural/cosmetic/html-filtering.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/parser/cosmetic/html-filtering.ts"
+        },
+        {
+            "current": "src/structural/cosmetic/scriptlet-body.ts",
+            "target": "src/structural/cosmetic/scriptlet-body.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/parser/cosmetic/scriptlet-body.ts"
+        },
+        {
+            "current": "src/structural/cosmetic/separator.ts",
+            "target": "src/structural/cosmetic/separator.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/parser/cosmetic-separator.ts"
+        },
+        {
+            "current": "src/structural/css/declaration-list/constants.ts",
+            "target": "src/structural/css/declaration-list/constants.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/parser/css/declaration-list/constants.ts"
+        },
+        {
+            "current": "src/structural/css/declaration-list/declaration-list.ts",
+            "target": "src/structural/css/declaration-list/declaration-list.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/parser/css/declaration-list/declaration-list.ts"
+        },
+        {
+            "current": "src/structural/css/declaration-list/index.ts",
+            "target": "src/structural/css/declaration-list/index.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/parser/css/declaration-list/index.ts"
+        },
+        {
+            "current": "src/structural/css/extended-css-argument.ts",
+            "target": "src/structural/css/extended-css-argument.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/parser/css/extended-css-argument.ts"
+        },
+        {
+            "current": "src/structural/css/selector-list/attribute-selector.ts",
+            "target": "src/structural/css/selector-list/attribute-selector.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/parser/css/selector-list/attribute-selector.ts"
+        },
+        {
+            "current": "src/structural/css/selector-list/class-selector.ts",
+            "target": "src/structural/css/selector-list/class-selector.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/parser/css/selector-list/class-selector.ts"
+        },
+        {
+            "current": "src/structural/css/selector-list/combinator.ts",
+            "target": "src/structural/css/selector-list/combinator.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/parser/css/selector-list/combinator.ts"
+        },
+        {
+            "current": "src/structural/css/selector-list/constants.ts",
+            "target": "src/structural/css/selector-list/constants.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/parser/css/selector-list/constants.ts"
+        },
+        {
+            "current": "src/structural/css/selector-list/id-selector.ts",
+            "target": "src/structural/css/selector-list/id-selector.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/parser/css/selector-list/id-selector.ts"
+        },
+        {
+            "current": "src/structural/css/selector-list/index.ts",
+            "target": "src/structural/css/selector-list/index.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/parser/css/selector-list/index.ts"
+        },
+        {
+            "current": "src/structural/css/selector-list/pseudo-class-selector.ts",
+            "target": "src/structural/css/selector-list/pseudo-class-selector.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/parser/css/selector-list/pseudo-class-selector.ts"
+        },
+        {
+            "current": "src/structural/css/selector-list/selector-list.ts",
+            "target": "src/structural/css/selector-list/selector-list.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/parser/css/selector-list/selector-list.ts"
+        },
+        {
+            "current": "src/structural/css/selector-list/type-selector.ts",
+            "target": "src/structural/css/selector-list/type-selector.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/parser/css/selector-list/type-selector.ts"
+        },
+        {
+            "current": "src/structural/css/xpath-argument.ts",
+            "target": "src/structural/css/xpath-argument.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/parser/css/xpath-argument.ts"
+        },
+        {
+            "current": "src/structural/misc/domain-list.ts",
+            "target": "src/structural/misc/domain-list.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/parser/misc/domain-list.ts"
+        },
+        {
+            "current": "src/structural/misc/logical-expression.ts",
+            "target": "src/structural/misc/logical-expression.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/parser/misc/logical-expression.ts"
+        },
+        {
+            "current": "src/structural/misc/modifier-kind.ts",
+            "target": "src/structural/misc/modifier-kind.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/parser/misc/modifier-kind.ts"
+        },
+        {
+            "current": "src/structural/misc/modifier-list-end.ts",
+            "target": "src/structural/misc/modifier-list-end.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/parser/misc/modifier-list-end.ts"
+        },
+        {
+            "current": "src/structural/misc/modifier-list.ts",
+            "target": "src/structural/misc/modifier-list.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/parser/misc/modifier-list.ts"
+        },
+        {
+            "current": "src/structural/misc/modifier.ts",
+            "target": "src/structural/misc/modifier.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/parser/misc/modifier.ts"
+        },
+        {
+            "current": "src/structural/misc/parameter-list.ts",
+            "target": "src/structural/misc/parameter-list.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/parser/misc/parameter-list.ts"
+        },
+        {
+            "current": "src/structural/misc/shared.ts",
+            "target": "src/structural/misc/shared.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/parser/misc/shared.ts"
+        },
+        {
+            "current": "src/structural/misc/value.ts",
+            "target": "src/structural/misc/value.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/parser/misc/value.ts"
+        },
+        {
+            "current": "src/structural/network/constants.ts",
+            "target": "src/structural/network/constants.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/parser/network/constants.ts"
+        },
+        {
+            "current": "src/structural/network/host-candidate.ts",
+            "target": "src/structural/network/host-candidate.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/parser/host-candidate.ts"
+        },
+        {
+            "current": "src/structural/network/network-rule-header.ts",
+            "target": "src/structural/network/network-rule-header.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/parser/network/network-rule-header.ts"
+        },
+        {
+            "current": "src/structural/network/network-rule.ts",
+            "target": "src/structural/network/network-rule.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/parser/network/network-rule.ts"
+        },
+        {
+            "current": "src/structural/network/plain-network-rule.ts",
+            "target": "src/structural/network/plain-network-rule.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/parser/network/plain-network-rule.ts"
+        },
+        {
+            "current": "src/structural/network/regex-value-regions.ts",
+            "target": "src/structural/network/regex-value-regions.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/utils/regex-value-regions.ts"
+        },
+        {
+            "current": "src/structural/network/separator-finder.ts",
+            "target": "src/structural/network/separator-finder.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/parser/network/separator-finder.ts"
+        },
+        {
+            "current": "src/structural/rule-separator.ts",
             "target": "src/structural/rule-separator.ts",
-            "action": "move",
-            "issue": "v6-architecture"
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/parser/rule-separator.ts"
         },
         {
-            "current": "src/parser/rule.ts",
+            "current": "src/structural/rule.ts",
             "target": "src/structural/rule.ts",
-            "action": "rename",
-            "issue": "v6-architecture"
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/parser/rule.ts"
         },
         {
-            "current": "src/parser/types.ts",
+            "current": "src/structural/types.ts",
             "target": "src/structural/types.ts",
-            "action": "rename",
-            "issue": "v6-architecture"
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/parser/types.ts"
         },
         {
             "current": "src/testing/index.ts",
@@ -1562,16 +1791,18 @@
             "issue": "test-architecture"
         },
         {
-            "current": "src/tokenizer/char-codes.ts",
-            "target": "src/shared/char-codes.ts",
-            "action": "move",
-            "issue": "v6-architecture"
+            "current": "src/tokenizer/css/css-token-mapping.ts",
+            "target": "src/tokenizer/css/css-token-mapping.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/css/tokenizer/css-token-mapping.ts"
         },
         {
-            "current": "src/tokenizer/css-comment.ts",
-            "target": "src/shared/css-comment.ts",
-            "action": "move",
-            "issue": "v6-architecture"
+            "current": "src/tokenizer/css/css-token-utils.ts",
+            "target": "src/tokenizer/css/css-token-utils.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/css/tokenizer/css-token-utils.ts"
         },
         {
             "current": "src/tokenizer/token-types.ts",
@@ -1583,18 +1814,6 @@
             "current": "src/tokenizer/tokenizer.ts",
             "target": "src/tokenizer/tokenizer.ts",
             "action": "keep",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/utils/adblockers.ts",
-            "target": "src/vocabulary/dialects.ts",
-            "action": "move",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/utils/bit-count.ts",
-            "target": "src/shared/bit-count.ts",
-            "action": "move",
             "issue": "v6-architecture"
         },
         {
@@ -1610,7 +1829,7 @@
             "issue": "v6-architecture"
         },
         {
-            "current": "src/utils/clone.ts",
+            "current": "src/utils/cosmetic-rule-separator.ts",
             "target": null,
             "action": "remove",
             "issue": "public-api"
@@ -1622,196 +1841,10 @@
             "issue": "v6-architecture"
         },
         {
-            "current": "src/utils/constants.ts",
-            "target": "src/shared/constants.ts",
-            "action": "split",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/utils/cosmetic-rule-separator.ts",
-            "target": null,
-            "action": "remove",
-            "issue": "public-api"
-        },
-        {
-            "current": "src/utils/css-text.ts",
-            "target": "src/shared/css-text.ts",
-            "action": "move",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/utils/css.ts",
-            "target": "src/vocabulary/css-pseudo-classes.ts",
-            "action": "merge",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/utils/deep-freeze.ts",
-            "target": "src/shared/deep-freeze.ts",
-            "action": "move",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/utils/domain-path.ts",
-            "target": "src/shared/domain-path.ts",
-            "action": "move",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/utils/domain.ts",
-            "target": "src/shared/domain.ts",
-            "action": "move",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/utils/error.ts",
-            "target": "src/shared/error.ts",
-            "action": "move",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/utils/raw-argument-pseudo-classes.ts",
-            "target": "src/vocabulary/css-pseudo-classes.ts",
-            "action": "merge",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/utils/hostname.ts",
-            "target": "src/shared/hostname.ts",
-            "action": "move",
-            "issue": "v6-architecture"
-        },
-        {
             "current": "src/utils/index.ts",
             "target": "src/utils/index.ts",
             "action": "keep",
             "issue": "public-api"
-        },
-        {
-            "current": "src/utils/lines/find-line-end.ts",
-            "target": "src/shared/lines/find-line-end.ts",
-            "action": "move",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/utils/lines/first-line-start.ts",
-            "target": "src/shared/lines/first-line-start.ts",
-            "action": "move",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/utils/lines/skip-line-break.ts",
-            "target": "src/shared/lines/skip-line-break.ts",
-            "action": "move",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/utils/logical-expression.ts",
-            "target": "src/ast/logical-expression.ts",
-            "action": "move",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/utils/modifier-value-form.ts",
-            "target": "src/shared/modifier-value-form.ts",
-            "action": "move",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/utils/multi-value-map.ts",
-            "target": "src/shared/multi-value-map.ts",
-            "action": "move",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/utils/noop-modifier.ts",
-            "target": "src/shared/noop-modifier.ts",
-            "action": "move",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/utils/position-provider.ts",
-            "target": "src/shared/position-provider.ts",
-            "action": "move",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/utils/quotes.ts",
-            "target": "src/shared/quotes.ts",
-            "action": "move",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/utils/regex-pattern.ts",
-            "target": "src/shared/regex-pattern.ts",
-            "action": "move",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/utils/regex-value-regions.ts",
-            "target": "src/structural/network/regex-value-regions.ts",
-            "action": "move",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/utils/regexp.ts",
-            "target": "src/shared/regexp.ts",
-            "action": "move",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/utils/rule-range.ts",
-            "target": "src/shared/rule-range.ts",
-            "action": "move",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/utils/regexp-syntax.ts",
-            "target": "src/shared/regexp-syntax.ts",
-            "action": "move",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/utils/special-attributes.ts",
-            "target": "src/vocabulary/special-attributes.ts",
-            "action": "move",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/utils/special-pseudo-classes.ts",
-            "target": "src/vocabulary/css-pseudo-classes.ts",
-            "action": "merge",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/utils/string.ts",
-            "target": "src/shared/string.ts",
-            "action": "move",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/utils/syntax-flags.ts",
-            "target": "src/vocabulary/products.ts",
-            "action": "replace",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/utils/type-guards.ts",
-            "target": "src/shared/type-guards.ts",
-            "action": "move",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/utils/types.ts",
-            "target": "src/shared/types.ts",
-            "action": "move",
-            "issue": "v6-architecture"
-        },
-        {
-            "current": "src/utils/unescaped-comma.ts",
-            "target": "src/shared/unescaped-comma.ts",
-            "action": "move",
-            "issue": "v6-architecture"
         },
         {
             "current": "src/validator/constants.ts",
@@ -1853,6 +1886,62 @@
             "current": "src/version.ts",
             "target": "src/version.ts",
             "action": "keep",
+            "issue": "v6-architecture"
+        },
+        {
+            "current": "src/vocabulary/abp-snippet-injection-body-common.ts",
+            "target": "src/vocabulary/markers.ts",
+            "action": "merge",
+            "issue": "v6-architecture"
+        },
+        {
+            "current": "src/vocabulary/css-pseudo-classes.ts",
+            "target": "src/vocabulary/css-pseudo-classes.ts",
+            "action": "merge",
+            "issue": "v6-architecture"
+        },
+        {
+            "current": "src/vocabulary/css.ts",
+            "target": "src/vocabulary/css-pseudo-classes.ts",
+            "action": "merge",
+            "issue": "v6-architecture"
+        },
+        {
+            "current": "src/vocabulary/dialects.ts",
+            "target": "src/vocabulary/dialects.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/utils/adblockers.ts"
+        },
+        {
+            "current": "src/vocabulary/raw-argument-pseudo-classes.ts",
+            "target": "src/vocabulary/css-pseudo-classes.ts",
+            "action": "merge",
+            "issue": "v6-architecture"
+        },
+        {
+            "current": "src/vocabulary/special-attributes.ts",
+            "target": "src/vocabulary/special-attributes.ts",
+            "action": "keep",
+            "issue": "v6-architecture",
+            "previous": "src/utils/special-attributes.ts"
+        },
+        {
+            "current": "src/vocabulary/special-pseudo-classes.ts",
+            "target": "src/vocabulary/css-pseudo-classes.ts",
+            "action": "merge",
+            "issue": "v6-architecture"
+        },
+        {
+            "current": "src/vocabulary/syntax-flags.ts",
+            "target": "src/vocabulary/products.ts",
+            "action": "replace",
+            "issue": "v6-architecture"
+        },
+        {
+            "current": "src/vocabulary/ubo-selector-common.ts",
+            "target": "src/vocabulary/markers.ts",
+            "action": "merge",
             "issue": "v6-architecture"
         },
         {

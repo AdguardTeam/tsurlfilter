@@ -10,7 +10,7 @@ import {
     CHILD_FIELD_0,
     CHILD_FIELD_SOURCE_END,
     CHILD_FIELD_SOURCE_START,
-} from '../../../parser/css/selector-list/constants';
+} from '../../../structural/css/selector-list/constants';
 
 /**
  * Lookup table mapping parser combinator encoding to string values.

@@ -4,8 +4,8 @@
 
 import isIp from 'is-ip';
 
-import { ANY_TLD_SUFFIX, DOT, PIPE } from '../../utils/constants';
-import { isHostname, MAX_HOSTNAME_LENGTH } from '../../utils/hostname';
+import { ANY_TLD_SUFFIX, DOT, PIPE } from '../../shared/constants';
+import { isHostname, MAX_HOSTNAME_LENGTH } from '../../shared/hostname';
 import { Platform, PlatformSpecific } from '../platform';
 
 /**

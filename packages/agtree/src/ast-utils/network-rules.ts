@@ -8,9 +8,9 @@ import {
     NetworkRuleType,
     RuleCategory,
 } from '../nodes';
-import { clone } from '../utils/clone';
-import { SYNTAX_UNKNOWN, type SyntaxFlags } from '../utils/syntax-flags';
-import { isUndefined } from '../utils/type-guards';
+import { clone } from '../shared/clone';
+import { isUndefined } from '../shared/type-guards';
+import { SYNTAX_UNKNOWN, type SyntaxFlags } from '../vocabulary/syntax-flags';
 
 /**
  * Creates a network rule node.

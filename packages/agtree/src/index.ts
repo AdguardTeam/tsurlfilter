@@ -4,12 +4,12 @@
 
 // Parser
 export { RuleGenerator } from './generator/rule-generator';
-export { FilterListGenerator } from './generator/filterlist-generator';
+export { FilterListGenerator } from './generator/filter-list-generator';
 
 // New pipeline parser (supports element hiding and other cosmetic rules)
 export { RuleParserPipeline } from './ast-builder/rule-parser';
 export type { StructuralParseResult } from './ast-builder/rule-parser';
-export type { ParseOptions } from './ast-builder/options';
+export type { ParseOptions } from './options/parse-options';
 export type { ParserCapacity } from './ast-builder/capacity';
 
 // Backwards-compatible parser API (consumed by @adguard/scriptlets v2.x).
@@ -48,7 +48,7 @@ export {
     parseAppList,
     parseMethodList,
     parseStealthOptionList,
-} from './ast-utils/parsing';
+} from './parser/fragments';
 
 // Filter list scanner and pipeline
 export { FilterListScanner, FilterListPipeline } from './filter-list';
@@ -197,8 +197,8 @@ export {
     PREPROCESSOR_MARKER,
     SAFARI_CB_AFFINITY,
     UBO_SCRIPTLET_MASK,
-} from './utils/constants';
-export { AdblockSyntax, AdblockProduct, getHumanReadableProductName } from './utils/adblockers';
+} from './shared/constants';
+export { AdblockSyntax, AdblockProduct, getHumanReadableProductName } from './vocabulary/dialects';
 export {
     combineSyntax,
     hasAllProducts,
@@ -209,11 +209,11 @@ export {
     SYNTAX_ALL,
     SYNTAX_UBO,
     SYNTAX_UNKNOWN,
-} from './utils/syntax-flags';
-export type { SyntaxFlags } from './utils/syntax-flags';
+} from './vocabulary/syntax-flags';
+export type { SyntaxFlags } from './vocabulary/syntax-flags';
 export { type CosmeticRuleSeparatorFinderResult, CosmeticRuleSeparatorUtils } from './utils/cosmetic-rule-separator';
-export { DomainUtils } from './utils/domain';
-export { type VariableTable, LogicalExpressionUtils } from './utils/logical-expression';
+export { DomainUtils } from './shared/domain';
+export { type VariableTable, LogicalExpressionUtils } from './ast/logical-expression';
 export {
     ADBLOCK_URL_START,
     ADBLOCK_URL_START_REGEX,
@@ -224,21 +224,21 @@ export {
     type RegexLiteralParts,
     SPECIAL_REGEX_SYMBOLS,
     RegExpUtils,
-} from './utils/regexp';
+} from './shared/regexp';
 export {
     QuoteType,
     QuoteUtils,
-} from './utils/quotes';
-export { type Position, PositionProvider } from './utils/position-provider';
+} from './shared/quotes';
+export { type Position, PositionProvider } from './shared/position-provider';
 export { RuleCategorizer } from './utils/categorizer';
-export { SPECIAL_PSEUDO_CLASS_NAMES } from './utils/special-pseudo-classes';
+export { SPECIAL_PSEUDO_CLASS_NAMES } from './vocabulary/special-pseudo-classes';
 
 // CSS utilities
-export { hasNativeCssPseudoClass } from './utils/css';
+export { hasNativeCssPseudoClass } from './vocabulary/css';
 
 // Constants
-export { NATIVE_CSS_PSEUDO_CLASSES } from './converter/data/css';
-export { REMOVE_PROPERTY } from './utils/css-text';
+export { NATIVE_CSS_PSEUDO_CLASSES } from './vocabulary/css-pseudo-classes';
+export { REMOVE_PROPERTY } from './shared/css-text';
 
 // Compatibility tables
 

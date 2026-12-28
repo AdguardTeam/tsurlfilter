@@ -17,14 +17,14 @@ import type {
     SelectorList,
 } from '../../../nodes';
 import { NodeType } from '../../../nodes';
-import type { ParserContext } from '../../../parser/context';
-import { CTX_STATUS_OVERFLOW } from '../../../parser/context';
-import { DeclarationListParser } from '../../../parser/css/declaration-list';
-import { DEFAULT_MAX_DECLARATIONS } from '../../../parser/css/declaration-list/constants';
 import { CssRuleParser } from '../../../parser/css/rule';
 import { CR_HEADER_SIZE } from '../../../parser/css/rule/constants';
-import { SelectorListParser } from '../../../parser/css/selector-list';
-import { DEFAULT_MAX_COMPLEX, SL_MIN_DATA_SLOTS } from '../../../parser/css/selector-list/constants';
+import type { ParserContext } from '../../../structural/context';
+import { CTX_STATUS_OVERFLOW } from '../../../structural/context';
+import { DeclarationListParser } from '../../../structural/css/declaration-list';
+import { DEFAULT_MAX_DECLARATIONS } from '../../../structural/css/declaration-list/constants';
+import { SelectorListParser } from '../../../structural/css/selector-list';
+import { DEFAULT_MAX_COMPLEX, SL_MIN_DATA_SLOTS } from '../../../structural/css/selector-list/constants';
 import { DeclarationListAstBuilder } from '../declaration-list/declaration-list';
 import { SelectorListAstBuilder } from '../selector-list/selector-list';
 

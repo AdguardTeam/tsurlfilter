@@ -6,9 +6,9 @@
  */
 
 import type { SpecificProductCode } from '../compatibility-tables';
-import { findLineEnd } from '../utils/lines/find-line-end';
-import { firstLineStart } from '../utils/lines/first-line-start';
-import { skipLineBreak } from '../utils/lines/skip-line-break';
+import { findLineEnd } from '../shared/lines/find-line-end';
+import { firstLineStart } from '../shared/lines/first-line-start';
+import { skipLineBreak } from '../shared/lines/skip-line-break';
 
 import { type ConversionSourceMap, createEmptyConversionSourceMap } from './source-map';
 

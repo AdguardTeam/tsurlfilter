@@ -2,7 +2,7 @@
  * @file Compatibility tables for redirects.
  */
 
-import { isNull, isString, isUndefined } from '../utils/type-guards';
+import { isNull, isString, isUndefined } from '../shared/type-guards';
 
 import { CompatibilityTableBase } from './base';
 import { type Platform } from './platform';

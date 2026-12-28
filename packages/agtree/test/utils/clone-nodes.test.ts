@@ -19,6 +19,7 @@ import {
     NodeType,
     RuleCategory,
 } from '../../src/nodes';
+import { QuoteType } from '../../src/shared/quotes';
 import {
     cloneAgentCommentRule,
     cloneAppList,
@@ -59,9 +60,8 @@ import {
     cloneUboSelector,
     cloneValue,
 } from '../../src/utils/clone-nodes';
-import { QuoteType } from '../../src/utils/quotes';
-import { SYNTAX_ADG, SYNTAX_UBO } from '../../src/utils/syntax-flags';
-import type { SyntaxFlags } from '../../src/utils/syntax-flags';
+import { SYNTAX_ADG, SYNTAX_UBO } from '../../src/vocabulary/syntax-flags';
+import type { SyntaxFlags } from '../../src/vocabulary/syntax-flags';
 
 // A valid SyntaxFlags value for tests (ADG | UBO).
 const TEST_SYNTAX = (SYNTAX_ADG | SYNTAX_UBO) as SyntaxFlags;

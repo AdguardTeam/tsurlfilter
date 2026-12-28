@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
-import { parseModifier } from '../../src/ast-utils/parsing';
 import { Platform } from '../../src/compatibility-tables';
+import { parseModifier } from '../../src/parser/fragments';
 import { modifierValidator } from '../../src/validator';
 
 describe('modifier validation differences from released versions', () => {

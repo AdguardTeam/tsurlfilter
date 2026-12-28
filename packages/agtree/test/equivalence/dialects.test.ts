@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { type AnyRule, CosmeticRuleType } from '../../src/nodes';
-import { SYNTAX_ADG } from '../../src/utils/syntax-flags';
+import { SYNTAX_ADG } from '../../src/vocabulary/syntax-flags';
 import { fromAst } from '../cases/_facts';
 import { DialectConfiguration } from '../cases/_schema';
 import {

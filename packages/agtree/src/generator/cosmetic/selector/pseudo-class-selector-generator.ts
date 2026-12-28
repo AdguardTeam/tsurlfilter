@@ -4,7 +4,7 @@ import {
     COLON,
     EMPTY,
     OPEN_PARENTHESIS,
-} from '../../../utils/constants';
+} from '../../../shared/constants';
 import { BaseGenerator } from '../../base-generator';
 import { ValueGenerator } from '../../misc/value-generator';
 

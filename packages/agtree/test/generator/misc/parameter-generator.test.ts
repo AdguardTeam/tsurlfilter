@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import { ParameterGenerator } from '../../../src/generator/misc/parameter-generator';
 import { CosmeticRuleType, NodeType, type Parameter } from '../../../src/nodes';
-import { QuoteType } from '../../../src/utils/quotes';
+import { QuoteType } from '../../../src/shared/quotes';
 import { generateRule, parseAst } from '../../helpers/parse';
 
 const makeParam = (value: string, quoteType: QuoteType): Parameter => ({

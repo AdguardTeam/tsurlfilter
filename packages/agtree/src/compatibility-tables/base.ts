@@ -3,7 +3,7 @@
  */
 
 import { type Node } from '../nodes';
-import { type AdblockProduct } from '../utils/adblockers';
+import { type AdblockProduct } from '../vocabulary/dialects';
 
 import { LegacyPlatformMapper } from './legacy-platform-mapper';
 import {

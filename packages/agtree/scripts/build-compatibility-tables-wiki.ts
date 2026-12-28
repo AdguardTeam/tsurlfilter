@@ -17,7 +17,7 @@ import { Platform } from '../src/compatibility-tables/platform';
 import { redirectsCompatibilityTable } from '../src/compatibility-tables/redirects';
 import { type BaseCompatibilityDataSchema } from '../src/compatibility-tables/schemas';
 import { scriptletsCompatibilityTable } from '../src/compatibility-tables/scriptlets';
-import { EMPTY, NEWLINE } from '../src/utils/constants';
+import { EMPTY, NEWLINE } from '../src/shared/constants';
 
 const WIKI_PATH = fileURLToPath(new URL('../src/compatibility-tables/wiki', import.meta.url));
 

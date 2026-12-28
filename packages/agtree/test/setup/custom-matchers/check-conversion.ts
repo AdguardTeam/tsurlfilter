@@ -12,8 +12,8 @@ import { type BaseConverter } from '../../../src/converter/base-interfaces/base-
 import { type NodeConversionResult } from '../../../src/converter/base-interfaces/conversion-result';
 import { RuleGenerator } from '../../../src/generator';
 import { type AnyRule } from '../../../src/nodes';
-import { type RuleParserOptions } from '../../../src/parser/options';
-import { getErrorMessage } from '../../../src/utils/error';
+import { type RuleParserOptions } from '../../../src/options/rule-parser-options';
+import { getErrorMessage } from '../../../src/shared/error';
 import { everyRefsAreDifferent } from '../../helpers/refs';
 
 /**

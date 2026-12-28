@@ -1,7 +1,7 @@
 /**
  * @file Lines of a text for tests.
  *
- * The code here does not use the line helpers of `src/utils/lines`, so a test
+ * The code here does not use the line helpers of `src/shared/lines`, so a test
  * that compares with it can find a defect in them.
  */
 

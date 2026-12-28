@@ -5,13 +5,13 @@
 
 import { RuleParserPipeline } from '../ast-builder/rule-parser';
 import { CosmeticRuleType, type Parameter, type ScriptletInjectionRuleBody } from '../nodes';
-import { getErrorMessage } from '../utils/error';
+import { getErrorMessage } from '../shared/error';
 import {
     hasProduct,
     SYNTAX_ABP,
     SYNTAX_ADG,
     SYNTAX_UBO,
-} from '../utils/syntax-flags';
+} from '../vocabulary/syntax-flags';
 
 import { CompatibilityTableBase } from './base';
 import {

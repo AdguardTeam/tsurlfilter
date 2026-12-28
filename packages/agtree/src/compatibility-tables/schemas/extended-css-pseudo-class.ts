@@ -4,7 +4,7 @@
 
 import zod from 'zod';
 
-import { getErrorMessage } from '../../utils/error';
+import { getErrorMessage } from '../../shared/error';
 import {
     ExtendedCssPseudoClassArgumentType,
     ExtendedCssPseudoClassParentheses,

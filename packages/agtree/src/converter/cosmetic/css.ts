@@ -4,8 +4,8 @@
 
 import { RuleConversionError } from '../../errors/rule-conversion-error';
 import { CosmeticRuleSeparator, type CssInjectionRule, NodeType } from '../../nodes';
-import { clone } from '../../utils/clone';
-import { isUnknown, SYNTAX_ADG } from '../../utils/syntax-flags';
+import { clone } from '../../shared/clone';
+import { isUnknown, SYNTAX_ADG } from '../../vocabulary/syntax-flags';
 import { createNodeConversionResult, type NodeConversionResult } from '../base-interfaces/conversion-result';
 import { RuleConverterBase } from '../base-interfaces/rule-converter-base';
 import { CssSelectorConverter } from '../css';

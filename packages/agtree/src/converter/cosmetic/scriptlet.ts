@@ -3,28 +3,28 @@
  */
 
 import { cloneDomainListNode, cloneModifierListNode, cloneScriptletRuleNode } from '../../ast-utils/clone';
+import { Platform, scriptletsCompatibilityTable } from '../../compatibility-tables';
+import { type ScriptletDataSchema } from '../../compatibility-tables/schemas';
+import { RuleConversionError } from '../../errors/rule-conversion-error';
+import { CosmeticRuleSeparator, type ParameterList, type ScriptletInjectionRule } from '../../nodes';
+import { EMPTY, SPACE } from '../../shared/constants';
+import {
+    getParameterQuoteType,
+    QUOTE_SET,
+    QuoteType,
+    QuoteUtils,
+} from '../../shared/quotes';
+import { isNull, isUndefined } from '../../shared/type-guards';
+import { SYNTAX_ABP, SYNTAX_ADG, SYNTAX_UBO } from '../../vocabulary/syntax-flags';
+import { createNodeConversionResult, type NodeConversionResult } from '../base-interfaces/conversion-result';
+import { RuleConverterBase } from '../base-interfaces/rule-converter-base';
 import {
     getScriptletName,
     setScriptletName,
     setScriptletQuoteType,
     transformAllScriptletArguments,
     transformNthScriptletArgument,
-} from '../../ast-utils/scriptlets';
-import { Platform, scriptletsCompatibilityTable } from '../../compatibility-tables';
-import { type ScriptletDataSchema } from '../../compatibility-tables/schemas';
-import { RuleConversionError } from '../../errors/rule-conversion-error';
-import { CosmeticRuleSeparator, type ParameterList, type ScriptletInjectionRule } from '../../nodes';
-import { EMPTY, SPACE } from '../../utils/constants';
-import {
-    getParameterQuoteType,
-    QUOTE_SET,
-    QuoteType,
-    QuoteUtils,
-} from '../../utils/quotes';
-import { SYNTAX_ABP, SYNTAX_ADG, SYNTAX_UBO } from '../../utils/syntax-flags';
-import { isNull, isUndefined } from '../../utils/type-guards';
-import { createNodeConversionResult, type NodeConversionResult } from '../base-interfaces/conversion-result';
-import { RuleConverterBase } from '../base-interfaces/rule-converter-base';
+} from '../scriptlet-arguments';
 
 import { UboCosmeticRuleModifierConverter } from './rule-modifiers/ubo';
 

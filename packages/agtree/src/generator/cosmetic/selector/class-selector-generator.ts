@@ -1,5 +1,5 @@
 import { type ClassSelector } from '../../../nodes';
-import { DOT } from '../../../utils/constants';
+import { DOT } from '../../../shared/constants';
 import { BaseGenerator } from '../../base-generator';
 
 /**

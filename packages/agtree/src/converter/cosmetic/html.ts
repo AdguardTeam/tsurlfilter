@@ -5,7 +5,6 @@
 import { sprintf } from 'sprintf-js';
 
 import { cloneDomainListNode, cloneModifierListNode } from '../../ast-utils/clone';
-import { parseHtmlFilteringBody } from '../../ast-utils/parsing';
 import { AdblockSyntaxError } from '../../errors/adblock-syntax-error';
 import { RuleConversionError } from '../../errors/rule-conversion-error';
 import {
@@ -29,7 +28,7 @@ import {
     type SelectorCombinator,
     type SimpleSelector,
 } from '../../nodes';
-import { isSelectorListCapacityError } from '../../parser/css/selector-list/selector-list';
+import { parseHtmlFilteringBody } from '../../parser/fragments';
 import {
     ASTERISK,
     BACKSLASH,
@@ -47,15 +46,16 @@ import {
     REGEX_MARKER,
     SINGLE_QUOTE,
     SLASH,
-} from '../../utils/constants';
-import { isExtendedCssPseudoClass, startsWithName } from '../../utils/raw-argument-pseudo-classes';
-import { RegExpUtils } from '../../utils/regexp';
-import { AdgAttributeSelectors } from '../../utils/special-attributes';
-import { SPECIAL_PSEUDO_CLASS_NAMES, SpecialPseudoClass } from '../../utils/special-pseudo-classes';
-import { SYNTAX_ABP, SYNTAX_ADG, SYNTAX_UBO } from '../../utils/syntax-flags';
+} from '../../shared/constants';
+import { RegExpUtils } from '../../shared/regexp';
+import { isSelectorListCapacityError } from '../../structural/css/selector-list/selector-list';
+import { UBO_ONLY_PSEUDO_CLASSES } from '../../vocabulary/css-pseudo-classes';
+import { isExtendedCssPseudoClass, startsWithName } from '../../vocabulary/raw-argument-pseudo-classes';
+import { AdgAttributeSelectors } from '../../vocabulary/special-attributes';
+import { SPECIAL_PSEUDO_CLASS_NAMES, SpecialPseudoClass } from '../../vocabulary/special-pseudo-classes';
+import { SYNTAX_ABP, SYNTAX_ADG, SYNTAX_UBO } from '../../vocabulary/syntax-flags';
 import { createNodeConversionResult, type NodeConversionResult } from '../base-interfaces/conversion-result';
 import { RuleConverterBase } from '../base-interfaces/rule-converter-base';
-import { UBO_ONLY_PSEUDO_CLASSES } from '../data/css';
 
 import { UboCosmeticRuleModifierConverter } from './rule-modifiers/ubo';
 import { UboTextArgument } from './ubo-text-argument';

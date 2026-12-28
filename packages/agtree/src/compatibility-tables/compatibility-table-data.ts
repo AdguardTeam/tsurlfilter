@@ -12,8 +12,8 @@ import yaml from 'js-yaml';
 import XRegExp from 'xregexp';
 import zod from 'zod';
 
-import { EMPTY } from '../utils/constants';
-import { deepFreeze } from '../utils/deep-freeze';
+import { EMPTY } from '../shared/constants';
+import { deepFreeze } from '../shared/deep-freeze';
 
 import { PlatformExpressionEvaluator } from './platform-expression-evaluator';
 import {

@@ -1,5 +1,5 @@
 import { type IdSelector } from '../../../nodes';
-import { HASHMARK } from '../../../utils/constants';
+import { HASHMARK } from '../../../shared/constants';
 import { BaseGenerator } from '../../base-generator';
 
 /**

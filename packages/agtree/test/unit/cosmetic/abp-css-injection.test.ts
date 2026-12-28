@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { CosmeticRuleType, NodeType, ValueKind } from '../../../src/nodes';
-import { SYNTAX_ABP } from '../../../src/utils/syntax-flags';
+import { SYNTAX_ABP } from '../../../src/vocabulary/syntax-flags';
 import { parseAst } from '../../helpers/parse';
 
 describe('ABP CSS injection body', () => {

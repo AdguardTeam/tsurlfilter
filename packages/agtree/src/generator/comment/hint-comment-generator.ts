@@ -1,5 +1,5 @@
 import type { HintCommentRule } from '../../nodes';
-import { HINT_MARKER, SPACE } from '../../utils/constants';
+import { HINT_MARKER, SPACE } from '../../shared/constants';
 import { BaseGenerator } from '../base-generator';
 
 import { HintGenerator } from './hint-generator';

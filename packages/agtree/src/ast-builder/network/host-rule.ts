@@ -6,10 +6,10 @@
 
 import type { HostRule, Value } from '../../nodes';
 import { NetworkRuleType, NodeType, RuleCategory } from '../../nodes';
-import { splitHostRule, type TextRange } from '../../parser/host-candidate';
-import { findRuleStart } from '../../utils/rule-range';
-import { SYNTAX_ALL } from '../../utils/syntax-flags';
-import type { ParseOptions } from '../options';
+import type { ParseOptions } from '../../options/parse-options';
+import { findRuleStart } from '../../shared/rule-range';
+import { splitHostRule, type TextRange } from '../../structural/network/host-candidate';
+import { SYNTAX_ALL } from '../../vocabulary/syntax-flags';
 
 /**
  * Default IP address for the "just domain" host syntax.

@@ -26,7 +26,10 @@ import type {
     ScriptletInjectionRuleBody,
     Value,
 } from '../../nodes';
-import { domainRecordsOffsetFor } from '../../parser/context';
+import type { ParseOptions } from '../../options/parse-options';
+import { SEMICOLON } from '../../shared/constants';
+import { getParameterQuoteType, QuoteType, QuoteUtils } from '../../shared/quotes';
+import { domainRecordsOffsetFor } from '../../structural/context';
 import {
     CR_BODY_END,
     CR_BODY_START,
@@ -41,20 +44,16 @@ import {
     CR_SEP_LEN_SHIFT,
     CR_SEP_SOURCE_START,
     DOMAIN_RECORD_STRIDE,
-} from '../../parser/cosmetic/constants';
-import { NO_VALUE } from '../../parser/network/constants';
-import { QuoteType, QuoteUtils } from '../../utils';
-import { SEMICOLON } from '../../utils/constants';
-import { getParameterQuoteType } from '../../utils/quotes';
+} from '../../structural/cosmetic/constants';
+import { NO_VALUE } from '../../structural/network/constants';
 import {
     SYNTAX_ABP,
     SYNTAX_ADG,
     SYNTAX_UBO,
     type SyntaxFlags,
-} from '../../utils/syntax-flags';
+} from '../../vocabulary/syntax-flags';
 import { DomainListAstBuilder } from '../misc/domain-list';
 import { ModifierListAstBuilder } from '../misc/modifier-list';
-import type { ParseOptions } from '../options';
 
 import { ElementHidingAstBuilder } from './element-hiding';
 

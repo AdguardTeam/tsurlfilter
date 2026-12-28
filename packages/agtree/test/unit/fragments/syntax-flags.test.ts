@@ -11,7 +11,7 @@ import {
     SYNTAX_UBO,
     SYNTAX_UNKNOWN,
     type SyntaxFlags,
-} from '../../../src/utils/syntax-flags';
+} from '../../../src/vocabulary/syntax-flags';
 import { createAstParser } from '../../helpers/parse';
 
 const SYNTAX_ADG_UBO = (SYNTAX_ADG | SYNTAX_UBO) as SyntaxFlags;

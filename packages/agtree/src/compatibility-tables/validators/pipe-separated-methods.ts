@@ -2,9 +2,9 @@
  * @file Validator for pipe-separated HTTP methods.
  */
 
-import { parseMethodList } from '../../ast-utils/parsing';
 import { type MethodList } from '../../nodes';
-import { getErrorMessage } from '../../utils/error';
+import { parseMethodList } from '../../parser/fragments';
+import { getErrorMessage } from '../../shared/error';
 import { type Platform, PlatformType, ProductCode } from '../platform';
 
 import { ValueIssueId } from './messages';

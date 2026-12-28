@@ -4,17 +4,17 @@
 
 import { sprintf } from 'sprintf-js';
 
-import { parseModifier } from '../ast-utils/parsing';
 import { type Modifier } from '../nodes';
+import { parseModifier } from '../parser/fragments';
 import {
     CSP_MODIFIER,
     NEGATION_MARKER,
     NETWORK_MODIFIER,
     UNDERSCORE,
-} from '../utils/constants';
-import { getErrorMessage } from '../utils/error';
-import { isValidNoopModifier } from '../utils/noop-modifier';
-import { isString } from '../utils/type-guards';
+} from '../shared/constants';
+import { getErrorMessage } from '../shared/error';
+import { isValidNoopModifier } from '../shared/noop-modifier';
+import { isString } from '../shared/type-guards';
 import { SOURCE_DATA_ERROR_PREFIX, VALIDATION_ERROR_PREFIX } from '../validator/constants';
 
 import { CompatibilityTableBase } from './base';

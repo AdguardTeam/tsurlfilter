@@ -13,20 +13,20 @@
  * @todo Implement `convertToUbo` and `convertToAbp`.
  */
 
-import type { ParseOptions } from '../ast-builder/options';
 import { RuleParserPipeline, type StructuralParseResult } from '../ast-builder/rule-parser';
 import { ProductCode } from '../compatibility-tables';
 import { AdblockSyntaxError } from '../errors/adblock-syntax-error';
+import type { ParseOptions } from '../options/parse-options';
+import { LF } from '../shared/constants';
+import { getErrorMessage } from '../shared/error';
+import { findLineEnd } from '../shared/lines/find-line-end';
+import { firstLineStart } from '../shared/lines/first-line-start';
+import { skipLineBreak } from '../shared/lines/skip-line-break';
+import { isBlankLine } from '../shared/rule-range';
 import {
     isSelectorListCapacityError,
     SELECTOR_LIST_MAX_COMPLEX_MESSAGE,
-} from '../parser/css/selector-list/selector-list';
-import { LF } from '../utils/constants';
-import { getErrorMessage } from '../utils/error';
-import { findLineEnd } from '../utils/lines/find-line-end';
-import { firstLineStart } from '../utils/lines/first-line-start';
-import { skipLineBreak } from '../utils/lines/skip-line-break';
-import { isBlankLine } from '../utils/rule-range';
+} from '../structural/css/selector-list/selector-list';
 
 import { BaseConverter } from './base-interfaces/base-converter';
 import { isConversionCandidate } from './candidate-filter';

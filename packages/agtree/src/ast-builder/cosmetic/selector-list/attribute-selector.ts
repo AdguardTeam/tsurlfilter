@@ -15,6 +15,8 @@ import type {
     Value,
 } from '../../../nodes';
 import { NodeType } from '../../../nodes';
+import { DOUBLE_QUOTE, SINGLE_QUOTE } from '../../../shared/constants';
+import { QuoteType } from '../../../shared/quotes';
 import {
     CHILD_FIELD_0,
     CHILD_FIELD_1,
@@ -27,9 +29,7 @@ import {
     CHILD_FIELD_SOURCE_END,
     CHILD_FIELD_SOURCE_START,
     NO_VALUE,
-} from '../../../parser/css/selector-list/constants';
-import { DOUBLE_QUOTE, SINGLE_QUOTE } from '../../../utils/constants';
-import { QuoteType } from '../../../utils/quotes';
+} from '../../../structural/css/selector-list/constants';
 import { ValueAstBuilder } from '../../misc/value';
 
 /**

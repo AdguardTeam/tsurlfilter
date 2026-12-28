@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'vitest';
 
 import { DomainListAstBuilder } from '../../../src/ast-builder/misc/domain-list';
-import { domainRecordsOffset } from '../../../src/parser/context';
-import { CR_DOMAIN_COUNT } from '../../../src/parser/cosmetic/constants';
-import { DomainListParser } from '../../../src/parser/misc/domain-list';
+import { domainRecordsOffset } from '../../../src/structural/context';
+import { CR_DOMAIN_COUNT } from '../../../src/structural/cosmetic/constants';
+import { DomainListParser } from '../../../src/structural/misc/domain-list';
 import {
     LE_BUFFER_SIZE,
     LE_KIND_AND,
@@ -12,8 +12,8 @@ import {
     LE_KIND_PAR,
     LE_KIND_VAR,
     LogicalExpressionParser,
-} from '../../../src/parser/misc/logical-expression';
-import { ModifierParser } from '../../../src/parser/misc/modifier';
+} from '../../../src/structural/misc/logical-expression';
+import { ModifierParser } from '../../../src/structural/misc/modifier';
 import {
     ParameterListParser,
     PL_BUFFER_SIZE,
@@ -24,7 +24,7 @@ import {
     PL_PARAM_END,
     PL_PARAM_START,
     PL_STRIDE,
-} from '../../../src/parser/misc/parameter-list';
+} from '../../../src/structural/misc/parameter-list';
 import {
     MOD_KIND_CSP,
     MOD_KIND_DOMAIN_LIST,
@@ -37,8 +37,8 @@ import {
     NR_FLAG_PATTERN_REGEX,
     NR_FLAGS_OFFSET,
     NR_MODIFIER_RECORDS_OFFSET,
-} from '../../../src/parser/network/constants';
-import { NetworkRuleParser } from '../../../src/parser/network/network-rule';
+} from '../../../src/structural/network/constants';
+import { NetworkRuleParser } from '../../../src/structural/network/network-rule';
 import { TokenType } from '../../../src/tokenizer/token-types';
 import { createTokenizedContext } from '../../helpers/tokenized-context';
 

@@ -9,7 +9,7 @@ import {
     type SelectorCombinatorValue,
     type SimpleSelector,
 } from '../../../src/nodes';
-import { QuoteType } from '../../../src/utils/quotes';
+import { QuoteType } from '../../../src/shared/quotes';
 import { parseSelectorFragment } from '../../helpers/parse';
 
 type SelectorNode = SimpleSelector | SelectorCombinator;

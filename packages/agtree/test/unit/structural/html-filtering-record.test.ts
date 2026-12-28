@@ -1,8 +1,8 @@
 /* eslint-disable no-bitwise */
 import { describe, expect, it } from 'vitest';
 
-import { RuleClassifier } from '../../../src/parser/classifier';
-import { createParserContext, initParserContext, selectorListDataOffset } from '../../../src/parser/context';
+import { RuleClassifier } from '../../../src/structural/classifier';
+import { createParserContext, initParserContext, selectorListDataOffset } from '../../../src/structural/context';
 import {
     CR_BODY_START,
     CR_FLAG_BODY_UBO_RESPONSEHEADER,
@@ -17,16 +17,16 @@ import {
     HF_ARG_START,
     HF_FN_NAME_END,
     HF_FN_NAME_START,
-} from '../../../src/parser/cosmetic/constants';
-import { AdgHtmlFilteringParser, UboHtmlFilteringParser } from '../../../src/parser/cosmetic/html-filtering';
-import { SelectorListParser, SL_COUNT_OFFSET } from '../../../src/parser/css/selector-list';
+} from '../../../src/structural/cosmetic/constants';
+import { AdgHtmlFilteringParser, UboHtmlFilteringParser } from '../../../src/structural/cosmetic/html-filtering';
+import { SelectorListParser, SL_COUNT_OFFSET } from '../../../src/structural/css/selector-list';
 import {
     MODIFIER_FIELD_NAME_END,
     MODIFIER_FIELD_NAME_START,
     MODIFIER_FIELD_VALUE_END,
     MODIFIER_FIELD_VALUE_START,
-} from '../../../src/parser/network/constants';
-import { StructuralRuleParser } from '../../../src/parser/rule';
+} from '../../../src/structural/network/constants';
+import { StructuralRuleParser } from '../../../src/structural/rule';
 import { Tokenizer } from '../../../src/tokenizer/tokenizer';
 
 const tokenizer = new Tokenizer(1024);

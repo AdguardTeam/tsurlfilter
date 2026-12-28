@@ -5,7 +5,6 @@ import {
     it,
 } from 'vitest';
 
-import type { ParseOptions } from '../../src/ast-builder/options';
 import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
 import {
     type AnyRule,
@@ -13,6 +12,7 @@ import {
     NetworkRuleType,
     RuleCategory,
 } from '../../src/nodes';
+import type { ParseOptions } from '../../src/options/parse-options';
 import {
     CosmeticRuleDataReader,
     CosmeticRuleSeparatorKind,
@@ -24,7 +24,7 @@ import {
     SYNTAX_ABP,
     SYNTAX_ADG,
     SYNTAX_UBO,
-} from '../../src/utils/syntax-flags';
+} from '../../src/vocabulary/syntax-flags';
 import { KnownIssues } from '../known-issues';
 import { uniqueFixtureLines } from '../state/fixtures';
 

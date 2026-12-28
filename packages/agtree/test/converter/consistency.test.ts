@@ -6,7 +6,7 @@ import {
 } from 'vitest';
 
 import { NotImplementedError } from '../../src/errors/not-implemented-error';
-import { hasProduct, SYNTAX_UBO } from '../../src/utils/syntax-flags';
+import { hasProduct, SYNTAX_UBO } from '../../src/vocabulary/syntax-flags';
 import { KnownIssues } from '../known-issues';
 import { readFixtureLines } from '../state/fixtures';
 

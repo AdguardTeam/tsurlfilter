@@ -9,7 +9,7 @@ import {
     SYNTAX_ADG,
     SYNTAX_UBO,
     type SyntaxFlags,
-} from '../../src/utils/syntax-flags';
+} from '../../src/vocabulary/syntax-flags';
 
 import type { Facts } from './_schema';
 

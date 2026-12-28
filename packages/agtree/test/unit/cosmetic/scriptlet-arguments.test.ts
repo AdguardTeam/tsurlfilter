@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { CosmeticRuleType, NodeType, type ScriptletInjectionRule } from '../../../src/nodes';
-import { QuoteType } from '../../../src/utils/quotes';
+import { QuoteType } from '../../../src/shared/quotes';
 import { DialectConfiguration } from '../../cases/_schema';
 import { generateRule, listSourceRanges, parseAst } from '../../helpers/parse';
 

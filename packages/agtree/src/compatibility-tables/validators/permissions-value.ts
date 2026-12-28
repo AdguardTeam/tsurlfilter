@@ -9,8 +9,8 @@ import {
     OPEN_PARENTHESIS,
     SPACE,
     WILDCARD,
-} from '../../utils/constants';
-import { QuoteType, QuoteUtils } from '../../utils/quotes';
+} from '../../shared/constants';
+import { QuoteType, QuoteUtils } from '../../shared/quotes';
 import { type Platform, ProductCode } from '../platform';
 
 import { PermissionsProblem, ValueIssueId } from './messages';

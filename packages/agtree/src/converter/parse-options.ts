@@ -12,7 +12,7 @@
  * options for matching output.
  */
 
-import { type ParseOptions } from '../ast-builder/options';
+import { type ParseOptions } from '../options/parse-options';
 
 /**
  * Parser detail level required for correct conversion. Callers MUST NOT pass

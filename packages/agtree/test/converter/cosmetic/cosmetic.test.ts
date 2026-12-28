@@ -10,7 +10,7 @@ import { RuleConverter } from '../../../src/converter/rule';
 import { RuleConversionError } from '../../../src/errors/rule-conversion-error';
 import { RuleGenerator } from '../../../src/generator';
 import { type AnyCosmeticRule, type ElementHidingRule } from '../../../src/nodes';
-import { SYNTAX_ABP, SYNTAX_UNKNOWN } from '../../../src/utils/syntax-flags';
+import { SYNTAX_ABP, SYNTAX_UNKNOWN } from '../../../src/vocabulary/syntax-flags';
 import { type ConversionErrorRow, type ConversionRow, expectConversionError } from '../conversion-table';
 
 const TO_ADG_ROWS: ConversionRow[] = [

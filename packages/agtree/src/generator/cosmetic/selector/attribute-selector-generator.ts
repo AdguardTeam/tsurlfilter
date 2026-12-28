@@ -6,8 +6,8 @@ import {
     OPEN_SQUARE_BRACKET,
     SINGLE_QUOTE,
     SPACE,
-} from '../../../utils/constants';
-import { QuoteType, QuoteUtils } from '../../../utils/quotes';
+} from '../../../shared/constants';
+import { QuoteType, QuoteUtils } from '../../../shared/quotes';
 import { BaseGenerator } from '../../base-generator';
 import { ValueGenerator } from '../../misc/value-generator';
 

@@ -14,23 +14,12 @@ import { ModifierListAstBuilder } from '../../src/ast-builder/misc/modifier-list
 import { ParameterListAstBuilder } from '../../src/ast-builder/misc/parameter-list';
 import { HostRuleAstBuilder } from '../../src/ast-builder/network/host-rule';
 import { NetworkRuleAstBuilder } from '../../src/ast-builder/network/network-rule';
-import type { ParseOptions } from '../../src/ast-builder/options';
 import { RuleParserPipeline, type StructuralParseResult } from '../../src/ast-builder/rule-parser';
-import {
-    parseAppList,
-    parseDomainList,
-    parseMethodList,
-    parseModifier,
-    parseStealthOptionList,
-} from '../../src/ast-utils/parsing';
 import { ProductCode, type SpecificProductCode } from '../../src/compatibility-tables/platform';
-import { isCssWhitespace } from '../../src/css/tokenizer/css-token-utils';
+import { FilterListScanner } from '../../src/cursor/filter-list-scanner';
 import { AdblockSyntaxError } from '../../src/errors/adblock-syntax-error';
 import { CapacityOverflowError, REGION_TOKENS } from '../../src/errors/capacity-overflow-error';
-import { FilterListPipeline } from '../../src/filter-list/pipeline';
-import { FilterListScanner } from '../../src/filter-list/scanner';
-import type { FilterListParseOptions } from '../../src/filter-list/types';
-import { FilterListGenerator } from '../../src/generator/filterlist-generator';
+import { FilterListGenerator } from '../../src/generator/filter-list-generator';
 import { RuleGenerator } from '../../src/generator/rule-generator';
 import { MAX_TOKEN_CAPACITY } from '../../src/limits';
 import type {
@@ -54,14 +43,27 @@ import type {
     StealthOptionList,
 } from '../../src/nodes';
 import { CosmeticRuleType, NetworkRuleType, RuleCategory } from '../../src/nodes';
+import type { ParseOptions } from '../../src/options/parse-options';
 import { CosmeticRuleDataReader, NetworkRuleDataReader, RuleKind } from '../../src/parser';
-import { CommentParser } from '../../src/parser/comment/classifier';
+import { CssAtRuleParser } from '../../src/parser/css/atrule';
+import { CssRuleParser } from '../../src/parser/css/rule';
+import type { FilterListParseOptions } from '../../src/parser/filter-list-options';
+import { FilterListPipeline } from '../../src/parser/filter-list-parser';
+import {
+    parseAppList,
+    parseDomainList,
+    parseMethodList,
+    parseModifier,
+    parseStealthOptionList,
+} from '../../src/parser/fragments';
+import { QuoteUtils } from '../../src/shared/quotes';
+import { CommentParser } from '../../src/structural/comment/classifier';
 import {
     createParserContext,
     initParserContext,
     type ParserContext,
     tokenStart,
-} from '../../src/parser/context';
+} from '../../src/structural/context';
 import {
     CR_FLAG_BODY_ADG_SCRIPTLET,
     CR_FLAG_BODY_UBO_CSS_INJECTION,
@@ -74,20 +76,18 @@ import {
     CR_SEP_KIND_MASK,
     CR_SEP_KIND_SHIFT,
     CR_SEP_KIND_UBO_HTML_FILTERING,
-} from '../../src/parser/cosmetic/constants';
-import { CssAtRuleParser } from '../../src/parser/css/atrule';
-import { DEFAULT_MAX_DECLARATIONS } from '../../src/parser/css/declaration-list/constants';
-import { DeclarationListParser } from '../../src/parser/css/declaration-list/declaration-list';
-import { CssRuleParser } from '../../src/parser/css/rule';
-import { DEFAULT_MAX_CHILDREN, DEFAULT_MAX_COMPLEX } from '../../src/parser/css/selector-list/constants';
-import { SelectorListParser } from '../../src/parser/css/selector-list/selector-list';
-import { LogicalExpressionParser } from '../../src/parser/misc/logical-expression';
-import { ModifierListParser } from '../../src/parser/misc/modifier-list';
-import { ParameterListParser } from '../../src/parser/misc/parameter-list';
-import { NR_MODIFIER_RECORDS_OFFSET } from '../../src/parser/network/constants';
+} from '../../src/structural/cosmetic/constants';
+import { DEFAULT_MAX_DECLARATIONS } from '../../src/structural/css/declaration-list/constants';
+import { DeclarationListParser } from '../../src/structural/css/declaration-list/declaration-list';
+import { DEFAULT_MAX_CHILDREN, DEFAULT_MAX_COMPLEX } from '../../src/structural/css/selector-list/constants';
+import { SelectorListParser } from '../../src/structural/css/selector-list/selector-list';
+import { LogicalExpressionParser } from '../../src/structural/misc/logical-expression';
+import { ModifierListParser } from '../../src/structural/misc/modifier-list';
+import { ParameterListParser } from '../../src/structural/misc/parameter-list';
+import { NR_MODIFIER_RECORDS_OFFSET } from '../../src/structural/network/constants';
+import { isCssWhitespace } from '../../src/tokenizer/css/css-token-utils';
 import { TokenType } from '../../src/tokenizer/token-types';
 import { Tokenizer } from '../../src/tokenizer/tokenizer';
-import { QuoteUtils } from '../../src/utils/quotes';
 import { type CursorSnapshot, fromAst } from '../cases/_facts';
 import { type CaseOptions, DialectConfiguration } from '../cases/_schema';
 import { DialectSets } from '../cases/dialects/_sets';

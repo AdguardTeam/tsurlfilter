@@ -33,6 +33,11 @@ import {
     RuleCategory,
     type ScriptletInjectionRule,
 } from '../nodes';
+import type { ParseOptions } from '../options/parse-options';
+import { findLineEnd } from '../shared/lines/find-line-end';
+import { firstLineStart } from '../shared/lines/first-line-start';
+import { skipLineBreak } from '../shared/lines/skip-line-break';
+import { findRuleEnd, findRuleStart, isBlankLine } from '../shared/rule-range';
 import {
     createParserContext,
     CTX_STATUS_HARD_CAP,
@@ -41,8 +46,8 @@ import {
     initParserContext,
     resetCtxData,
     updateTokenArrays,
-} from '../parser/context';
-import type { ParserContext } from '../parser/context';
+} from '../structural/context';
+import type { ParserContext } from '../structural/context';
 import {
     CR_FLAG_BODY_ADG_SCRIPTLET,
     CR_FLAG_BODY_UBO_CSS_INJECTION,
@@ -57,16 +62,12 @@ import {
     CR_SEP_KIND_UBO_HTML_FILTERING,
     DEFAULT_DOMAIN_CAPACITY,
     DEFAULT_MODIFIER_CAPACITY,
-} from '../parser/cosmetic/constants';
-import { isHostRuleCandidate } from '../parser/host-candidate';
-import { PlainNetworkRuleFastPath } from '../parser/network/plain-network-rule';
-import { RuleKind, StructuralRuleParser } from '../parser/rule';
+} from '../structural/cosmetic/constants';
+import { isHostRuleCandidate } from '../structural/network/host-candidate';
+import { PlainNetworkRuleFastPath } from '../structural/network/plain-network-rule';
+import { RuleKind, StructuralRuleParser } from '../structural/rule';
 import { Tokenizer } from '../tokenizer/tokenizer';
-import { findLineEnd } from '../utils/lines/find-line-end';
-import { firstLineStart } from '../utils/lines/first-line-start';
-import { skipLineBreak } from '../utils/lines/skip-line-break';
-import { findRuleEnd, findRuleStart, isBlankLine } from '../utils/rule-range';
-import { SYNTAX_ALL, SYNTAX_UNKNOWN } from '../utils/syntax-flags';
+import { SYNTAX_ALL, SYNTAX_UNKNOWN } from '../vocabulary/syntax-flags';
 
 import type { ParserCapacity } from './capacity';
 import { CommentAstBuilder } from './comment/comment';
@@ -78,7 +79,6 @@ import { ScriptletInjectionAstBuilder } from './cosmetic/scriptlet-injection';
 import { UboCssInjectionAstBuilder } from './cosmetic/ubo-css-injection';
 import { HostRuleAstBuilder } from './network/host-rule';
 import { NetworkRuleAstBuilder } from './network/network-rule';
-import type { ParseOptions } from './options';
 
 /**
  * Initial number of tokens that the buffers hold. They grow for a longer rule.

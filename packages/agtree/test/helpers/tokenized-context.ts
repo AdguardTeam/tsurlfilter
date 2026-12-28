@@ -1,4 +1,4 @@
-import { createParserContext, initParserContext, type ParserContext } from '../../src/parser/context';
+import { createParserContext, initParserContext, type ParserContext } from '../../src/structural/context';
 import { Tokenizer } from '../../src/tokenizer/tokenizer';
 
 const TOKEN_CAPACITY = 1024;

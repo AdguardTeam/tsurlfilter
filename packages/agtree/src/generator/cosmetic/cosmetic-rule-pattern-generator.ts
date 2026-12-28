@@ -1,12 +1,12 @@
-import { UboPseudoName } from '../../common/ubo-selector-common';
 import { type AnyCosmeticRule, CosmeticRuleType } from '../../nodes';
 import {
     CLOSE_SQUARE_BRACKET,
     DOLLAR_SIGN,
     EMPTY,
     OPEN_SQUARE_BRACKET,
-} from '../../utils/constants';
-import { SYNTAX_ADG } from '../../utils/syntax-flags';
+} from '../../shared/constants';
+import { SYNTAX_ADG } from '../../vocabulary/syntax-flags';
+import { UboPseudoName } from '../../vocabulary/ubo-selector-common';
 import { BaseGenerator } from '../base-generator';
 import { DomainListGenerator } from '../misc/domain-list-generator';
 import { ModifierListGenerator } from '../misc/modifier-list-generator';

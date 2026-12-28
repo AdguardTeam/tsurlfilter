@@ -1,5 +1,5 @@
 import type { HostRule } from '../../nodes';
-import { EMPTY, HASHMARK, SPACE } from '../../utils/constants';
+import { EMPTY, HASHMARK, SPACE } from '../../shared/constants';
 import { BaseGenerator } from '../base-generator';
 
 /**

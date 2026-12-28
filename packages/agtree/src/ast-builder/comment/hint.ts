@@ -12,6 +12,7 @@ import {
     type ParameterList,
     RuleCategory,
 } from '../../nodes';
+import type { ParseOptions } from '../../options/parse-options';
 import {
     CM_HINT_COUNT_OFFSET,
     CM_HINT_RECORDS_OFFSET,
@@ -21,14 +22,13 @@ import {
     HINT_FIELD_PARAMS_START,
     HINT_RECORD_STRIDE,
     MAX_HINT_COUNT,
-} from '../../parser/comment/hint';
-import { createParserContext, initParserContext } from '../../parser/context';
-import { ParameterListParser as ParameterListStage2Parser, PL_BUFFER_SIZE } from '../../parser/misc/parameter-list';
+} from '../../structural/comment/hint';
+import { createParserContext, initParserContext } from '../../structural/context';
+import { ParameterListParser as ParameterListStage2Parser, PL_BUFFER_SIZE } from '../../structural/misc/parameter-list';
 import { Tokenizer } from '../../tokenizer/tokenizer';
-import { SYNTAX_ADG } from '../../utils/syntax-flags';
+import { SYNTAX_ADG } from '../../vocabulary/syntax-flags';
 import { ParameterListAstBuilder } from '../misc/parameter-list';
 import { ValueAstBuilder } from '../misc/value';
-import type { ParseOptions } from '../options';
 
 /**
  * Default token capacity for parameter list tokenization.

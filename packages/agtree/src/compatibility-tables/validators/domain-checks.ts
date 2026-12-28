@@ -4,16 +4,16 @@
 
 import isIp from 'is-ip';
 
-import { parseDomainList } from '../../ast-utils/parsing';
+import { parseDomainList } from '../../parser/fragments';
 import {
     ANY_TLD_SUFFIX,
     COMMA,
     PIPE,
     TO_MODIFIER,
     WILDCARD,
-} from '../../utils/constants';
-import { RegExpUtils } from '../../utils/regexp';
-import { RegExpSyntax } from '../../utils/regexp-syntax';
+} from '../../shared/constants';
+import { RegExpUtils } from '../../shared/regexp';
+import { RegExpSyntax } from '../../shared/regexp-syntax';
 import { Platform, PlatformType, ProductCode } from '../platform';
 
 /**

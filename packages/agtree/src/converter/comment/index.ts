@@ -3,8 +3,8 @@
  */
 
 import { type AnyCommentRule, CommentMarker, CommentRuleType } from '../../nodes';
-import { clone } from '../../utils/clone';
-import { SPACE } from '../../utils/constants';
+import { clone } from '../../shared/clone';
+import { SPACE } from '../../shared/constants';
 import { createNodeConversionResult, type NodeConversionResult } from '../base-interfaces/conversion-result';
 import { RuleConverterBase } from '../base-interfaces/rule-converter-base';
 

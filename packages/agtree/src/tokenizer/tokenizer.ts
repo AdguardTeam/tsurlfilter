@@ -48,10 +48,9 @@
  * A separate `IS_IDENT_CHAR` byte map accelerates the inner loop that extends
  * identifier runs.
  */
-import { growUint32, growUint8 } from '../buffer-growth';
 import { CapacityOverflowError, REGION_TOKENS } from '../errors/capacity-overflow-error';
 import { MAX_TOKEN_CAPACITY } from '../limits';
-
+import { growUint32, growUint8 } from '../shared/buffer-growth';
 import {
     CHAR_AND_SIGN,
     CHAR_APOSTROPHE,
@@ -88,7 +87,8 @@ import {
     CHAR_SPACE,
     CHAR_TAB,
     CHAR_TILDE,
-} from './char-codes';
+} from '../shared/char-codes';
+
 import { TokenType } from './token-types';
 
 // Unified dispatch table: one lookup decides the action for any byte 0–255.

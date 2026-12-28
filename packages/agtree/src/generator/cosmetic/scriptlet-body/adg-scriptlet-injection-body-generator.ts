@@ -5,7 +5,7 @@ import {
     COMMA,
     OPEN_PARENTHESIS,
     SPACE,
-} from '../../../utils/constants';
+} from '../../../shared/constants';
 import { BaseGenerator } from '../../base-generator';
 
 import { MULTIPLE_CALLS_ERROR, ScriptletCallGenerator } from './scriptlet-call-generator';

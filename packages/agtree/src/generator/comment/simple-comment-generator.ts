@@ -1,5 +1,5 @@
 import type { CommentRule } from '../../nodes';
-import { EMPTY, SPACE } from '../../utils/constants';
+import { EMPTY, SPACE } from '../../shared/constants';
 import { BaseGenerator } from '../base-generator';
 import { ValueGenerator } from '../misc/value-generator';
 

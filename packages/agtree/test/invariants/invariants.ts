@@ -43,7 +43,7 @@ import {
     cloneValue,
 } from '../../src/utils/clone-nodes';
 import { CosmeticRuleSeparatorUtils } from '../../src/utils/cosmetic-rule-separator';
-import { SYNTAX_UNKNOWN } from '../../src/utils/syntax-flags';
+import { SYNTAX_UNKNOWN } from '../../src/vocabulary/syntax-flags';
 import { walk } from '../../src/walker/walk';
 
 import { NODE_SIGNATURES } from './node-signatures';

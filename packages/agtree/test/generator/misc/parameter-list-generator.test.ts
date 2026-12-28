@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { ParameterListGenerator } from '../../../src/generator/misc/parameter-list-generator';
 import { NodeType, type ParameterList } from '../../../src/nodes';
-import { COMMA, SPACE } from '../../../src/utils/constants';
-import { QuoteType } from '../../../src/utils/quotes';
+import { COMMA, SPACE } from '../../../src/shared/constants';
+import { QuoteType } from '../../../src/shared/quotes';
 
 /**
  * Creates a parameter list.

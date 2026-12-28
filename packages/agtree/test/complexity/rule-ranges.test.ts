@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
-import { createParserContext, initParserContext, type ParserContext } from '../../src/parser/context';
+import { createParserContext, initParserContext, type ParserContext } from '../../src/structural/context';
 import { Tokenizer } from '../../src/tokenizer/tokenizer';
 
 import { countOperations } from './measure-shape';

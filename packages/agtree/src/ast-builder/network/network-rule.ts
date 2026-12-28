@@ -9,6 +9,7 @@
 
 import type { NetworkRule } from '../../nodes';
 import { NetworkRuleType, RuleCategory, ValueKind } from '../../nodes';
+import type { ParseOptions } from '../../options/parse-options';
 import {
     NR_FLAG_EXCEPTION,
     NR_FLAG_PATTERN_REGEX,
@@ -17,11 +18,10 @@ import {
     NR_MODIFIER_RECORDS_OFFSET,
     NR_PATTERN_END_OFFSET,
     NR_PATTERN_START_OFFSET,
-} from '../../parser/network/constants';
-import { SYNTAX_ALL } from '../../utils/syntax-flags';
+} from '../../structural/network/constants';
+import { SYNTAX_ALL } from '../../vocabulary/syntax-flags';
 import { ModifierListAstBuilder } from '../misc/modifier-list';
 import { ValueAstBuilder } from '../misc/value';
-import type { ParseOptions } from '../options';
 
 /**
  * Internal parser that builds NetworkRule AST nodes from parsed data.

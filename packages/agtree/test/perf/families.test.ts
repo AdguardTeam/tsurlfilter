@@ -9,7 +9,7 @@ import {
 } from '../../scripts/perf/families';
 import { RegexFamilyHeuristic } from '../../scripts/perf/family-heuristic';
 import { type AnyRule, CosmeticRuleType, RuleCategory } from '../../src/nodes';
-import { SYNTAX_ADG } from '../../src/utils/syntax-flags';
+import { SYNTAX_ADG } from '../../src/vocabulary/syntax-flags';
 
 describe('benchmark family consensus', () => {
     it('accepts exact agreement and excludes other disagreements', () => {

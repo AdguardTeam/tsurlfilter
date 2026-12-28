@@ -13,7 +13,6 @@
  * `:style()` → `declarationList`, `:remove()` → `remove: true`.
  */
 
-import { UboPseudoName } from '../../common/ubo-selector-common';
 import {
     CosmeticRuleType,
     ListNodeType,
@@ -32,8 +31,17 @@ import type {
     SelectorList,
     Value,
 } from '../../nodes';
-import { createParserContext, domainRecordsOffsetFor, initParserContext } from '../../parser/context';
-import type { ParserContext } from '../../parser/context';
+import { type ParseOptions } from '../../options/parse-options';
+import {
+    COMMA,
+    CR,
+    FF,
+    LF,
+    SPACE,
+    TAB,
+} from '../../shared/constants';
+import { createParserContext, domainRecordsOffsetFor, initParserContext } from '../../structural/context';
+import type { ParserContext } from '../../structural/context';
 import {
     CR_BODY_END,
     CR_BODY_START,
@@ -53,25 +61,17 @@ import {
     UBO_MOD_FIELD_VALUE_END,
     UBO_MOD_FIELD_VALUE_START,
     UBO_MODIFIER_RECORD_STRIDE,
-} from '../../parser/cosmetic/constants';
-import { DeclarationListParser } from '../../parser/css/declaration-list';
-import { DEFAULT_MAX_DECLARATIONS } from '../../parser/css/declaration-list/constants';
-import { SelectorListParser } from '../../parser/css/selector-list';
-import { DEFAULT_MAX_COMPLEX } from '../../parser/css/selector-list/constants';
-import { MODIFIER_FLAG_NEGATED, NO_VALUE } from '../../parser/network/constants';
+} from '../../structural/cosmetic/constants';
+import { DeclarationListParser } from '../../structural/css/declaration-list';
+import { DEFAULT_MAX_DECLARATIONS } from '../../structural/css/declaration-list/constants';
+import { SelectorListParser } from '../../structural/css/selector-list';
+import { DEFAULT_MAX_COMPLEX } from '../../structural/css/selector-list/constants';
+import { MODIFIER_FLAG_NEGATED, NO_VALUE } from '../../structural/network/constants';
 import { Tokenizer } from '../../tokenizer/tokenizer';
-import {
-    COMMA,
-    CR,
-    FF,
-    LF,
-    SPACE,
-    TAB,
-} from '../../utils/constants';
-import { SYNTAX_UBO } from '../../utils/syntax-flags';
+import { SYNTAX_UBO } from '../../vocabulary/syntax-flags';
+import { UboPseudoName } from '../../vocabulary/ubo-selector-common';
 import { walk } from '../../walker';
 import { DomainListAstBuilder } from '../misc/domain-list';
-import { type ParseOptions } from '../options';
 
 import { tryCssSubParse } from './css-sub-parse';
 import { DeclarationListAstBuilder } from './declaration-list/declaration-list';

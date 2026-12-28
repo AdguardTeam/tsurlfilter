@@ -46,7 +46,7 @@
         {
             "rule": "L2",
             "file": "src/compatibility-tables/modifiers.ts",
-            "detail": "compatibility-tables -> parser (src/ast-utils/parsing.ts)",
+            "detail": "compatibility-tables -> parser (src/parser/fragments.ts)",
             "issue": "v6-architecture"
         },
         {
@@ -93,63 +93,15 @@
         },
         {
             "rule": "L2",
-            "file": "src/filter-list/pipeline.ts",
+            "file": "src/parser/filter-list-parser.ts",
             "detail": "parser -> compatibility-tables (src/compatibility-tables/platform.ts)",
             "issue": "v6-architecture"
         },
         {
             "rule": "L2",
             "file": "src/utils/index.ts",
-            "detail": "utils -> structural (src/utils/regex-value-regions.ts)",
+            "detail": "utils -> structural (src/structural/network/regex-value-regions.ts)",
             "issue": "public-api"
-        },
-        {
-            "rule": "L3",
-            "file": "src/ast-builder/cosmetic/scriptlet-injection.ts",
-            "detail": "imports entry-only src/utils/index.ts",
-            "issue": "v6-architecture"
-        },
-        {
-            "rule": "L3",
-            "file": "src/compatibility-tables/validators/pipe-separated-domains.ts",
-            "detail": "imports entry-only src/utils/index.ts",
-            "issue": "v6-architecture"
-        },
-        {
-            "rule": "L3",
-            "file": "src/compatibility-tables/validators/regexp.ts",
-            "detail": "imports entry-only src/utils/index.ts",
-            "issue": "v6-architecture"
-        },
-        {
-            "rule": "L3",
-            "file": "src/converter/cosmetic/index.ts",
-            "detail": "imports entry-only src/utils/index.ts",
-            "issue": "v6-architecture"
-        },
-        {
-            "rule": "L3",
-            "file": "src/converter/css/index.ts",
-            "detail": "imports entry-only src/utils/index.ts",
-            "issue": "v6-architecture"
-        },
-        {
-            "rule": "L3",
-            "file": "src/generator/cosmetic/html-filtering-body/adg-html-filtering-body-generator.ts",
-            "detail": "imports entry-only src/utils/index.ts",
-            "issue": "v6-architecture"
-        },
-        {
-            "rule": "L3",
-            "file": "src/generator/misc/parameter-generator.ts",
-            "detail": "imports entry-only src/utils/index.ts",
-            "issue": "v6-architecture"
-        },
-        {
-            "rule": "L4",
-            "file": "ast-builder",
-            "detail": "directory cycle edge: ast-builder -> common",
-            "issue": "v6-architecture"
         },
         {
             "rule": "L4",
@@ -165,44 +117,8 @@
         },
         {
             "rule": "L4",
-            "file": "ast-builder",
-            "detail": "directory cycle edge: ast-builder -> utils",
-            "issue": "v6-architecture"
-        },
-        {
-            "rule": "L4",
-            "file": "ast-utils",
-            "detail": "directory cycle edge: ast-utils -> ast-builder",
-            "issue": "v6-architecture"
-        },
-        {
-            "rule": "L4",
-            "file": "ast-utils",
-            "detail": "directory cycle edge: ast-utils -> parser",
-            "issue": "v6-architecture"
-        },
-        {
-            "rule": "L4",
-            "file": "ast-utils",
-            "detail": "directory cycle edge: ast-utils -> utils",
-            "issue": "v6-architecture"
-        },
-        {
-            "rule": "L4",
-            "file": "common",
-            "detail": "directory cycle edge: common -> utils",
-            "issue": "v6-architecture"
-        },
-        {
-            "rule": "L4",
             "file": "compat",
             "detail": "directory cycle edge: compat -> ast-builder",
-            "issue": "v6-architecture"
-        },
-        {
-            "rule": "L4",
-            "file": "compat",
-            "detail": "directory cycle edge: compat -> utils",
             "issue": "v6-architecture"
         },
         {
@@ -214,13 +130,7 @@
         {
             "rule": "L4",
             "file": "compatibility-tables",
-            "detail": "directory cycle edge: compatibility-tables -> ast-utils",
-            "issue": "v6-architecture"
-        },
-        {
-            "rule": "L4",
-            "file": "compatibility-tables",
-            "detail": "directory cycle edge: compatibility-tables -> utils",
+            "detail": "directory cycle edge: compatibility-tables -> parser",
             "issue": "v6-architecture"
         },
         {
@@ -231,62 +141,8 @@
         },
         {
             "rule": "L4",
-            "file": "converter",
-            "detail": "directory cycle edge: converter -> ast-builder",
-            "issue": "v6-architecture"
-        },
-        {
-            "rule": "L4",
-            "file": "converter",
-            "detail": "directory cycle edge: converter -> ast-utils",
-            "issue": "v6-architecture"
-        },
-        {
-            "rule": "L4",
-            "file": "converter",
-            "detail": "directory cycle edge: converter -> common",
-            "issue": "v6-architecture"
-        },
-        {
-            "rule": "L4",
-            "file": "converter",
-            "detail": "directory cycle edge: converter -> compatibility-tables",
-            "issue": "v6-architecture"
-        },
-        {
-            "rule": "L4",
-            "file": "converter",
-            "detail": "directory cycle edge: converter -> generator",
-            "issue": "v6-architecture"
-        },
-        {
-            "rule": "L4",
-            "file": "converter",
-            "detail": "directory cycle edge: converter -> parser",
-            "issue": "v6-architecture"
-        },
-        {
-            "rule": "L4",
-            "file": "converter",
-            "detail": "directory cycle edge: converter -> utils",
-            "issue": "v6-architecture"
-        },
-        {
-            "rule": "L4",
-            "file": "generator",
-            "detail": "directory cycle edge: generator -> common",
-            "issue": "v6-architecture"
-        },
-        {
-            "rule": "L4",
-            "file": "generator",
-            "detail": "directory cycle edge: generator -> utils",
-            "issue": "v6-architecture"
-        },
-        {
-            "rule": "L4",
             "file": "parser",
-            "detail": "directory cycle edge: parser -> common",
+            "detail": "directory cycle edge: parser -> ast-builder",
             "issue": "v6-architecture"
         },
         {
@@ -298,31 +154,13 @@
         {
             "rule": "L4",
             "file": "parser",
-            "detail": "directory cycle edge: parser -> utils",
-            "issue": "v6-architecture"
-        },
-        {
-            "rule": "L4",
-            "file": "utils",
-            "detail": "directory cycle edge: utils -> converter",
-            "issue": "v6-architecture"
-        },
-        {
-            "rule": "L4",
-            "file": "utils",
-            "detail": "directory cycle edge: utils -> parser",
+            "detail": "directory cycle edge: parser -> compatibility-tables",
             "issue": "v6-architecture"
         },
         {
             "rule": "L4",
             "file": "validator",
             "detail": "directory cycle edge: validator -> compatibility-tables",
-            "issue": "v6-architecture"
-        },
-        {
-            "rule": "L4",
-            "file": "validator",
-            "detail": "directory cycle edge: validator -> utils",
             "issue": "v6-architecture"
         },
         {
@@ -363,7 +201,7 @@
         },
         {
             "rule": "L5",
-            "file": "src/parser/comment/index.ts",
+            "file": "src/structural/comment/index.ts",
             "detail": "export * from './types'",
             "issue": "public-api"
         },
@@ -377,24 +215,6 @@
             "rule": "L6",
             "file": "src/ast-builder/comment/hint.ts",
             "detail": "module-level plTokenizer = new Tokenizer",
-            "issue": "v6-architecture"
-        },
-        {
-            "rule": "L6",
-            "file": "src/ast-utils/parsing.ts",
-            "detail": "module-level htmlBodyParser = new RuleParserPipeline",
-            "issue": "v6-architecture"
-        },
-        {
-            "rule": "L6",
-            "file": "src/ast-utils/parsing.ts",
-            "detail": "module-level listTokenizer = new Tokenizer",
-            "issue": "v6-architecture"
-        },
-        {
-            "rule": "L6",
-            "file": "src/ast-utils/parsing.ts",
-            "detail": "module-level modifierTokenizer = new Tokenizer",
             "issue": "v6-architecture"
         },
         {
@@ -429,6 +249,24 @@
         },
         {
             "rule": "L6",
+            "file": "src/parser/fragments.ts",
+            "detail": "module-level htmlBodyParser = new RuleParserPipeline",
+            "issue": "v6-architecture"
+        },
+        {
+            "rule": "L6",
+            "file": "src/parser/fragments.ts",
+            "detail": "module-level listTokenizer = new Tokenizer",
+            "issue": "v6-architecture"
+        },
+        {
+            "rule": "L6",
+            "file": "src/parser/fragments.ts",
+            "detail": "module-level modifierTokenizer = new Tokenizer",
+            "issue": "v6-architecture"
+        },
+        {
+            "rule": "L6",
             "file": "src/utils/cosmetic-rule-separator.ts",
             "detail": "module-level tokenizer = new Tokenizer",
             "issue": "v6-architecture"
@@ -436,7 +274,7 @@
         {
             "rule": "L7",
             "file": "src/compatibility-tables/index.ts",
-            "detail": "runtime closure loads files of forbidden layer \"validator\", e.g. src/compatibility-tables/validators/csp-value.ts",
+            "detail": "runtime closure loads files of forbidden layer \"ast-builder\", e.g. src/ast-builder/comment/agent-common.ts",
             "issue": "public-api"
         },
         {
@@ -448,43 +286,31 @@
         {
             "rule": "L7",
             "file": "src/compatibility-tables/index.ts",
-            "detail": "runtime closure loads files of forbidden layer \"ast-builder\", e.g. src/ast-builder/comment/agent.ts",
+            "detail": "runtime closure loads files of forbidden layer \"structural\", e.g. src/structural/classifier.ts",
             "issue": "public-api"
         },
         {
             "rule": "L7",
             "file": "src/compatibility-tables/index.ts",
-            "detail": "runtime closure loads files of forbidden layer \"tokenizer\", e.g. src/css/tokenizer/css-token-mapping.ts",
+            "detail": "runtime closure loads files of forbidden layer \"tokenizer\", e.g. src/tokenizer/css/css-token-mapping.ts",
             "issue": "public-api"
         },
         {
             "rule": "L7",
             "file": "src/compatibility-tables/index.ts",
-            "detail": "runtime closure loads files of forbidden layer \"structural\", e.g. src/parser/agent-comment-classifier.ts",
+            "detail": "runtime closure loads files of forbidden layer \"validator\", e.g. src/compatibility-tables/validators/csp-value.ts",
             "issue": "public-api"
         },
         {
             "rule": "L7",
-            "file": "src/generator/index.ts",
-            "detail": "runtime closure loads files of forbidden layer \"tokenizer\", e.g. src/tokenizer/token-types.ts",
-            "issue": "public-api"
-        },
-        {
-            "rule": "L7",
-            "file": "src/generator/index.ts",
-            "detail": "runtime closure loads files of forbidden layer \"structural\", e.g. src/parser/agent-comment-classifier.ts",
+            "file": "src/utils/index.ts",
+            "detail": "runtime closure loads files of forbidden layer \"structural\", e.g. src/structural/classifier.ts",
             "issue": "public-api"
         },
         {
             "rule": "L7",
             "file": "src/utils/index.ts",
             "detail": "runtime closure loads files of forbidden layer \"tokenizer\", e.g. src/tokenizer/token-types.ts",
-            "issue": "public-api"
-        },
-        {
-            "rule": "L7",
-            "file": "src/utils/index.ts",
-            "detail": "runtime closure loads files of forbidden layer \"structural\", e.g. src/parser/agent-comment-classifier.ts",
             "issue": "public-api"
         }
     ]

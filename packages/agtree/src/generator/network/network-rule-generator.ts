@@ -1,5 +1,5 @@
 import type { NetworkRule } from '../../nodes';
-import { EMPTY, NETWORK_RULE_EXCEPTION_MARKER, NETWORK_RULE_SEPARATOR } from '../../utils/constants';
+import { EMPTY, NETWORK_RULE_EXCEPTION_MARKER, NETWORK_RULE_SEPARATOR } from '../../shared/constants';
 import { BaseGenerator } from '../base-generator';
 import { ModifierListGenerator } from '../misc/modifier-list-generator';
 

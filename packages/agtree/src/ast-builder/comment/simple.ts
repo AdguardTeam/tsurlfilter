@@ -5,21 +5,21 @@
  */
 
 import { type CommentRule, CommentRuleType, RuleCategory } from '../../nodes';
+import type { ParseOptions } from '../../options/parse-options';
+import { SPACE } from '../../shared/constants';
 import {
     CM_SIMPLE_MARKER_IS_HASH,
     CM_SIMPLE_MARKER_OFFSET,
     CM_SIMPLE_TEXT_END_OFFSET,
     CM_SIMPLE_TEXT_START_OFFSET,
-} from '../../parser/comment/simple';
-import { SPACE } from '../../utils/constants';
+} from '../../structural/comment/simple';
 import {
     combineSyntax,
     SYNTAX_ADG,
     SYNTAX_ALL,
     SYNTAX_UBO,
-} from '../../utils/syntax-flags';
+} from '../../vocabulary/syntax-flags';
 import { ValueAstBuilder } from '../misc/value';
-import type { ParseOptions } from '../options';
 
 /**
  * Builds {@link CommentRule} AST nodes from parsed data.

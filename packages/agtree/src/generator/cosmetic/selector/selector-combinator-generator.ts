@@ -1,5 +1,5 @@
 import { type SelectorCombinator } from '../../../nodes';
-import { SPACE } from '../../../utils/constants';
+import { SPACE } from '../../../shared/constants';
 import { BaseGenerator } from '../../base-generator';
 
 /**

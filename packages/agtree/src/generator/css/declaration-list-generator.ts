@@ -13,7 +13,7 @@ import {
     EMPTY,
     SEMICOLON,
     SPACE,
-} from '../../utils/constants';
+} from '../../shared/constants';
 import { BaseGenerator } from '../base-generator';
 
 /**

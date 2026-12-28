@@ -4,7 +4,7 @@ import {
     OPEN_SQUARE_BRACKET,
     SEMICOLON,
     SPACE,
-} from '../../utils/constants';
+} from '../../shared/constants';
 import { BaseGenerator } from '../base-generator';
 
 import { AgentGenerator } from './agent-generator';

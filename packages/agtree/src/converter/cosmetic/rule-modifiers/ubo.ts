@@ -4,7 +4,6 @@
 
 import { cloneDomainListNode } from '../../../ast-utils/clone';
 import { createModifierNode } from '../../../ast-utils/modifiers';
-import { parseDomainList } from '../../../ast-utils/parsing';
 import { RuleConversionError } from '../../../errors/rule-conversion-error';
 import {
     type DomainList,
@@ -15,7 +14,8 @@ import {
     type ModifierList,
     type ScriptletInjectionRule,
 } from '../../../nodes';
-import { clone } from '../../../utils/clone';
+import { parseDomainList } from '../../../parser/fragments';
+import { clone } from '../../../shared/clone';
 import {
     ADG_APP_MODIFIER,
     ADG_DOMAINS_MODIFIER,
@@ -25,9 +25,9 @@ import {
     PIPE_MODIFIER_SEPARATOR,
     REGEX_MARKER,
     UBO_MATCHES_PATH_OPERATOR,
-} from '../../../utils/constants';
-import { MultiValueMap } from '../../../utils/multi-value-map';
-import { RegExpUtils } from '../../../utils/regexp';
+} from '../../../shared/constants';
+import { MultiValueMap } from '../../../shared/multi-value-map';
+import { RegExpUtils } from '../../../shared/regexp';
 import { type ConversionResult, createConversionResult } from '../../base-interfaces/conversion-result';
 
 /**

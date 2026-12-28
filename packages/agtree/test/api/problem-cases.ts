@@ -3,7 +3,7 @@
  */
 
 import type { RuleProblem } from '../../contract';
-import { LIST_PARSE_ERROR_PREFIX } from '../../src/utils/constants';
+import { LIST_PARSE_ERROR_PREFIX } from '../../src/shared/constants';
 import { RULE_VALIDATION_MESSAGE, VALIDATION_ERROR_PREFIX } from '../../src/validator/constants';
 import { ValidationPlatform, ValidationVerdict } from '../cases/_schema';
 

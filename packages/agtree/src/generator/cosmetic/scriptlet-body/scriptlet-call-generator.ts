@@ -1,5 +1,5 @@
 import type { ScriptletInjectionRuleBody } from '../../../nodes';
-import { CLOSE_PARENTHESIS, EMPTY, OPEN_PARENTHESIS } from '../../../utils/constants';
+import { CLOSE_PARENTHESIS, EMPTY, OPEN_PARENTHESIS } from '../../../shared/constants';
 import { ParameterListGenerator } from '../../misc/parameter-list-generator';
 
 /**

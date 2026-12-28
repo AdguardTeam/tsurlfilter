@@ -9,7 +9,7 @@ import { FilterListConverter } from '../../src/converter/filter-list';
 import { type FilterListConversionError } from '../../src/converter/filter-list-conversion-result';
 import { RawFilterListConverter } from '../../src/converter/raw-filter-list';
 import { FilterListPipeline } from '../../src/filter-list';
-import { FilterListGenerator } from '../../src/generator/filterlist-generator';
+import { FilterListGenerator } from '../../src/generator/filter-list-generator';
 
 /**
  * One list conversion.

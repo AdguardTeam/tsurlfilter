@@ -3,10 +3,9 @@
  */
 
 import { createModifierNode } from '../../../ast-utils/modifiers';
-import { UboPseudoName } from '../../../common/ubo-selector-common';
 import { RuleConversionError } from '../../../errors/rule-conversion-error';
 import { type Modifier, type ModifierList } from '../../../nodes';
-import { clone } from '../../../utils/clone';
+import { clone } from '../../../shared/clone';
 import {
     ADG_PATH_MODIFIER,
     CLOSE_SQUARE_BRACKET,
@@ -18,11 +17,12 @@ import {
     REGEX_MARKER,
     SLASH,
     UBO_MATCHES_PATH_OPERATOR,
-} from '../../../utils/constants';
-import { MultiValueMap } from '../../../utils/multi-value-map';
-import { REGEX_START, RegExpUtils, SPECIAL_REGEX_SYMBOLS } from '../../../utils/regexp';
-import { RegExpSyntax } from '../../../utils/regexp-syntax';
-import { StringUtils } from '../../../utils/string';
+} from '../../../shared/constants';
+import { MultiValueMap } from '../../../shared/multi-value-map';
+import { REGEX_START, RegExpUtils, SPECIAL_REGEX_SYMBOLS } from '../../../shared/regexp';
+import { RegExpSyntax } from '../../../shared/regexp-syntax';
+import { StringUtils } from '../../../shared/string';
+import { UboPseudoName } from '../../../vocabulary/ubo-selector-common';
 import { type ConversionResult, createConversionResult } from '../../base-interfaces/conversion-result';
 import { UboTextArgument } from '../ubo-text-argument';
 

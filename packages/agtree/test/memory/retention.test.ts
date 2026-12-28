@@ -13,10 +13,10 @@ import {
 } from 'vitest';
 
 import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
-import { parseDomainList } from '../../src/ast-utils/parsing';
+import { FilterListScanner } from '../../src/cursor/filter-list-scanner';
 import { AdblockSyntaxError } from '../../src/errors/adblock-syntax-error';
-import { FilterListScanner } from '../../src/filter-list/scanner';
-import type { ParserContext } from '../../src/parser/context';
+import { parseDomainList } from '../../src/parser/fragments';
+import type { ParserContext } from '../../src/structural/context';
 import { filterListScannerTestAccess, listParserTestAccess, ruleParserTestAccess } from '../../src/testing';
 import type { Tokenizer } from '../../src/tokenizer/tokenizer';
 import { KnownIssues } from '../known-issues';

@@ -13,7 +13,7 @@
 
 import { sprintf } from 'sprintf-js';
 
-import { EMPTY, NEWLINE, SPACE } from '../utils/constants';
+import { EMPTY, NEWLINE, SPACE } from '../shared/constants';
 import { SOURCE_DATA_ERROR_PREFIX, VALIDATION_ERROR_PREFIX } from '../validator/constants';
 
 import { CompatibilityTableBase } from './base';

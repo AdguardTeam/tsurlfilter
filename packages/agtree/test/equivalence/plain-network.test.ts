@@ -6,12 +6,12 @@ import {
     vi,
 } from 'vitest';
 
-import type { ParseOptions } from '../../src/ast-builder/options';
 import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
-import { FilterListPipeline } from '../../src/filter-list/pipeline';
 import { RuleGenerator } from '../../src/generator';
+import type { ParseOptions } from '../../src/options/parse-options';
 import { NetworkRuleDataReader, RuleKind } from '../../src/parser';
-import { PlainNetworkRuleFastPath } from '../../src/parser/network/plain-network-rule';
+import { FilterListPipeline } from '../../src/parser/filter-list-parser';
+import { PlainNetworkRuleFastPath } from '../../src/structural/network/plain-network-rule';
 import { SeededRandom } from '../fuzz/random';
 import { parseOutcome, uniqueFixtureLines } from '../state/fixtures';
 

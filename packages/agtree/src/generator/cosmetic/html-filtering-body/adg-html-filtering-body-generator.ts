@@ -1,5 +1,5 @@
 import { type HtmlFilteringRuleBody, type Value } from '../../../nodes';
-import { QuoteUtils } from '../../../utils';
+import { QuoteUtils } from '../../../shared/quotes';
 import { BaseGenerator } from '../../base-generator';
 
 import { HtmlFilteringBodyGenerator } from './html-filtering-body-generator';

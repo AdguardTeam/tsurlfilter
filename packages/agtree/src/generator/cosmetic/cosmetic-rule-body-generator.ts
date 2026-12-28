@@ -1,4 +1,3 @@
-import { UboPseudoName } from '../../common/ubo-selector-common';
 import { type AnyCosmeticRule, CosmeticRuleType, NodeType } from '../../nodes';
 import {
     CLOSE_PARENTHESIS,
@@ -8,8 +7,9 @@ import {
     OPEN_PARENTHESIS,
     SPACE,
     UBO_HTML_MASK,
-} from '../../utils/constants';
-import { SYNTAX_ABP, SYNTAX_ADG, SYNTAX_UBO } from '../../utils/syntax-flags';
+} from '../../shared/constants';
+import { SYNTAX_ABP, SYNTAX_ADG, SYNTAX_UBO } from '../../vocabulary/syntax-flags';
+import { UboPseudoName } from '../../vocabulary/ubo-selector-common';
 import { BaseGenerator } from '../base-generator';
 import { AdgCssInjectionGenerator } from '../css/adg-css-injection-generator';
 import { DeclarationListGenerator } from '../css/declaration-list-generator';

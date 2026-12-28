@@ -10,8 +10,8 @@ import {
     NEGATION_MARKER,
     NETWORK_RULE_SEPARATOR,
     SLASH,
-} from '../utils/constants';
-import { UNESCAPED_COMMA } from '../utils/unescaped-comma';
+} from '../shared/constants';
+import { UNESCAPED_COMMA } from '../shared/unescaped-comma';
 import { VALIDATION_ERROR_PREFIX } from '../validator/constants';
 
 import { Platform, PlatformType, ProductCode } from './platform';

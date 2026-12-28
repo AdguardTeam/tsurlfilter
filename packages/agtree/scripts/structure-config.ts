@@ -1,3 +1,116 @@
+import { type KnownIssue } from '../test/known-issues';
+
+/**
+ * Plan of the source tree: current and planned path of every source file.
+ */
+export const PATH_MAP_FILE = 'scripts/structure-path-map.json';
+export const PATH_MAP_FORMAT = 'agtree-structure-path-map/1';
+
+/**
+ * Known violations of the structure check.
+ */
+export const BASELINE_FILE = 'scripts/structure-baseline.json';
+export const BASELINE_FORMAT = 'agtree-structure-baseline/1';
+
+/**
+ * What happens to a source file on the way to the planned source tree.
+ */
+export enum PathMapAction {
+    Add = 'add',
+    Keep = 'keep',
+    Rename = 'rename',
+    Move = 'move',
+    Merge = 'merge',
+    Split = 'split',
+    Replace = 'replace',
+    Remove = 'remove',
+}
+
+/**
+ * Planned location of a source file.
+ */
+export interface PathMapping {
+    /**
+     * Target path, or null when the file will be removed.
+     */
+    target: string | null;
+
+    /**
+     * Planned action.
+     */
+    action: PathMapAction;
+
+    /**
+     * Issue that covers the action.
+     */
+    issue: KnownIssue;
+}
+
+/**
+ * Row of the plan of the source tree.
+ */
+export interface PathMapEntry extends PathMapping {
+    /**
+     * Current path.
+     */
+    current: string;
+
+    /**
+     * Path before `pnpm structure:move` moved the file.
+     */
+    previous?: string;
+}
+
+/**
+ * One structure rule violation.
+ */
+export interface Violation {
+    /**
+     * Rule name.
+     */
+    rule: string;
+
+    /**
+     * File or directory that breaks the rule.
+     */
+    file: string;
+
+    /**
+     * What breaks the rule.
+     */
+    detail: string;
+
+    /**
+     * Issue behind a known violation.
+     */
+    issue?: KnownIssue;
+}
+
+/**
+ * Known violation stored in the baseline.
+ */
+export type BaselineEntry = Violation & Required<Pick<Violation, 'issue'>>;
+
+/**
+ * Violations compared with the baseline.
+ */
+export interface BaselineComparison {
+    /**
+     * Violations listed in the baseline.
+     */
+    known: BaselineEntry[];
+
+    /**
+     * Violations missing from the baseline.
+     */
+    novel: Violation[];
+
+    /**
+     * Baseline entries without a violation.
+     */
+    stale: BaselineEntry[];
+}
+
 /**
  * Target import matrix. A layer may also import itself. The `(entry)` layer may import everything.
  */

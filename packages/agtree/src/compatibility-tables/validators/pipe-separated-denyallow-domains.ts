@@ -2,11 +2,11 @@
  * @file Validator for pipe-separated domains.
  */
 
-import { parseDomainList } from '../../ast-utils/parsing';
 import { type DomainList } from '../../nodes';
-import { NEGATION_MARKER, PIPE, WILDCARD } from '../../utils/constants';
-import { DomainUtils } from '../../utils/domain';
-import { getErrorMessage } from '../../utils/error';
+import { parseDomainList } from '../../parser/fragments';
+import { NEGATION_MARKER, PIPE, WILDCARD } from '../../shared/constants';
+import { DomainUtils } from '../../shared/domain';
+import { getErrorMessage } from '../../shared/error';
 import { Platform } from '../platform';
 
 import { DnsChecks } from './dns-checks';

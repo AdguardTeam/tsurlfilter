@@ -2,7 +2,7 @@
  * @file Validator for pipe-separated tags of the clients in AdGuard Home.
  */
 
-import { NEGATION_MARKER, PIPE } from '../../utils/constants';
+import { NEGATION_MARKER, PIPE } from '../../shared/constants';
 
 import { ValueIssueId } from './messages';
 import { type ValidationContext, type Validator } from './types';

@@ -2,8 +2,8 @@
  * @file Validator for CSP value.
  */
 
-import { SEMICOLON, SPACE } from '../../utils/constants';
-import { QuoteUtils } from '../../utils/quotes';
+import { SEMICOLON, SPACE } from '../../shared/constants';
+import { QuoteUtils } from '../../shared/quotes';
 import { type Platform, PlatformType, ProductCode } from '../platform';
 
 import { ValueIssueId } from './messages';

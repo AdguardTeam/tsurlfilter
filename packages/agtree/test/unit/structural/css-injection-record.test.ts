@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { RuleParserPipeline } from '../../../src/ast-builder/rule-parser';
-import { createParserContext, initParserContext } from '../../../src/parser/context';
+import { createParserContext, initParserContext } from '../../../src/structural/context';
 import {
     CR_FLAG_BODY_ABP_CSS_INJECTION,
     CR_FLAGS_OFFSET,
@@ -22,8 +22,8 @@ import {
     CSS_INJ_SL_SOURCE_END,
     CSS_INJ_SL_SOURCE_START,
     CSS_INJ_SL_START_TI,
-} from '../../../src/parser/cosmetic/constants';
-import { AdgCssInjectionParser } from '../../../src/parser/cosmetic/css-injection';
+} from '../../../src/structural/cosmetic/constants';
+import { AdgCssInjectionParser } from '../../../src/structural/cosmetic/css-injection';
 import { TokenType } from '../../../src/tokenizer/token-types';
 import { Tokenizer } from '../../../src/tokenizer/tokenizer';
 

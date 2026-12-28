@@ -23,8 +23,10 @@ import {
     RuleCategory,
     ValueKind,
 } from '../../nodes';
-import { domainRecordsOffsetFor } from '../../parser/context';
-import type { ParserContext } from '../../parser/context';
+import { type ParseOptions } from '../../options/parse-options';
+import { COMMA } from '../../shared/constants';
+import { domainRecordsOffsetFor } from '../../structural/context';
+import type { ParserContext } from '../../structural/context';
 import {
     CR_BODY_END,
     CR_BODY_START,
@@ -51,16 +53,14 @@ import {
     CSS_INJ_SL_SOURCE_START,
     CSS_INJ_SL_START_TI,
     DOMAIN_RECORD_STRIDE,
-} from '../../parser/cosmetic/constants';
-import { DeclarationListParser } from '../../parser/css/declaration-list';
-import { DEFAULT_MAX_DECLARATIONS } from '../../parser/css/declaration-list/constants';
-import { SelectorListParser } from '../../parser/css/selector-list';
-import { DEFAULT_MAX_COMPLEX } from '../../parser/css/selector-list/constants';
-import { COMMA } from '../../utils/constants';
-import { SYNTAX_ABP, SYNTAX_ADG, type SyntaxFlags } from '../../utils/syntax-flags';
+} from '../../structural/cosmetic/constants';
+import { DeclarationListParser } from '../../structural/css/declaration-list';
+import { DEFAULT_MAX_DECLARATIONS } from '../../structural/css/declaration-list/constants';
+import { SelectorListParser } from '../../structural/css/selector-list';
+import { DEFAULT_MAX_COMPLEX } from '../../structural/css/selector-list/constants';
+import { SYNTAX_ABP, SYNTAX_ADG, type SyntaxFlags } from '../../vocabulary/syntax-flags';
 import { DomainListAstBuilder } from '../misc/domain-list';
 import { ModifierListAstBuilder } from '../misc/modifier-list';
-import { type ParseOptions } from '../options';
 
 import { tryCssSubParse } from './css-sub-parse';
 import { DeclarationListAstBuilder } from './declaration-list/declaration-list';

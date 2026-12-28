@@ -1,7 +1,7 @@
-import type { ParseOptions } from '../../src/ast-builder/options';
 import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
 import { NodeType } from '../../src/nodes';
-import { QuoteUtils } from '../../src/utils/quotes';
+import type { ParseOptions } from '../../src/options/parse-options';
+import { QuoteUtils } from '../../src/shared/quotes';
 
 const SKIPPED_KEYS = new Set(['type', 'category', 'syntax', 'raws', 'start', 'end', 'separator']);
 

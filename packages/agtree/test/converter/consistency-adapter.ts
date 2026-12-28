@@ -6,10 +6,10 @@ import { CONVERTER_PARSE_OPTIONS } from '../../src/converter/parse-options';
 import { RawFilterListConverter } from '../../src/converter/raw-filter-list';
 import { RawRuleConverter } from '../../src/converter/raw-rule';
 import { RuleConverter } from '../../src/converter/rule';
-import { FilterListPipeline } from '../../src/filter-list/pipeline';
-import { FilterListGenerator } from '../../src/generator/filterlist-generator';
+import { FilterListGenerator } from '../../src/generator/filter-list-generator';
 import { RuleGenerator } from '../../src/generator/rule-generator';
 import type { AnyRule, FilterList } from '../../src/nodes';
+import { FilterListPipeline } from '../../src/parser/filter-list-parser';
 
 /**
  * Conversion targets supported by the consistency runner.

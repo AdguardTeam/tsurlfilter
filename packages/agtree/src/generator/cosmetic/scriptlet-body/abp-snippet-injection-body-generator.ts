@@ -1,6 +1,6 @@
-import { AbpSnippetInjectionBodyCommon } from '../../../common/abp-snippet-injection-body-common';
 import type { ScriptletInjectionRuleBody } from '../../../nodes';
-import { EMPTY, SEMICOLON, SPACE } from '../../../utils/constants';
+import { EMPTY, SEMICOLON, SPACE } from '../../../shared/constants';
+import { AbpSnippetInjectionBodyCommon } from '../../../vocabulary/abp-snippet-injection-body-common';
 import { BaseGenerator } from '../../base-generator';
 import { ParameterListGenerator } from '../../misc/parameter-list-generator';
 

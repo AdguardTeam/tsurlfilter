@@ -3,8 +3,8 @@
  */
 
 import { type Modifier, type ModifierList } from '../nodes';
-import { clone } from '../utils/clone';
-import { isUndefined } from '../utils/type-guards';
+import { clone } from '../shared/clone';
+import { isUndefined } from '../shared/type-guards';
 
 /**
  * Creates a modifier node.

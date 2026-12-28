@@ -19,19 +19,19 @@ export {
     BOM,
     CR,
     LF,
-} from './constants';
-export { AdblockSyntax } from './adblockers';
+} from '../shared/constants';
+export { AdblockSyntax } from '../vocabulary/dialects';
 export {
     collectRegexValueRegions,
     findNetworkRuleSeparatorIndex,
     isModifierListStart,
     type RegexValueRegion,
-} from './regex-value-regions';
-export { getBitCount } from './bit-count';
-export { type ReadonlyRecord } from './types';
+} from '../structural/network/regex-value-regions';
+export { getBitCount } from '../shared/bit-count';
+export { type ReadonlyRecord } from '../shared/types';
 export { type CosmeticRuleSeparatorFinderResult, CosmeticRuleSeparatorUtils } from './cosmetic-rule-separator';
-export { DomainUtils } from './domain';
-export { type VariableTable, LogicalExpressionUtils } from './logical-expression';
+export { DomainUtils } from '../shared/domain';
+export { type VariableTable, LogicalExpressionUtils } from '../ast/logical-expression';
 export {
     ADBLOCK_URL_START,
     ADBLOCK_URL_START_REGEX,
@@ -42,18 +42,18 @@ export {
     type RegexLiteralParts,
     SPECIAL_REGEX_SYMBOLS,
     RegExpUtils,
-} from './regexp';
+} from '../shared/regexp';
 export {
     QuoteType,
     QuoteUtils,
-} from './quotes';
-export { findLineEnd } from './lines/find-line-end';
-export { firstLineStart } from './lines/first-line-start';
-export { skipLineBreak } from './lines/skip-line-break';
-export { type Position, PositionProvider } from './position-provider';
-export { hasNativeCssPseudoClass } from './css';
+} from '../shared/quotes';
+export { findLineEnd } from '../shared/lines/find-line-end';
+export { firstLineStart } from '../shared/lines/first-line-start';
+export { skipLineBreak } from '../shared/lines/skip-line-break';
+export { type Position, PositionProvider } from '../shared/position-provider';
+export { hasNativeCssPseudoClass } from '../vocabulary/css';
 export { RuleCategorizer } from './categorizer';
-export { SPECIAL_PSEUDO_CLASS_NAMES } from './special-pseudo-classes';
+export { SPECIAL_PSEUDO_CLASS_NAMES } from '../vocabulary/special-pseudo-classes';
 export {
     cloneAgentCommentRule,
     cloneAppList,

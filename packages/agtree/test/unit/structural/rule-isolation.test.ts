@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { RuleParserPipeline } from '../../../src/ast-builder/rule-parser';
-import { hasAdgModifierList } from '../../../src/parser/misc/modifier-list-end';
+import { hasAdgModifierList } from '../../../src/structural/misc/modifier-list-end';
 import { outlineRule } from '../../helpers/outline';
 import { createTokenizedContext } from '../../helpers/tokenized-context';
 

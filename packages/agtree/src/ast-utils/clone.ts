@@ -10,7 +10,7 @@ import {
     type ModifierList,
     type ParameterList,
 } from '../nodes';
-import { isNull } from '../utils/type-guards';
+import { isNull } from '../shared/type-guards';
 
 /**
  * Clones a scriptlet rule node.

@@ -5,11 +5,11 @@ import { expect } from 'vitest';
 import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
 import { Platform } from '../../src/compatibility-tables';
 import { ValidationContext } from '../../src/compatibility-tables/validators/types';
-import { FilterListPipeline } from '../../src/filter-list/pipeline';
 import { RuleGenerator } from '../../src/generator';
 import { CosmeticRuleType } from '../../src/nodes';
+import { FilterListPipeline } from '../../src/parser/filter-list-parser';
+import { findNetworkRuleSeparatorIndex } from '../../src/structural/network/regex-value-regions';
 import { getCssInjectionMarkers } from '../../src/utils/css-injection-markers';
-import { findNetworkRuleSeparatorIndex } from '../../src/utils/regex-value-regions';
 import { RuleValidator } from '../../src/validator';
 import { growthExponents, measureNativeSearches, measureOperations } from '../setup/measure-operations';
 

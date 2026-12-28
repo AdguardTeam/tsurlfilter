@@ -8,7 +8,7 @@ import {
     RuleCategory,
     ValueKind,
 } from '../../../src/nodes';
-import { SYNTAX_ALL } from '../../../src/utils/syntax-flags';
+import { SYNTAX_ALL } from '../../../src/vocabulary/syntax-flags';
 import { listSourceRanges, type NodeRange, parseAst } from '../../helpers/parse';
 
 describe('element hiding rule', () => {

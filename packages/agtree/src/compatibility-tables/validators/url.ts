@@ -2,8 +2,8 @@
  * @file Validators for URL values, transformations and query parameter removal.
  */
 
-import { DOLLAR_SIGN } from '../../utils/constants';
-import { APP_ESCAPED_CHARACTERS, RegExpSyntax } from '../../utils/regexp-syntax';
+import { DOLLAR_SIGN } from '../../shared/constants';
+import { APP_ESCAPED_CHARACTERS, RegExpSyntax } from '../../shared/regexp-syntax';
 
 import { ValueIssueId } from './messages';
 import { type ValidationContext, type Validator } from './types';

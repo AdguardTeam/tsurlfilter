@@ -14,8 +14,8 @@ import type {
     SimpleSelector,
 } from '../../../nodes';
 import { NodeType } from '../../../nodes';
-import { SelectorListParser } from '../../../parser/css/selector-list';
-import { CHILD_FIELD_KIND, ChildKind, DEFAULT_MAX_COMPLEX } from '../../../parser/css/selector-list/constants';
+import { SelectorListParser } from '../../../structural/css/selector-list';
+import { CHILD_FIELD_KIND, ChildKind, DEFAULT_MAX_COMPLEX } from '../../../structural/css/selector-list/constants';
 
 import { buildAttributeSelector } from './attribute-selector';
 import { buildClassSelector } from './class-selector';

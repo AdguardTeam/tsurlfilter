@@ -1,9 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
-import { FilterListPipeline } from '../../src/filter-list/pipeline';
-import type { FilterListParseOptions } from '../../src/filter-list/types';
-import { FilterListGenerator } from '../../src/generator/filterlist-generator';
+import { FilterListGenerator } from '../../src/generator/filter-list-generator';
 import { MAX_TOKEN_CAPACITY } from '../../src/limits';
 import {
     CommentRuleType,
@@ -15,6 +13,8 @@ import {
     type RawRule,
     RuleCategory,
 } from '../../src/nodes';
+import type { FilterListParseOptions } from '../../src/parser/filter-list-options';
+import { FilterListPipeline } from '../../src/parser/filter-list-parser';
 
 describe('FilterListPipeline', () => {
     const pipeline = new FilterListPipeline();

@@ -4,7 +4,7 @@ import {
     cosmeticSepStartIndex,
     cosmeticSepTokenCount,
     findCosmeticSeparator,
-} from '../../../src/parser/cosmetic-separator';
+} from '../../../src/structural/cosmetic/separator';
 import { Tokenizer } from '../../../src/tokenizer/tokenizer';
 
 const tokenizer = new Tokenizer(1024);

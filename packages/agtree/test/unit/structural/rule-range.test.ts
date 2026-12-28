@@ -10,10 +10,10 @@
 import { describe, expect, test } from 'vitest';
 
 import { RuleParserPipeline } from '../../../src/ast-builder/rule-parser';
-import { createParserContext, initParserContext } from '../../../src/parser/context';
+import { createParserContext, initParserContext } from '../../../src/structural/context';
 import { poison } from '../../../src/testing';
 import { Tokenizer } from '../../../src/tokenizer/tokenizer';
-import { SYNTAX_ADG, SYNTAX_UBO } from '../../../src/utils/syntax-flags';
+import { SYNTAX_ADG, SYNTAX_UBO } from '../../../src/vocabulary/syntax-flags';
 
 const TOKEN_CAPACITY = 1024;
 const pipeline = new RuleParserPipeline();

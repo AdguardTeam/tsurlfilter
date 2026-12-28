@@ -1,5 +1,5 @@
 import type { ModifierList } from '../../nodes';
-import { EMPTY, MODIFIERS_SEPARATOR } from '../../utils/constants';
+import { EMPTY, MODIFIERS_SEPARATOR } from '../../shared/constants';
 import { BaseGenerator } from '../base-generator';
 
 import { ModifierGenerator } from './modifier-generator';

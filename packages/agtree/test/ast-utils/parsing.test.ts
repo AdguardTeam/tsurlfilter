@@ -9,8 +9,8 @@ import {
     parseMethodList,
     parseModifier,
     parseStealthOptionList,
-} from '../../src/ast-utils/parsing';
-import { COMMA, PIPE_MODIFIER_SEPARATOR } from '../../src/utils/constants';
+} from '../../src/parser/fragments';
+import { COMMA, PIPE_MODIFIER_SEPARATOR } from '../../src/shared/constants';
 
 describe('parseDomainList', () => {
     test('parses a small domain list', () => {

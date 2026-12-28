@@ -17,7 +17,7 @@ import {
     DOMAIN_FIELD_VALUE_START,
     DOMAIN_FLAG_EXCEPTION,
     DOMAIN_RECORD_STRIDE,
-} from '../../parser/cosmetic/constants';
+} from '../../structural/cosmetic/constants';
 
 /**
  * Generic pipe/comma separated list AST builder.

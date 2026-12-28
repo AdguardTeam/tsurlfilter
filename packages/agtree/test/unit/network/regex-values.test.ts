@@ -5,7 +5,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { type NetworkRule, ValueKind } from '../../../src/nodes';
-import { RegExpUtils } from '../../../src/utils/regexp';
+import { RegExpUtils } from '../../../src/shared/regexp';
 import { createAstParser, parseAst, parseAstWithParser } from '../../helpers/parse';
 
 const parseNetworkRule = (rule: string): NetworkRule => parseAst(rule) as NetworkRule;

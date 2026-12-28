@@ -2,10 +2,10 @@
  * @file Converter for request header removal rules.
  */
 
+import { isUboResponseHeaderRemovalRuleBody } from '../../ast/predicates';
 import { RuleParserPipeline } from '../../ast-builder/rule-parser';
 import { createModifierListNode, createModifierNode } from '../../ast-utils/modifiers';
 import { createNetworkRuleNode } from '../../ast-utils/network-rules';
-import { isUboResponseHeaderRemovalRuleBody } from '../../common/ubo-html-filtering-body-common';
 import { AdblockSyntaxError } from '../../errors/adblock-syntax-error';
 import { RuleConversionError } from '../../errors/rule-conversion-error';
 import {
@@ -21,9 +21,9 @@ import {
     EMPTY,
     SLASH,
     UBO_RESPONSEHEADER_FN,
-} from '../../utils/constants';
-import { ADBLOCK_URL_SEPARATOR, ADBLOCK_URL_START } from '../../utils/regexp';
-import { SYNTAX_ADG } from '../../utils/syntax-flags';
+} from '../../shared/constants';
+import { ADBLOCK_URL_SEPARATOR, ADBLOCK_URL_START } from '../../shared/regexp';
+import { SYNTAX_ADG } from '../../vocabulary/syntax-flags';
 import { createNodeConversionResult, type NodeConversionResult } from '../base-interfaces/conversion-result';
 import { RuleConverterBase } from '../base-interfaces/rule-converter-base';
 

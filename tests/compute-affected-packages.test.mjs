@@ -231,7 +231,7 @@ test('a package README.md change selects only the package itself', () => {
 });
 
 test('Markdown next to the package sources selects only the package itself', () => {
-    const { affectedTargets, rootAffected } = classify(['packages/agtree/src/parser/README.md']);
+    const { affectedTargets, rootAffected } = classify(['packages/agtree/src/structural/README.md']);
 
     assert.deepEqual(affectedTargets, ['agtree']);
     assert.equal(rootAffected, false);

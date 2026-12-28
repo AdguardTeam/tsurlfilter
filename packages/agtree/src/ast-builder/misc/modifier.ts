@@ -24,7 +24,7 @@ import {
     MODIFIER_VALUE_KIND_SHIFT,
     NO_VALUE,
     NR_MODIFIER_RECORDS_OFFSET,
-} from '../../parser/network/constants';
+} from '../../structural/network/constants';
 
 import { ValueAstBuilder } from './value';
 

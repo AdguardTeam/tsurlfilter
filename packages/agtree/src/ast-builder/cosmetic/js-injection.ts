@@ -21,7 +21,8 @@ import type {
     Raw,
     Value,
 } from '../../nodes';
-import { domainRecordsOffsetFor } from '../../parser/context';
+import { type ParseOptions } from '../../options/parse-options';
+import { domainRecordsOffsetFor } from '../../structural/context';
 import {
     CR_BODY_END,
     CR_BODY_START,
@@ -34,11 +35,10 @@ import {
     CR_SEP_LEN_MASK,
     CR_SEP_LEN_SHIFT,
     CR_SEP_SOURCE_START,
-} from '../../parser/cosmetic/constants';
-import { SYNTAX_ADG } from '../../utils/syntax-flags';
+} from '../../structural/cosmetic/constants';
+import { SYNTAX_ADG } from '../../vocabulary/syntax-flags';
 import { DomainListAstBuilder } from '../misc/domain-list';
 import { ModifierListAstBuilder } from '../misc/modifier-list';
-import { type ParseOptions } from '../options';
 
 /**
  * JS injection cosmetic rule AST parser.

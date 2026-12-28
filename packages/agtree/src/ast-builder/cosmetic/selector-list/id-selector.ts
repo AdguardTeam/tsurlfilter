@@ -11,7 +11,7 @@ import {
     CHILD_FIELD_1,
     CHILD_FIELD_SOURCE_END,
     CHILD_FIELD_SOURCE_START,
-} from '../../../parser/css/selector-list/constants';
+} from '../../../structural/css/selector-list/constants';
 
 /**
  * Build an IdSelector AST node from a parsed child record.

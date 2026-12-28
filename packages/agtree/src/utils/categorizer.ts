@@ -1,9 +1,8 @@
 import { RuleCategory } from '../nodes';
-import { RuleClassifier } from '../parser/classifier';
-import { createParserContext, initParserContext, type ParserContext } from '../parser/context';
+import { findRuleEnd, findRuleStart } from '../shared/rule-range';
+import { RuleClassifier } from '../structural/classifier';
+import { createParserContext, initParserContext, type ParserContext } from '../structural/context';
 import { Tokenizer } from '../tokenizer/tokenizer';
-
-import { findRuleEnd, findRuleStart } from './rule-range';
 
 /**
  * Lookup table: maps internal {@link RuleKind} numeric values to the

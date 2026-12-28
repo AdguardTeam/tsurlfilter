@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ParseOptions } from '../../src/ast-builder/options';
 import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
+import type { ParseOptions } from '../../src/options/parse-options';
 import { ruleParserTestAccess } from '../../src/testing';
 import type { Tokenizer } from '../../src/tokenizer/tokenizer';
 import { allCases } from '../cases';

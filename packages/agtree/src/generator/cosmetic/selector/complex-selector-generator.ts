@@ -1,5 +1,5 @@
 import { type ComplexSelector } from '../../../nodes';
-import { EMPTY } from '../../../utils/constants';
+import { EMPTY } from '../../../shared/constants';
 import { BaseGenerator } from '../../base-generator';
 
 import { AttributeSelectorGenerator } from './attribute-selector-generator';

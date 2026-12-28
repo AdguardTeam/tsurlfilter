@@ -4,7 +4,7 @@ import {
     COMMA,
     EMPTY,
     OPEN_PARENTHESIS,
-} from '../../utils/constants';
+} from '../../shared/constants';
 import { BaseGenerator } from '../base-generator';
 import { ParameterListGenerator } from '../misc/parameter-list-generator';
 

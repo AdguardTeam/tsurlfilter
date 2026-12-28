@@ -1,8 +1,8 @@
 import type { ParserCapacity } from '../ast-builder/capacity';
 
 export { ruleParserTestAccess } from '../ast-builder/rule-parser';
-export { listParserTestAccess } from '../ast-utils/parsing';
-export { filterListScannerTestAccess } from '../filter-list/scanner';
+export { listParserTestAccess } from '../parser/fragments';
+export { filterListScannerTestAccess } from '../cursor/filter-list-scanner';
 
 /**
  * A numeric buffer accepted by the poisoning helper.

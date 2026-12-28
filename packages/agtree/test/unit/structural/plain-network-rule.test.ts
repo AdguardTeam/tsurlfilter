@@ -2,26 +2,26 @@ import { describe, expect, it } from 'vitest';
 
 import type { ParserCapacity } from '../../../src/ast-builder/capacity';
 import { RuleParserPipeline } from '../../../src/ast-builder/rule-parser';
-import { FilterListScanner } from '../../../src/filter-list/scanner';
+import { FilterListScanner } from '../../../src/cursor/filter-list-scanner';
 import { MAX_TOKEN_CAPACITY } from '../../../src/limits';
+import type { RuleParserOptions } from '../../../src/options/rule-parser-options';
+import { NetworkRuleDataReader } from '../../../src/parser/network/network-rule-data-reader';
 import {
     createParserContext,
     CTX_STATUS_OK,
     CTX_STATUS_OVERFLOW,
     type ParserContext,
-} from '../../../src/parser/context';
-import { isHostRuleCandidate } from '../../../src/parser/host-candidate';
+} from '../../../src/structural/context';
 import {
     NR_FLAGS_OFFSET,
     NR_MODIFIER_COUNT_OFFSET,
     NR_PATTERN_END_OFFSET,
     NR_PATTERN_START_OFFSET,
     NR_SEPARATOR_INDEX_OFFSET,
-} from '../../../src/parser/network/constants';
-import { NetworkRuleDataReader } from '../../../src/parser/network/network-rule-data-reader';
-import { PlainNetworkRuleFastPath } from '../../../src/parser/network/plain-network-rule';
-import type { RuleParserOptions } from '../../../src/parser/options';
-import { RuleKind, StructuralRuleParser } from '../../../src/parser/rule';
+} from '../../../src/structural/network/constants';
+import { isHostRuleCandidate } from '../../../src/structural/network/host-candidate';
+import { PlainNetworkRuleFastPath } from '../../../src/structural/network/plain-network-rule';
+import { RuleKind, StructuralRuleParser } from '../../../src/structural/rule';
 import { filterListScannerTestAccess, poison, ruleParserTestAccess } from '../../../src/testing';
 import { createTokenizedContext } from '../../helpers/tokenized-context';
 import { uniqueFixtureLines } from '../../state/fixtures';

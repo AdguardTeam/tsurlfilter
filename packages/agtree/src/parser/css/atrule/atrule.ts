@@ -18,13 +18,13 @@
  * bad-string line breaks, and unterminated strings.
  */
 
-import { cssStringLength } from '../../../css/tokenizer/css-token-mapping';
-import { consumeCssIdentRun, isCssWhitespace } from '../../../css/tokenizer/css-token-utils';
 import { AdblockSyntaxError } from '../../../errors/adblock-syntax-error';
+import type { ParserContext } from '../../../structural/context';
+import { tokenStart } from '../../../structural/context';
+import type { StructuralParser } from '../../../structural/types';
+import { cssStringLength } from '../../../tokenizer/css/css-token-mapping';
+import { consumeCssIdentRun, isCssWhitespace } from '../../../tokenizer/css/css-token-utils';
 import { TokenType } from '../../../tokenizer/token-types';
-import type { ParserContext } from '../../context';
-import { tokenStart } from '../../context';
-import type { StructuralParser } from '../../types';
 
 import {
     AT_BLOCK_END_TI,

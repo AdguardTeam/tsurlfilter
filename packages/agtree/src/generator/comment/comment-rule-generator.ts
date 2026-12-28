@@ -5,7 +5,7 @@ import { BaseGenerator } from '../base-generator';
 import { AgentCommentGenerator } from './agent-comment-generator';
 import { HintCommentGenerator } from './hint-comment-generator';
 import { MetadataCommentGenerator } from './metadata-comment-generator';
-import { PreProcessorCommentGenerator } from './pre-processor-comment-generator';
+import { PreProcessorCommentGenerator } from './preprocessor-comment-generator';
 import { SimpleCommentGenerator } from './simple-comment-generator';
 
 /**

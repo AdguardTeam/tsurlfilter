@@ -1,6 +1,6 @@
-import { type COMMA_DOMAIN_LIST_SEPARATOR, type PIPE_MODIFIER_SEPARATOR } from '../utils/constants';
-import { type QuoteType } from '../utils/quotes';
-import { type SyntaxFlags } from '../utils/syntax-flags';
+import { type COMMA_DOMAIN_LIST_SEPARATOR, type PIPE_MODIFIER_SEPARATOR } from '../shared/constants';
+import { type QuoteType } from '../shared/quotes';
+import { type SyntaxFlags } from '../vocabulary/syntax-flags';
 
 export const OperatorValue = {
     Not: '!',

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { regionEqualsCI } from '../../../src/parser/context';
+import { regionEqualsCI } from '../../../src/structural/context';
 
 describe('regionEqualsCI()', () => {
     test.each<[string, string, number, number, string, boolean]>([

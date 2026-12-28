@@ -4,7 +4,7 @@ import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
 import { CapacityOverflowError } from '../../src/errors/capacity-overflow-error';
 import { MAX_TOKEN_CAPACITY } from '../../src/limits';
 import { CosmeticRuleSeparator } from '../../src/nodes';
-import { EMPTY, SPACE } from '../../src/utils/constants';
+import { EMPTY, SPACE } from '../../src/shared/constants';
 import {
     type CosmeticRuleSeparatorFinderResult,
     CosmeticRuleSeparatorUtils,

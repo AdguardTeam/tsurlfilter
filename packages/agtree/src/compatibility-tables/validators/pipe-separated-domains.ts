@@ -2,13 +2,13 @@
  * @file Validator for pipe-separated domains.
  */
 
-import { parseDomainList } from '../../ast-utils/parsing';
 import { type DomainList } from '../../nodes';
-import { RegExpUtils } from '../../utils';
-import { ANY_TLD_SUFFIX, PIPE, WILDCARD } from '../../utils/constants';
-import { DomainUtils } from '../../utils/domain';
-import { getErrorMessage } from '../../utils/error';
-import { APP_ESCAPED_CHARACTERS, RegExpSyntax } from '../../utils/regexp-syntax';
+import { parseDomainList } from '../../parser/fragments';
+import { ANY_TLD_SUFFIX, PIPE, WILDCARD } from '../../shared/constants';
+import { DomainUtils } from '../../shared/domain';
+import { getErrorMessage } from '../../shared/error';
+import { RegExpUtils } from '../../shared/regexp';
+import { APP_ESCAPED_CHARACTERS, RegExpSyntax } from '../../shared/regexp-syntax';
 import {
     Platform,
     PlatformSpecific,

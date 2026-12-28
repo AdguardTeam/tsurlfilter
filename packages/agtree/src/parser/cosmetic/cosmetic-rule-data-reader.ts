@@ -4,8 +4,7 @@
  * Keeps ctx.data layout internal — consumers use semantic getters only.
  */
 
-import { domainRecordsOffset, type ParserContext, scriptletBodyDataOffset } from '../context';
-
+import { domainRecordsOffset, type ParserContext, scriptletBodyDataOffset } from '../../structural/context';
 import {
     CR_BODY_END,
     CR_BODY_START,
@@ -32,7 +31,7 @@ import {
     DOMAIN_FIELD_VALUE_START,
     DOMAIN_FLAG_EXCEPTION,
     DOMAIN_RECORD_STRIDE,
-} from './constants';
+} from '../../structural/cosmetic/constants';
 
 /**
  * A single domain item extracted from cosmetic structural data.

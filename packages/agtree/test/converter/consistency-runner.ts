@@ -5,8 +5,8 @@ import { Platform } from '../../src/compatibility-tables/platform';
 import { NotImplementedError } from '../../src/errors/not-implemented-error';
 import { RuleConversionError } from '../../src/errors/rule-conversion-error';
 import { type AnyRule, NetworkRuleType, RuleCategory } from '../../src/nodes';
-import { hasProduct, SYNTAX_ADG, SYNTAX_UBO } from '../../src/utils/syntax-flags';
 import { modifierValidator } from '../../src/validator';
+import { hasProduct, SYNTAX_ADG, SYNTAX_UBO } from '../../src/vocabulary/syntax-flags';
 
 import { ConversionTarget, type ConverterConsistencyAdapter } from './consistency-adapter';
 

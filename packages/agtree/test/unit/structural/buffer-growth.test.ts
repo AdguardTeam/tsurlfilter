@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { growInt32, growUint32, growUint8 } from '../../../src/buffer-growth';
+import { growInt32, growUint32, growUint8 } from '../../../src/shared/buffer-growth';
 
 describe('buffer resizing', () => {
     test('growUint8() keeps the prefix and fills the rest with zeros', () => {

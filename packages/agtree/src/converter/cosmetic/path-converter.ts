@@ -11,12 +11,12 @@ import {
     ListNodeType,
     NodeType,
 } from '../../nodes';
-import { clone } from '../../utils/clone';
-import { ADG_PATH_MODIFIER, COMMA } from '../../utils/constants';
-import { DomainPath } from '../../utils/domain-path';
-import { RegExpSyntax } from '../../utils/regexp-syntax';
-import { StringUtils } from '../../utils/string';
-import { SYNTAX_ADG } from '../../utils/syntax-flags';
+import { clone } from '../../shared/clone';
+import { ADG_PATH_MODIFIER, COMMA } from '../../shared/constants';
+import { DomainPath } from '../../shared/domain-path';
+import { RegExpSyntax } from '../../shared/regexp-syntax';
+import { StringUtils } from '../../shared/string';
+import { SYNTAX_ADG } from '../../vocabulary/syntax-flags';
 import { createNodeConversionResult, type NodeConversionResult } from '../base-interfaces/conversion-result';
 
 /**

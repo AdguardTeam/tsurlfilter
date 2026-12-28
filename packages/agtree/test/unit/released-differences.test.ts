@@ -9,7 +9,7 @@ import {
     type ScriptletInjectionRule,
     ValueKind,
 } from '../../src/nodes';
-import { SYNTAX_ABP, SYNTAX_ADG, SYNTAX_ALL } from '../../src/utils/syntax-flags';
+import { SYNTAX_ABP, SYNTAX_ADG, SYNTAX_ALL } from '../../src/vocabulary/syntax-flags';
 
 const parser = new RuleParserPipeline();
 

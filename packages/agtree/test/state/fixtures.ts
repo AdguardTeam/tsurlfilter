@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 
-import type { ParseOptions } from '../../src/ast-builder/options';
 import { type RuleParserPipeline } from '../../src/ast-builder/rule-parser';
-import { type FilterListPipeline } from '../../src/filter-list/pipeline';
+import type { ParseOptions } from '../../src/options/parse-options';
+import { type FilterListPipeline } from '../../src/parser/filter-list-parser';
 
 /**
  * Error fields exposed by current parser errors.

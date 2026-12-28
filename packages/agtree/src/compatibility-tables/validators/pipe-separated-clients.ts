@@ -2,7 +2,7 @@
  * @file Validator for pipe-separated clients of a DNS server.
  */
 
-import { DOUBLE_QUOTE, NEGATION_MARKER, SINGLE_QUOTE } from '../../utils/constants';
+import { DOUBLE_QUOTE, NEGATION_MARKER, SINGLE_QUOTE } from '../../shared/constants';
 
 import { ValueIssueId } from './messages';
 import { type ValidationContext, type Validator } from './types';

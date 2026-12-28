@@ -2,7 +2,6 @@
  * @file Converter of the uBO `:matches-media()` operator.
  */
 
-import { UboPseudoName } from '../../common/ubo-selector-common';
 import { RuleConversionError } from '../../errors/rule-conversion-error';
 import {
     CosmeticRuleType,
@@ -11,7 +10,8 @@ import {
     type Modifier,
     NodeType,
 } from '../../nodes';
-import { CLOSE_PARENTHESIS, EMPTY, OPEN_PARENTHESIS } from '../../utils/constants';
+import { CLOSE_PARENTHESIS, EMPTY, OPEN_PARENTHESIS } from '../../shared/constants';
+import { UboPseudoName } from '../../vocabulary/ubo-selector-common';
 
 /**
  * Style of a hidden element.

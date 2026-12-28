@@ -3,8 +3,8 @@
  */
 
 import { type AnyRule, type FilterList } from '../nodes';
-import { clone } from '../utils/clone';
-import { MultiValueMap } from '../utils/multi-value-map';
+import { clone } from '../shared/clone';
+import { MultiValueMap } from '../shared/multi-value-map';
 
 import { BaseConverter } from './base-interfaces/base-converter';
 import { type ConversionResult, createConversionResult } from './base-interfaces/conversion-result';

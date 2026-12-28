@@ -1,6 +1,6 @@
 import type { ParameterList } from '../../nodes';
-import { COMMA, EMPTY, SPACE } from '../../utils/constants';
-import { countBackslashesBefore, QuoteType, QuoteUtils } from '../../utils/quotes';
+import { COMMA, EMPTY, SPACE } from '../../shared/constants';
+import { countBackslashesBefore, QuoteType, QuoteUtils } from '../../shared/quotes';
 import { BaseGenerator } from '../base-generator';
 
 import { ParameterGenerator } from './parameter-generator';

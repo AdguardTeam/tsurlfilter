@@ -11,18 +11,18 @@ import {
     type ModifierList,
     RuleCategory,
 } from '../../nodes';
-import { COMMA } from '../../utils';
-import { clone } from '../../utils/clone';
-import { DomainPath } from '../../utils/domain-path';
-import { RegExpSyntax } from '../../utils/regexp-syntax';
-import { StringUtils } from '../../utils/string';
+import { clone } from '../../shared/clone';
+import { COMMA } from '../../shared/constants';
+import { DomainPath } from '../../shared/domain-path';
+import { RegExpSyntax } from '../../shared/regexp-syntax';
+import { StringUtils } from '../../shared/string';
 import {
     isUnknown,
     SYNTAX_ABP,
     SYNTAX_ADG,
     SYNTAX_UBO,
     type SyntaxFlags,
-} from '../../utils/syntax-flags';
+} from '../../vocabulary/syntax-flags';
 import {
     type ConversionResult,
     createNodeConversionResult,

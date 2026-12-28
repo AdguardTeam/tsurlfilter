@@ -6,10 +6,10 @@ import { ScriptletInjectionAstBuilder } from '../../../src/ast-builder/cosmetic/
 import { NetworkRuleAstBuilder } from '../../../src/ast-builder/network/network-rule';
 import { ProductCode } from '../../../src/compatibility-tables/platform';
 import { CosmeticRuleType, NetworkRuleType } from '../../../src/nodes';
-import { RuleClassifier } from '../../../src/parser/classifier';
-import { createParserContext, initParserContext } from '../../../src/parser/context';
-import { parseCommonCosmeticHeader } from '../../../src/parser/cosmetic/cosmetic-common';
-import { StructuralRuleParser } from '../../../src/parser/rule';
+import { RuleClassifier } from '../../../src/structural/classifier';
+import { createParserContext, initParserContext } from '../../../src/structural/context';
+import { parseCommonCosmeticHeader } from '../../../src/structural/cosmetic/cosmetic-common';
+import { StructuralRuleParser } from '../../../src/structural/rule';
 import { Tokenizer } from '../../../src/tokenizer/tokenizer';
 
 const tokenizer = new Tokenizer(1024);

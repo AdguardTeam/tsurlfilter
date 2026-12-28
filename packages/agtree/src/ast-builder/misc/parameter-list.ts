@@ -6,6 +6,8 @@
  */
 
 import { NodeType, type Parameter, type ParameterList } from '../../nodes';
+import { COMMA } from '../../shared/constants';
+import { QuoteType, QuoteUtils } from '../../shared/quotes';
 import {
     PL_COUNT,
     PL_FLAG_TRANSFORM,
@@ -16,9 +18,7 @@ import {
     PL_PARAM_FLAGS,
     PL_PARAM_START,
     PL_STRIDE,
-} from '../../parser/misc/parameter-list';
-import { COMMA } from '../../utils/constants';
-import { QuoteType, QuoteUtils } from '../../utils/quotes';
+} from '../../structural/misc/parameter-list';
 
 /**
  * AST builder for parameter list nodes.

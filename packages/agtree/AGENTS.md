@@ -37,20 +37,29 @@ packages/agtree/
 ├── contract/                   # Declarations of the 6.0.0 API, not implemented or exported yet
 ├── src/
 │   ├── index.ts                # Main public API barrel
+│   ├── limits.ts               # Hard limits of the parser buffers
 │   ├── version.ts              # Package version constant
-│   ├── ast/                    # Schema of the 6.0.0 AST, not built or exported yet
+│   ├── ast/                    # Schema of the 6.0.0 AST (not built yet), predicates and logical expressions
+│   ├── ast-builder/            # Creates AST nodes from the offsets of the structural parser
 │   ├── ast-utils/              # AST manipulation utilities
-│   ├── common/                 # Shared constants and types
+│   ├── compat/                 # Parser API of version 4
 │   ├── compatibility-tables/   # Adblock syntax compatibility data
 │   ├── converter/              # Rule converter (between syntaxes)
+│   ├── cursor/                 # Scanner of filter lists without an AST
 │   ├── errors/                 # Error types
+│   ├── filter-list/            # Barrel of the filter list scanner and parser
 │   ├── generator/              # AST-to-string code generator
 │   ├── nodes/                  # AST node type definitions
-│   ├── parser/                 # Filter rule parser
+│   ├── options/                # Parse options
+│   ├── parser/                 # Filter list parser, parsers of rule fragments, public parser barrel
+│   ├── shared/                 # Helpers without knowledge of filter rules
+│   ├── structural/             # Structural parsers, which write offsets
 │   ├── tokenizer/              # Tokenizer utilities
 │   ├── testing/                # Test-only access, excluded from builds
-│   ├── utils/                  # General utility functions
-│   └── validator/              # Rule validator
+│   ├── utils/                  # Public utility barrel (`index.ts`, not for imports in `src/`) and helpers
+│   ├── validator/              # Rule validator
+│   ├── vocabulary/             # Names and markers of the syntaxes
+│   └── walker/                 # AST traversal
 ├── test/                       # Cases, compliance, goldens, unit, API and e2e tests
 ├── scripts/                    # Build scripts (transform-dts, compatibility-tables-wiki, etc.)
 ├── typings/                    # Custom type declarations

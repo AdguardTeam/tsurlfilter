@@ -1,5 +1,5 @@
 import type { Modifier } from '../../nodes';
-import { EMPTY, MODIFIER_ASSIGN_OPERATOR, NEGATION_MARKER } from '../../utils/constants';
+import { EMPTY, MODIFIER_ASSIGN_OPERATOR, NEGATION_MARKER } from '../../shared/constants';
 import { BaseGenerator } from '../base-generator';
 
 /**

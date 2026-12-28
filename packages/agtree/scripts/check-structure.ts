@@ -7,6 +7,10 @@ import ts from 'typescript';
 import { KnownIssue, KnownIssues } from '../test/known-issues';
 
 import {
+    BASELINE_FILE,
+    BASELINE_FORMAT,
+    type BaselineComparison,
+    type BaselineEntry,
     ENTRY_FORBIDDEN,
     ENTRY_ONLY_FILES,
     isGeneratedVocabularyPath,
@@ -14,11 +18,15 @@ import {
     LAYERS,
     MODULE_LEVEL_CONSTRUCTORS,
     ONE_SHOT_FILE,
+    PATH_MAP_FILE,
+    PATH_MAP_FORMAT,
+    PathMapAction,
+    type PathMapEntry,
+    type PathMapping,
+    type Violation,
 } from './structure-config';
 
 const PKG = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
-const PATH_MAP_FILE = path.join(PKG, 'scripts/structure-path-map.json');
-const BASELINE_FILE = path.join(PKG, 'scripts/structure-baseline.json');
 const PUBLIC_ENTRIES = [
     'src/index.ts',
     'src/parser/index.ts',
@@ -29,13 +37,13 @@ const PUBLIC_ENTRIES = [
     'src/compat/index.ts',
 ];
 const RULES = ['L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'L7'];
-const ACTIONS = new Set(['add', 'keep', 'rename', 'move', 'merge', 'split', 'replace', 'remove']);
+const ACTIONS: ReadonlySet<string> = new Set(Object.values(PathMapAction));
 
 /**
  * Actions of files that no entry has to reach: `add` is a new file that a later change will use, and `remove` is a
  * file that a later change will delete.
  */
-const UNREACHED_ACTIONS = new Set(['add', 'remove']);
+const UNREACHED_ACTIONS: ReadonlySet<PathMapAction> = new Set([PathMapAction.Add, PathMapAction.Remove]);
 
 /**
  * Source text keyed by package-relative path.
@@ -46,26 +54,6 @@ type SourceFiles = Map<string, string>;
  * Import targets keyed by the importing file or directory.
  */
 type ImportGraph = Map<string, string[]>;
-
-/**
- * Planned location of a source file.
- */
-interface PathMapping {
-    /**
-     * Target path, or null when the file will be removed.
-     */
-    target: string | null;
-
-    /**
-     * Planned action.
-     */
-    action: string;
-
-    /**
-     * Issue that covers the action.
-     */
-    issue: KnownIssue;
-}
 
 /**
  * Planned locations keyed by current path.
@@ -125,56 +113,6 @@ interface ModuleFacts {
      * Module-level constructor calls.
      */
     moduleLevelNews: ModuleConstruction[];
-}
-
-/**
- * One structure rule violation.
- */
-interface Violation {
-    /**
-     * Rule name.
-     */
-    rule: string;
-
-    /**
-     * File or directory that breaks the rule.
-     */
-    file: string;
-
-    /**
-     * What breaks the rule.
-     */
-    detail: string;
-
-    /**
-     * Issue behind a known violation.
-     */
-    issue?: KnownIssue;
-}
-
-/**
- * Known violation stored in the baseline.
- */
-type BaselineEntry = Violation & Required<Pick<Violation, 'issue'>>;
-
-/**
- * Violations compared with the baseline.
- */
-interface BaselineComparison {
-    /**
-     * Violations listed in the baseline.
-     */
-    known: Violation[];
-
-    /**
-     * Violations missing from the baseline.
-     */
-    novel: Violation[];
-
-    /**
-     * Baseline entries without a violation.
-     */
-    stale: BaselineEntry[];
 }
 
 /**
@@ -287,9 +225,9 @@ function readSourceDirectory(directory: string): SourceFiles {
 function readPathMap(file: string): PathMap {
     const data = JSON.parse(fs.readFileSync(file, 'utf8')) as {
         format: string;
-        entries: (PathMapping & { current: string })[];
+        entries: PathMapEntry[];
     };
-    if (data.format !== 'agtree-structure-path-map/1' || !Array.isArray(data.entries)) {
+    if (data.format !== PATH_MAP_FORMAT || !Array.isArray(data.entries)) {
         throw new Error('Invalid structure path-map format');
     }
     const mapping: PathMap = new Map();
@@ -724,7 +662,7 @@ function readBaseline(file: string): BaselineEntry[] {
         return [];
     }
     const data = JSON.parse(fs.readFileSync(file, 'utf8')) as { format: string; entries: BaselineEntry[] };
-    if (data.format !== 'agtree-structure-baseline/1' || !Array.isArray(data.entries)) {
+    if (data.format !== BASELINE_FORMAT || !Array.isArray(data.entries)) {
         throw new Error('Invalid structure baseline format');
     }
     const seen = new Set<string>();
@@ -755,7 +693,7 @@ function readBaseline(file: string): BaselineEntry[] {
 function compareBaseline(violations: Violation[], baseline: BaselineEntry[]): BaselineComparison {
     const baselineByKey = new Map(baseline.map((entry) => [violationKey(entry), entry]));
     const currentKeys = new Set(violations.map(violationKey));
-    const known: Violation[] = [];
+    const known: BaselineEntry[] = [];
     const novel: Violation[] = [];
     for (const violation of violations) {
         const key = violationKey(violation);
@@ -880,7 +818,7 @@ function scanOrphans(files: SourceFiles, references: SourceFiles, pathMap: PathM
 function selfTestMap(targets: Record<string, string | null>): PathMap {
     return new Map(Object.entries(targets).map(([current, target]) => [current, {
         target,
-        action: target === null ? 'remove' : 'keep',
+        action: target === null ? PathMapAction.Remove : PathMapAction.Keep,
         issue: KnownIssue.V6Architecture,
     }]));
 }
@@ -1022,7 +960,7 @@ function runSelfTest(): SelfTestResult {
     });
     orphanMap.set('src/shared/added.ts', {
         target: 'src/shared/added.ts',
-        action: 'add',
+        action: PathMapAction.Add,
         issue: KnownIssue.V6Architecture,
     });
     const orphanReport = scanOrphans(
@@ -1055,7 +993,7 @@ if (args.includes('--self-test')) {
     }
 } else {
     const files = readSourceDirectory('src');
-    const pathMap = readPathMap(PATH_MAP_FILE);
+    const pathMap = readPathMap(path.join(PKG, PATH_MAP_FILE));
     for (const file of pathMap.keys()) {
         if (!files.has(file)) {
             throw new Error(`Stale structure path-map entry: ${file}`);
@@ -1087,7 +1025,7 @@ if (args.includes('--self-test')) {
         }
     } else {
         const violations = analyze(files, pathMap);
-        const baseline = readBaseline(BASELINE_FILE);
+        const baseline = readBaseline(path.join(PKG, BASELINE_FILE));
         const comparison = compareBaseline(violations, baseline);
         if (args.includes('--json')) {
             console.log(JSON.stringify({

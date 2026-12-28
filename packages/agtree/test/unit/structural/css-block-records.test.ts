@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'vitest';
 
 import { AdblockSyntaxError } from '../../../src/errors/adblock-syntax-error';
-import { CTX_STATUS_OK, CTX_STATUS_OVERFLOW } from '../../../src/parser/context';
 import { CssAtRuleParser } from '../../../src/parser/css/atrule';
 import { AT_NO_VALUE } from '../../../src/parser/css/atrule/constants';
-import { DeclarationListParser } from '../../../src/parser/css/declaration-list';
 import { CssRuleParser } from '../../../src/parser/css/rule';
+import { CTX_STATUS_OK, CTX_STATUS_OVERFLOW } from '../../../src/structural/context';
+import { DeclarationListParser } from '../../../src/structural/css/declaration-list';
 import { createTokenizedContext } from '../../helpers/tokenized-context';
 
 describe('declaration list records', () => {

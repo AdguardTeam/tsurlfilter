@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { modifiersCompatibilityTable, Platform, scriptletsCompatibilityTable } from '../../src/compatibility-tables';
-import { AdblockProduct } from '../../src/utils/adblockers';
+import { AdblockProduct } from '../../src/vocabulary/dialects';
 
 const baseThirdPartyData = {
     name: 'third-party',

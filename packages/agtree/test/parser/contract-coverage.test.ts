@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-const PARSER_ROOT = new URL('../../src/parser/', import.meta.url).pathname;
+const PARSER_ROOTS = ['structural', 'parser'].map((name) => new URL(`../../src/${name}/`, import.meta.url).pathname);
 
 /**
  * Recursively collect all `.ts` files under a directory.
@@ -30,7 +30,7 @@ describe('parser contract coverage', () => {
         const offenders: string[] = [];
         const classRe = /^export\s+class\s+(\w*Parser)\b([^{]*)\{/gm;
 
-        for (const file of walk(PARSER_ROOT)) {
+        for (const file of PARSER_ROOTS.flatMap((root) => walk(root))) {
             const src = readFileSync(file, 'utf8');
             let m: RegExpExecArray | null;
             classRe.lastIndex = 0;

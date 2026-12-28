@@ -4,7 +4,6 @@
  */
 import { describe, expect, test } from 'vitest';
 
-import { parseModifier } from '../../src/ast-utils/parsing';
 import { Platform, PlatformExpressionEvaluator } from '../../src/compatibility-tables';
 import { ModifierChecks } from '../../src/compatibility-tables/modifier-checks';
 import { modifiersCompatibilityTable } from '../../src/compatibility-tables/modifiers';
@@ -12,6 +11,7 @@ import { PlatformSpecific, PlatformType, ProductCode } from '../../src/compatibi
 import { SpecificPlatform } from '../../src/compatibility-tables/platform-compat';
 import { validate } from '../../src/compatibility-tables/validators';
 import { ValidationContext } from '../../src/compatibility-tables/validators/validation-context';
+import { parseModifier } from '../../src/parser/fragments';
 import { modifierValidator } from '../../src/validator';
 import { VALIDATION_ERROR_PREFIX } from '../../src/validator/constants';
 

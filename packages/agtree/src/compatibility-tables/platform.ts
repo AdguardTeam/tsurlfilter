@@ -3,7 +3,7 @@
  * Replaces bitwise platform enums with a clean, hierarchical structure.
  */
 
-import { AdblockProduct } from '../utils/adblockers';
+import { AdblockProduct } from '../vocabulary/dialects';
 
 /**
  * Product identifiers (short codes).

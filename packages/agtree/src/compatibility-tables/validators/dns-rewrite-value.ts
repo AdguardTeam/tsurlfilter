@@ -10,7 +10,7 @@ import {
     EQUALS,
     SEMICOLON,
     SPACE,
-} from '../../utils/constants';
+} from '../../shared/constants';
 import { Platform } from '../platform';
 
 import { DnsChecks } from './dns-checks';

@@ -28,7 +28,7 @@ import {
     LE_SRC_END,
     LE_SRC_START,
     LE_STRIDE,
-} from '../../parser/misc/logical-expression';
+} from '../../structural/misc/logical-expression';
 
 /**
  * Converts the flat parser buffer into `AnyExpressionNode` AST objects.

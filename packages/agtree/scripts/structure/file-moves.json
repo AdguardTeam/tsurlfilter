@@ -1,0 +1,237 @@
+{
+    "format": "agtree-file-moves/1",
+    "moves": [
+        {
+            "from": "src/common/abp-snippet-injection-body-common.ts",
+            "to": "src/vocabulary/abp-snippet-injection-body-common.ts"
+        },
+        {
+            "from": "src/common/agent-common.ts",
+            "to": "src/ast-builder/comment/agent-common.ts"
+        },
+        {
+            "from": "src/common/ubo-selector-common.ts",
+            "to": "src/vocabulary/ubo-selector-common.ts"
+        },
+        {
+            "from": "src/converter/data/css.ts",
+            "to": "src/vocabulary/css-pseudo-classes.ts"
+        },
+        {
+            "from": "src/generator/comment/pre-processor-comment-generator.ts",
+            "to": "src/generator/comment/preprocessor-comment-generator.ts"
+        },
+        {
+            "from": "src/generator/filterlist-generator.ts",
+            "to": "src/generator/filter-list-generator.ts"
+        },
+        {
+            "from": "src/parser/README.md",
+            "to": "src/structural/README.md"
+        },
+        {
+            "from": "src/parser/agent-comment-classifier.ts",
+            "to": "src/structural/comment/agent-comment-classifier.ts"
+        },
+        {
+            "from": "src/parser/options.ts",
+            "to": "src/options/rule-parser-options.ts"
+        },
+        {
+            "from": "src/utils/clone.ts",
+            "to": "src/shared/clone.ts"
+        },
+        {
+            "from": "src/utils/constants.ts",
+            "to": "src/shared/constants.ts"
+        },
+        {
+            "from": "src/utils/css.ts",
+            "to": "src/vocabulary/css.ts"
+        },
+        {
+            "from": "src/utils/raw-argument-pseudo-classes.ts",
+            "to": "src/vocabulary/raw-argument-pseudo-classes.ts"
+        },
+        {
+            "from": "src/utils/special-pseudo-classes.ts",
+            "to": "src/vocabulary/special-pseudo-classes.ts"
+        },
+        {
+            "from": "src/utils/syntax-flags.ts",
+            "to": "src/vocabulary/syntax-flags.ts"
+        },
+        {
+            "from": "test/css/tokenizer/css-at-keyword.test.ts",
+            "to": "test/unit/tokenizer/css/css-at-keyword.test.ts"
+        },
+        {
+            "from": "test/css/tokenizer/css-cdo-cdc.test.ts",
+            "to": "test/unit/tokenizer/css/css-cdo-cdc.test.ts"
+        },
+        {
+            "from": "test/css/tokenizer/css-comment.test.ts",
+            "to": "test/unit/tokenizer/css/css-comment.test.ts"
+        },
+        {
+            "from": "test/css/tokenizer/css-delim.test.ts",
+            "to": "test/unit/tokenizer/css/css-delim.test.ts"
+        },
+        {
+            "from": "test/css/tokenizer/css-dimension.test.ts",
+            "to": "test/unit/tokenizer/css/css-dimension.test.ts"
+        },
+        {
+            "from": "test/css/tokenizer/css-escape.test.ts",
+            "to": "test/unit/tokenizer/css/css-escape.test.ts"
+        },
+        {
+            "from": "test/css/tokenizer/css-function.test.ts",
+            "to": "test/unit/tokenizer/css/css-function.test.ts"
+        },
+        {
+            "from": "test/css/tokenizer/css-hash.test.ts",
+            "to": "test/unit/tokenizer/css/css-hash.test.ts"
+        },
+        {
+            "from": "test/css/tokenizer/css-ident.test.ts",
+            "to": "test/unit/tokenizer/css/css-ident.test.ts"
+        },
+        {
+            "from": "test/css/tokenizer/css-number.test.ts",
+            "to": "test/unit/tokenizer/css/css-number.test.ts"
+        },
+        {
+            "from": "test/css/tokenizer/css-percentage.test.ts",
+            "to": "test/unit/tokenizer/css/css-percentage.test.ts"
+        },
+        {
+            "from": "test/css/tokenizer/css-string.test.ts",
+            "to": "test/unit/tokenizer/css/css-string.test.ts"
+        },
+        {
+            "from": "test/css/tokenizer/css-token-utils.test.ts",
+            "to": "test/unit/tokenizer/css/css-token-utils.test.ts"
+        },
+        {
+            "from": "test/css/tokenizer/css-trivial-tokens.test.ts",
+            "to": "test/unit/tokenizer/css/css-trivial-tokens.test.ts"
+        },
+        {
+            "from": "test/css/tokenizer/css-whitespace.test.ts",
+            "to": "test/unit/tokenizer/css/css-whitespace.test.ts"
+        },
+        {
+            "from": "test/css/tokenizer/helpers/test-utils.ts",
+            "to": "test/unit/tokenizer/css/helpers/test-utils.ts"
+        },
+        {
+            "from": "test/tokenizer/css-comment.test.ts",
+            "to": "test/unit/tokenizer/css-comment.test.ts"
+        },
+        {
+            "from": "test/tokenizer/token-types.test.ts",
+            "to": "test/unit/tokenizer/token-types.test.ts"
+        },
+        {
+            "from": "test/utils/adblockers.test.ts",
+            "to": "test/unit/vocabulary/adblockers.test.ts"
+        },
+        {
+            "from": "test/utils/bit-count.test.ts",
+            "to": "test/unit/shared/bit-count.test.ts"
+        },
+        {
+            "from": "test/utils/css-text.test.ts",
+            "to": "test/unit/shared/css-text.test.ts"
+        },
+        {
+            "from": "test/utils/css.test.ts",
+            "to": "test/unit/vocabulary/css.test.ts"
+        },
+        {
+            "from": "test/utils/deep-freeze.test.ts",
+            "to": "test/unit/shared/deep-freeze.test.ts"
+        },
+        {
+            "from": "test/utils/domain-path.test.ts",
+            "to": "test/unit/shared/domain-path.test.ts"
+        },
+        {
+            "from": "test/utils/domain.test.ts",
+            "to": "test/unit/shared/domain.test.ts"
+        },
+        {
+            "from": "test/utils/raw-argument-pseudo-classes.test.ts",
+            "to": "test/unit/vocabulary/raw-argument-pseudo-classes.test.ts"
+        },
+        {
+            "from": "test/utils/hostname.test.ts",
+            "to": "test/unit/shared/hostname.test.ts"
+        },
+        {
+            "from": "test/utils/lines.test.ts",
+            "to": "test/unit/shared/lines.test.ts"
+        },
+        {
+            "from": "test/utils/logical-expression.test.ts",
+            "to": "test/unit/ast/logical-expression.test.ts"
+        },
+        {
+            "from": "test/utils/position-provider.test.ts",
+            "to": "test/unit/shared/position-provider.test.ts"
+        },
+        {
+            "from": "test/utils/quotes.test.ts",
+            "to": "test/unit/shared/quotes.test.ts"
+        },
+        {
+            "from": "test/utils/regex-pattern.test.ts",
+            "to": "test/unit/shared/regex-pattern.test.ts"
+        },
+        {
+            "from": "test/utils/regex-value-regions.test.ts",
+            "to": "test/unit/structural/regex-value-regions.test.ts"
+        },
+        {
+            "from": "test/utils/regexp-syntax.test.ts",
+            "to": "test/unit/shared/regexp-syntax.test.ts"
+        },
+        {
+            "from": "test/utils/regexp.test.ts",
+            "to": "test/unit/shared/regexp.test.ts"
+        },
+        {
+            "from": "test/utils/special-pseudo-classes.test.ts",
+            "to": "test/unit/vocabulary/special-pseudo-classes.test.ts"
+        },
+        {
+            "from": "test/utils/string.test.ts",
+            "to": "test/unit/shared/string.test.ts"
+        }
+    ],
+    "later": [
+        "src/compatibility-tables/validators/",
+        "src/validator/constants.ts"
+    ],
+    "renamedEdges": [
+        {
+            "rule": "L4",
+            "file": "compatibility-tables",
+            "detail": "directory cycle edge: compatibility-tables -> parser",
+            "issue": "v6-architecture"
+        },
+        {
+            "rule": "L4",
+            "file": "parser",
+            "detail": "directory cycle edge: parser -> ast-builder",
+            "issue": "v6-architecture"
+        },
+        {
+            "rule": "L4",
+            "file": "parser",
+            "detail": "directory cycle edge: parser -> compatibility-tables",
+            "issue": "v6-architecture"
+        }
+    ]
+}

@@ -25,7 +25,8 @@ import type {
     SelectorList,
     Value,
 } from '../../nodes';
-import { domainRecordsOffsetFor } from '../../parser/context';
+import type { ParseOptions } from '../../options/parse-options';
+import { domainRecordsOffsetFor } from '../../structural/context';
 import {
     CR_BODY_END,
     CR_BODY_START,
@@ -47,12 +48,11 @@ import {
     HF_FN_NAME_END,
     HF_FN_NAME_START,
     slDataOffset,
-} from '../../parser/cosmetic/constants';
-import { DEFAULT_MAX_COMPLEX } from '../../parser/css/selector-list/constants';
-import { SYNTAX_ADG, SYNTAX_UBO } from '../../utils/syntax-flags';
+} from '../../structural/cosmetic/constants';
+import { DEFAULT_MAX_COMPLEX } from '../../structural/css/selector-list/constants';
+import { SYNTAX_ADG, SYNTAX_UBO } from '../../vocabulary/syntax-flags';
 import { DomainListAstBuilder } from '../misc/domain-list';
 import { ModifierListAstBuilder } from '../misc/modifier-list';
-import type { ParseOptions } from '../options';
 
 import { SelectorListAstBuilder } from './selector-list/selector-list';
 

@@ -2,7 +2,7 @@ import * as z from 'zod';
 
 import { RoundTripMode } from '../../scripts/doc-example-types';
 import { CosmeticRuleType, NetworkRuleType, RuleCategory } from '../../src/nodes';
-import { AdblockSyntax } from '../../src/utils/adblockers';
+import { AdblockSyntax } from '../../src/vocabulary/dialects';
 import { type JiraKey, KnownIssue } from '../known-issues';
 
 const JIRA_KEY_PATTERN = /^[A-Z][A-Z0-9]*-\d+$/;

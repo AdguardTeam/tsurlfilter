@@ -2,13 +2,13 @@ import { describe, expect, test } from 'vitest';
 
 import { RuleParserPipeline } from '../../../src/ast-builder/rule-parser';
 import * as parserApi from '../../../src/parser';
-import { RuleKind } from '../../../src/parser/classifier';
-import { CTX_STATUS_OK } from '../../../src/parser/context';
 import {
     CosmeticRuleDataReader,
     CosmeticRuleSeparatorKind,
 } from '../../../src/parser/cosmetic/cosmetic-rule-data-reader';
 import { NetworkRuleDataReader } from '../../../src/parser/network/network-rule-data-reader';
+import { RuleKind } from '../../../src/structural/classifier';
+import { CTX_STATUS_OK } from '../../../src/structural/context';
 
 const pipeline = new RuleParserPipeline();
 

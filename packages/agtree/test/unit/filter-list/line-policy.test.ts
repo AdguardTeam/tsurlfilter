@@ -3,12 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { RuleParserPipeline } from '../../../src/ast-builder/rule-parser';
 import { FilterListConverter } from '../../../src/converter/filter-list';
 import { RawFilterListConverter } from '../../../src/converter/raw-filter-list';
-import { FilterListPipeline } from '../../../src/filter-list/pipeline';
-import { FilterListScanner } from '../../../src/filter-list/scanner';
-import { FilterListGenerator } from '../../../src/generator/filterlist-generator';
+import { FilterListScanner } from '../../../src/cursor/filter-list-scanner';
+import { FilterListGenerator } from '../../../src/generator/filter-list-generator';
+import { FilterListPipeline } from '../../../src/parser/filter-list-parser';
+import { skipLineBreak } from '../../../src/shared/lines/skip-line-break';
+import { PositionProvider } from '../../../src/shared/position-provider';
 import { cloneFilterList } from '../../../src/utils/clone-nodes';
-import { skipLineBreak } from '../../../src/utils/lines/skip-line-break';
-import { PositionProvider } from '../../../src/utils/position-provider';
 import { linesOf } from '../../helpers/lines';
 
 /**

@@ -9,11 +9,11 @@ import { describe, expect, it } from 'vitest';
 
 import type { ParserCapacity } from '../../../src/ast-builder/capacity';
 import { RuleParserPipeline } from '../../../src/ast-builder/rule-parser';
+import { FilterListScanner } from '../../../src/cursor/filter-list-scanner';
 import { AdblockSyntaxError } from '../../../src/errors/adblock-syntax-error';
-import { FilterListPipeline } from '../../../src/filter-list/pipeline';
-import { FilterListScanner } from '../../../src/filter-list/scanner';
 import { MAX_TOKEN_CAPACITY } from '../../../src/limits';
-import { findRuleEnd, findRuleStart, isBlankLine } from '../../../src/utils/rule-range';
+import { FilterListPipeline } from '../../../src/parser/filter-list-parser';
+import { findRuleEnd, findRuleStart, isBlankLine } from '../../../src/shared/rule-range';
 
 const lineTypes = (list: string): string[] => (
     new FilterListPipeline().parse(list).children.map((child) => child.type)

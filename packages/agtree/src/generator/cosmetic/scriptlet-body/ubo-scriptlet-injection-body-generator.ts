@@ -1,5 +1,5 @@
 import type { ScriptletInjectionRuleBody } from '../../../nodes';
-import { UBO_SCRIPTLET_MASK } from '../../../utils/constants';
+import { UBO_SCRIPTLET_MASK } from '../../../shared/constants';
 import { BaseGenerator } from '../../base-generator';
 
 import { MULTIPLE_CALLS_ERROR, ScriptletCallGenerator } from './scriptlet-call-generator';

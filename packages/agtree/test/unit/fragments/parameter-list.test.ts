@@ -2,8 +2,8 @@ import { describe, expect, test } from 'vitest';
 
 import { AdblockSyntaxError } from '../../../src/errors/adblock-syntax-error';
 import { NodeType, type ParameterList } from '../../../src/nodes';
-import { PL_MAX_PARAMS } from '../../../src/parser/misc/parameter-list';
-import { QuoteType } from '../../../src/utils/quotes';
+import { QuoteType } from '../../../src/shared/quotes';
+import { PL_MAX_PARAMS } from '../../../src/structural/misc/parameter-list';
 import { ParameterComponentDialect, parseParameterComponent } from '../../helpers/parse';
 
 /**

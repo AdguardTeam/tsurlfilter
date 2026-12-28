@@ -26,8 +26,8 @@
  *       declaration list parser region
  */
 
-import { DL_MIN_DATA_SLOTS } from '../declaration-list/constants';
-import { SL_MIN_DATA_SLOTS } from '../selector-list/constants';
+import { DL_MIN_DATA_SLOTS } from '../../../structural/css/declaration-list/constants';
+import { SL_MIN_DATA_SLOTS } from '../../../structural/css/selector-list/constants';
 
 // Header slot offsets
 export const CR_SL_SOURCE_START = 0;

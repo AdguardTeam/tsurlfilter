@@ -1,7 +1,7 @@
 import { expect } from 'vitest';
 
 import { RuleParserPipeline } from '../../../src/ast-builder/rule-parser';
-import { FilterListPipeline } from '../../../src/filter-list/pipeline';
+import { FilterListPipeline } from '../../../src/parser/filter-list-parser';
 import { COMPLEXITY_SHAPES } from '../../complexity/shapes';
 import { growthExponents } from '../../setup/measure-operations';
 import { reportPerformance } from '../baseline';

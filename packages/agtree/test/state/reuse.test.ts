@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
 import { RuleParser } from '../../src/compat/rule-parser';
 import { RawRuleConverter } from '../../src/converter/raw-rule';
-import { FilterListPipeline } from '../../src/filter-list/pipeline';
-import { FilterListScanner } from '../../src/filter-list/scanner';
-import { RuleKind } from '../../src/parser/rule';
+import { FilterListScanner } from '../../src/cursor/filter-list-scanner';
+import { FilterListPipeline } from '../../src/parser/filter-list-parser';
+import { RuleKind } from '../../src/structural/rule';
 import { poison, ruleParserTestAccess } from '../../src/testing';
 import { TokenType } from '../../src/tokenizer/token-types';
 

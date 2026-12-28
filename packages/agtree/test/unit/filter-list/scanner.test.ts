@@ -2,10 +2,10 @@ import { describe, expect, test } from 'vitest';
 
 import type { ParserCapacity } from '../../../src/ast-builder/capacity';
 import { RuleParserPipeline } from '../../../src/ast-builder/rule-parser';
+import { FilterListScanner } from '../../../src/cursor/filter-list-scanner';
 import { CapacityOverflowError } from '../../../src/errors/capacity-overflow-error';
-import { FilterListScanner } from '../../../src/filter-list/scanner';
 import { MAX_TOKEN_CAPACITY } from '../../../src/limits';
-import { RuleKind } from '../../../src/parser/rule';
+import { RuleKind } from '../../../src/structural/rule';
 
 /**
  * Scanner callbacks that the tests record.

@@ -1,6 +1,5 @@
 import { pathToFileURL } from 'node:url';
 
-import type { ParseOptions } from '../../src/ast-builder/options';
 import {
     type AnyCosmeticRule,
     type AnyRule,
@@ -12,7 +11,8 @@ import {
     type ScriptletInjectionRule,
     ValueKind,
 } from '../../src/nodes';
-import { SYNTAX_ABP, SYNTAX_ADG, SYNTAX_UBO } from '../../src/utils/syntax-flags';
+import type { ParseOptions } from '../../src/options/parse-options';
+import { SYNTAX_ABP, SYNTAX_ADG, SYNTAX_UBO } from '../../src/vocabulary/syntax-flags';
 
 import { BenchmarkFamily, ConsensusClassifier, type FamilyClassification } from './families';
 

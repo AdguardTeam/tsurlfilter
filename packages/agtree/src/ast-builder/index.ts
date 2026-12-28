@@ -8,7 +8,7 @@ export { ModifierAstBuilder } from './misc/modifier';
 export { ModifierListAstBuilder } from './misc/modifier-list';
 export { DomainListAstBuilder } from './misc/domain-list';
 export { NetworkRuleAstBuilder } from './network/network-rule';
-export type { ParseOptions } from './options';
+export type { ParseOptions } from '../options/parse-options';
 export {
     ElementHidingAstBuilder,
     type ElementHidingParseOptions,

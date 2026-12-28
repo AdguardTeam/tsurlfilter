@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import type { ParserCapacity } from '../../src/ast-builder/capacity';
-import type { ParseOptions } from '../../src/ast-builder/options';
 import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
 import { AdblockSyntaxError } from '../../src/errors/adblock-syntax-error';
+import type { ParseOptions } from '../../src/options/parse-options';
 import { capacityOverrides } from '../../src/testing';
 
 import { parseOutcome, uniqueFixtureLines } from './fixtures';

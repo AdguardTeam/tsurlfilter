@@ -3,8 +3,8 @@
  */
 
 import { CosmeticRuleSeparator, type ElementHidingRule } from '../../nodes';
-import { clone } from '../../utils/clone';
-import { isUnknown, SYNTAX_ADG, SYNTAX_UBO } from '../../utils/syntax-flags';
+import { clone } from '../../shared/clone';
+import { isUnknown, SYNTAX_ADG, SYNTAX_UBO } from '../../vocabulary/syntax-flags';
 import { createNodeConversionResult, type NodeConversionResult } from '../base-interfaces/conversion-result';
 import { RuleConverterBase } from '../base-interfaces/rule-converter-base';
 import { CssSelectorConverter } from '../css';

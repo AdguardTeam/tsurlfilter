@@ -4,8 +4,7 @@
  * Keeps ctx.data layout internal — consumers use semantic getters only.
  */
 
-import type { ParserContext } from '../context';
-
+import type { ParserContext } from '../../structural/context';
 import {
     MODIFIER_FIELD_FLAGS,
     MODIFIER_FIELD_NAME_END,
@@ -21,7 +20,7 @@ import {
     NR_MODIFIER_RECORDS_OFFSET,
     NR_PATTERN_END_OFFSET,
     NR_PATTERN_START_OFFSET,
-} from './constants';
+} from '../../structural/network/constants';
 
 /**
  * Read-only view over the structural data of a single network rule.

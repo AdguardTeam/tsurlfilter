@@ -10,7 +10,6 @@
  * deprecated, from the package root and the `./parser` subpath.
  */
 
-import type { ParseOptions } from '../ast-builder/options';
 import { RuleParserPipeline } from '../ast-builder/rule-parser';
 import { AdblockSyntaxError } from '../errors/adblock-syntax-error';
 import {
@@ -22,10 +21,11 @@ import {
     NodeType,
     RuleCategory,
 } from '../nodes';
+import type { ParseOptions } from '../options/parse-options';
+import { firstLineStart } from '../shared/lines/first-line-start';
+import { StringUtils } from '../shared/string';
 import { CosmeticRuleSeparatorUtils } from '../utils/cosmetic-rule-separator';
-import { firstLineStart } from '../utils/lines/first-line-start';
-import { StringUtils } from '../utils/string';
-import { SYNTAX_ALL, SYNTAX_UNKNOWN } from '../utils/syntax-flags';
+import { SYNTAX_ALL, SYNTAX_UNKNOWN } from '../vocabulary/syntax-flags';
 import { walk } from '../walker';
 
 /**

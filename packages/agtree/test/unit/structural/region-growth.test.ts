@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { REGION_DOMAINS, REGION_MODIFIERS, REGION_SCRIPTLET_BODY } from '../../../src/errors/capacity-overflow-error';
 import { MAX_DOMAIN_CAPACITY, MAX_MODIFIER_CAPACITY, MAX_SCRIPTLET_BODY_CAPACITY } from '../../../src/limits';
-import { createParserContext, growCtxRegion } from '../../../src/parser/context';
+import { createParserContext, growCtxRegion } from '../../../src/structural/context';
 
 describe('growCtxRegion', () => {
     it.each([

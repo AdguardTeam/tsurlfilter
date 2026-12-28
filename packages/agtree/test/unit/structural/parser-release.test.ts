@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import { RuleParserPipeline } from '../../../src/ast-builder/rule-parser';
+import { FilterListScanner } from '../../../src/cursor/filter-list-scanner';
 import { REGION_MODIFIERS } from '../../../src/errors/capacity-overflow-error';
-import { FilterListScanner } from '../../../src/filter-list/scanner';
-import { createParserContext, initParserContext, resetCtxData } from '../../../src/parser/context';
+import { createParserContext, initParserContext, resetCtxData } from '../../../src/structural/context';
 import { filterListScannerTestAccess, ruleParserTestAccess } from '../../../src/testing';
 import { Tokenizer } from '../../../src/tokenizer/tokenizer';
 
