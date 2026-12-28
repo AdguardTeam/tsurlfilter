@@ -15,6 +15,7 @@ import { CosmeticResult } from '@adguard/tsurlfilter';
 
 import * as SendMessageModule from '../../../../src/lib/common/content-script/send-app-message';
 import { type ContentScriptCosmeticData } from '../../../../src/lib/common/cosmetic-api';
+import { MessageType } from '../../../../src/lib/common/message-constants';
 import { CosmeticApi } from '../../../../src/lib/mv2/background/cosmetic-api';
 import { CosmeticController } from '../../../../src/lib/mv2/content-script/cosmetic-controller';
 import { createCosmeticRule } from '../../../helpers/rule-creator';
@@ -33,8 +34,8 @@ vi.mock('../../../../src/lib/common/content-script/send-app-message', () => {
  */
 const getElemhideCosmeticResult = (rules: string[]): CosmeticResult => {
     const cosmeticResult = new CosmeticResult();
-    rules.forEach((rule) => {
-        cosmeticResult.elementHiding.append(createCosmeticRule(rule, 0));
+    rules.forEach((rule, index) => {
+        cosmeticResult.elementHiding.append(createCosmeticRule(rule, 0, index));
     });
     return cosmeticResult;
 };
@@ -62,6 +63,17 @@ const getCosmeticData = (rules: string[], areHitsStatsCollected: boolean): Conte
         nativeCssSelectors: null,
     };
 };
+
+// The controller cannot be stopped, and its `CssHitsCounter` and `ExtendedCss`
+// schedule a timer after every DOM change. A real timer could fire after jsdom
+// is torn down and fail the run with `document is not defined`.
+beforeEach(() => {
+    vi.useFakeTimers();
+});
+
+afterEach(() => {
+    vi.useRealTimers();
+});
 
 describe('invalid native CSS selectors are handled gracefully', () => {
     beforeEach(() => {
@@ -110,9 +122,7 @@ describe('invalid native CSS selectors are handled gracefully', () => {
         cosmeticController.init();
 
         // Wait for the cosmetic controller to process
-        await new Promise((resolve) => {
-            setTimeout(resolve, 20);
-        });
+        await vi.advanceTimersByTimeAsync(20);
 
         const styleElements = document.head.querySelectorAll('style');
         const injectedStyles = Array.from(styleElements)
@@ -156,10 +166,8 @@ describe('some extended css rules are invalid', () => {
 
         expect(cosmeticController).toBeDefined();
 
-        // Wait for the cosmetic controller to process (using a delay)
-        await new Promise((resolve) => {
-            setTimeout(resolve, 20);
-        });
+        // Wait for the cosmetic controller to process
+        await vi.advanceTimersByTimeAsync(20);
 
         const headerElement = document.getElementById('headerOff');
         if (!headerElement) {
@@ -177,17 +185,16 @@ describe('some extended css rules are invalid', () => {
         ];
 
         // Mocking the sendAppMessage function
-        vi.spyOn(SendMessageModule, 'sendAppMessage').mockResolvedValue(getCosmeticData(rules, true));
+        const sendAppMessage = vi.spyOn(SendMessageModule, 'sendAppMessage')
+            .mockResolvedValue(getCosmeticData(rules, true));
 
         const cosmeticController = new CosmeticController();
         cosmeticController.init();
 
         expect(cosmeticController).toBeDefined();
 
-        // Wait for the cosmetic controller to process (using a delay)
-        await new Promise((resolve) => {
-            setTimeout(resolve, 20);
-        });
+        // Wait for the cosmetic controller to process
+        await vi.advanceTimersByTimeAsync(20);
 
         const headerElement = document.getElementById('headerOn');
         if (!headerElement) {
@@ -196,6 +203,20 @@ describe('some extended css rules are invalid', () => {
 
         const headerDisplayStyleValue = headerElement.style.getPropertyValue('display');
         expect(headerDisplayStyleValue).toEqual('none');
+
+        // The counter reports a rule with the first element that the rule affects
+        expect(sendAppMessage).toHaveBeenCalledWith({
+            type: MessageType.SaveCssHitsStats,
+            payload: [{ filterId: 0, ruleIndex: 0, element: '<div id="bannerOn" style="display: block">' }],
+        });
+        expect(sendAppMessage).toHaveBeenCalledWith({
+            type: MessageType.SaveCssHitsStats,
+            payload: [{
+                filterId: 0,
+                ruleIndex: 1,
+                element: '<div id="headerOff" class="ad_header" style="display: block">',
+            }],
+        });
     });
 });
 
@@ -226,10 +247,8 @@ describe('uBO action pseudo-classes are applied by the content script', () => {
 
         expect(cosmeticController).toBeDefined();
 
-        // Wait for the cosmetic controller to process (using a delay)
-        await new Promise((resolve) => {
-            setTimeout(resolve, 20);
-        });
+        // Wait for the cosmetic controller to process
+        await vi.advanceTimersByTimeAsync(20);
 
         const linkElement = document.getElementById('link');
         if (!linkElement) {
