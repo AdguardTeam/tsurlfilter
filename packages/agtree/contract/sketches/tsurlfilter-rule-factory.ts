@@ -417,7 +417,7 @@ export function stripWrittenModifiers(cursor: NetworkCursor, shouldStrip: (name:
  *
  * @param domain Domain to check.
  *
- * @returns Whether it is no regular expression.
+ * @returns Whether it is not a regular expression.
  */
 export function isTextDomain(domain: DomainData): boolean {
     return domain.kind !== DomainItemKind.Regex;

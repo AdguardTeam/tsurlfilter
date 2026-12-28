@@ -9,7 +9,7 @@
  * - A cursor has one current rule. Accessors and {@link materialize} read that rule at the moment of the call.
  * - `parse()` and `next()` return the cursor, typed by the kind of the rule. One instance returns the same object for
  *   every rule.
- * - An accessor of another kind is a `TypeError`. An index that is no integer in `[0, count)` is a `RangeError`.
+ * - An accessor of another kind is a `TypeError`. An index that is not an integer in `[0, count)` is a `RangeError`.
  * - Every accessor and {@link materialize} throw a `TypeError` when there is no current rule: before the first
  *   `parse()`, after a `parse()` that threw, after `release()` and after `next()` returned `null`.
  * - On a rule that the option `skip` left out, only the fields of {@link SkippedCursor} can be read. All other
@@ -50,22 +50,34 @@ import {
     type SyntaxErrorCode,
 } from './index';
 
-/** The same object as in the root entry. */
+/**
+ * The same object as in the root entry.
+ */
 export { DomainItemKind } from './index';
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Cursors
 // ---------------------------------------------------------------------------------------------------------------------
 
-/** Form of a modifier value. */
+/**
+ * Form of a modifier value.
+ */
 export const ModifierValueKind: {
-    /** No value. */
+    /**
+     * No value.
+     */
     readonly None: 'None';
-    /** Any other text: `noopjs` in `$redirect=noopjs`. */
+    /**
+     * Any other text: `noopjs` in `$redirect=noopjs`.
+     */
     readonly Plain: 'Plain';
-    /** `/…/`, with or without flags. */
+    /**
+     * `/…/`, with or without flags.
+     */
     readonly Regex: 'Regex';
-    /** Value of a modifier with the grammar `DomainList` or `PipeList` of `./vocabulary`, also with a single item. */
+    /**
+     * Value of a modifier with the grammar `DomainList` or `PipeList` of `./vocabulary`, also with a single item.
+     */
     readonly List: 'List';
     /**
      * Text with the same quote at both ends (`'`, `"` or a backtick): `$removeparam='a'`. The range of the value
@@ -75,59 +87,87 @@ export const ModifierValueKind: {
 };
 export type ModifierValueKind = typeof ModifierValueKind[keyof typeof ModifierValueKind];
 
-/** Common part of all cursors. Every offset indexes `source`. */
+/**
+ * Common part of all cursors. Every offset indexes `source`.
+ */
 export interface CursorBase {
     readonly source: string;
-    /** First offset of the trimmed rule. */
+    /**
+     * First offset of the trimmed rule.
+     */
     readonly start: number;
-    /** Offset after the trimmed rule. */
+    /**
+     * Offset after the trimmed rule.
+     */
     readonly end: number;
 }
 
-/** A network rule. */
+/**
+ * A network rule.
+ */
 export interface NetworkCursor extends CursorBase {
     readonly kind: 'Network';
     readonly isException: boolean;
-    /** Equals `NetworkRule.isRegexPattern` of the node. */
+    /**
+     * Equals `NetworkRule.isRegexPattern` of the node.
+     */
     readonly isRegexPattern: boolean;
-    /** Whether the rule can be a host rule. With `hostRules: true`, `materialize` gives the answer. */
+    /**
+     * Whether the rule can be a host rule. With `hostRules: true`, `materialize` gives the answer.
+     */
     readonly isHostCandidate: boolean;
     readonly patternStart: number;
     readonly patternEnd: number;
     readonly modifierCount: number;
-    /** Without the `~`, which the location of the node includes. */
+    /**
+     * Without the `~`, which the location of the node includes.
+     */
     modifierNameStart(i: number): number;
     modifierNameEnd(i: number): number;
-    /** Compares in place, as written. */
+    /**
+     * Compares in place, as written.
+     */
     modifierNameEquals(i: number, name: string): boolean;
-    /** Index of the first modifier with this name, else -1. */
+    /**
+     * Index of the first modifier with this name, else -1.
+     */
     findModifier(name: string): number;
     modifierId(i: number): ModifierId;
     modifierValueKind(i: number): ModifierValueKind;
     isModifierNegated(i: number): boolean;
     hasModifierValue(i: number): boolean;
-    /** The offset -1 stands for a modifier without a value. */
+    /**
+     * The offset -1 stands for a modifier without a value.
+     */
     modifierValueStart(i: number): number;
-    /** The offset -1 stands for a modifier without a value. */
+    /**
+     * The offset -1 stands for a modifier without a value.
+     */
     modifierValueEnd(i: number): number;
     pattern(): string;
     modifierName(i: number): string;
     modifierValue(i: number): string | null;
 }
 
-/** A cosmetic rule. */
+/**
+ * A cosmetic rule.
+ */
 export interface CosmeticCursor extends CursorBase {
     readonly kind: 'Cosmetic';
     readonly ruleType: CosmeticRuleType;
     readonly isException: boolean;
-    /** Whether the rule has modifiers of `[$…]` or operators of uBlock Origin. `materialize` gives them. */
+    /**
+     * Whether the rule has modifiers of `[$…]` or operators of uBlock Origin. `materialize` gives them.
+     */
     readonly hasModifiers: boolean;
     readonly separatorStart: number;
     readonly separatorEnd: number;
     readonly bodyStart: number;
     readonly bodyEnd: number;
     readonly domainCount: number;
-    /** Without the `~`, which the location of the node includes. */
+    /**
+     * Without the `~`, which the location of the node includes.
+     */
     domainStart(i: number): number;
     domainEnd(i: number): number;
     isDomainNegated(i: number): boolean;
@@ -135,22 +175,30 @@ export interface CosmeticCursor extends CursorBase {
     /**
      * Calls of a scriptlet rule. Only a chain of Adblock Plus snippets has more than one, and `materialize` separates
      * them. `+js()` and `script:inject()` in any rule, and `//scriptlet()` in an exception, have none. In a rule that
-     * is no scriptlet rule, the accessors of calls and arguments are a `TypeError`.
+     * is not a scriptlet rule, the accessors of calls and arguments are a `TypeError`.
      */
     readonly callCount: number;
-    /** Arguments of all calls of a scriptlet rule, in order. The first one of each call is the name. */
+    /**
+     * Arguments of all calls of a scriptlet rule, in order. The first one of each call is the name.
+     */
     readonly argumentCount: number;
-    /** Inside the quotes. */
+    /**
+     * Inside the quotes.
+     */
     argumentStart(i: number): number;
     argumentEnd(i: number): number;
     argumentQuote(i: number): QuoteType;
     body(): string;
     domain(i: number): string;
-    /** The unescaped value. */
+    /**
+     * The unescaped value.
+     */
     argument(i: number): string;
 }
 
-/** A comment, hint, directive, metadata or agent rule. */
+/**
+ * A comment, hint, directive, metadata or agent rule.
+ */
 export interface CommentCursor extends CursorBase {
     readonly kind: 'Comment';
     readonly commentType: CommentRuleType;
@@ -158,26 +206,38 @@ export interface CommentCursor extends CursorBase {
     readonly textEnd: number;
 }
 
-/** A blank line. */
+/**
+ * A blank line.
+ */
 export interface EmptyCursor extends CursorBase {
     readonly kind: 'Empty';
 }
 
-/** A line that is no valid rule. Only a scanner returns it. */
+/**
+ * A line that is not a valid rule. Only a scanner returns it.
+ */
 export interface InvalidCursor extends CursorBase {
     readonly kind: 'Invalid';
-    /** Created on first use. */
+    /**
+     * Created on first use.
+     */
     readonly error: AdblockSyntaxError | ParserLimitError;
 }
 
-/** A rule that the option `skip` left out. It was not checked, so it can be invalid. */
+/**
+ * A rule that the option `skip` left out. It was not checked, so it can be invalid.
+ */
 export interface SkippedCursor extends CursorBase {
     readonly kind: 'Skipped';
-    /** Equals `RawRule.kind` of the node. */
+    /**
+     * Equals `RawRule.kind` of the node.
+     */
     readonly skippedKind: RawRule['kind'];
 }
 
-/** Any cursor on a valid rule. */
+/**
+ * Any cursor on a valid rule.
+ */
 export type RuleCursor = NetworkCursor | CosmeticCursor | CommentCursor | EmptyCursor;
 
 /**
@@ -187,21 +247,31 @@ export type RuleCursor = NetworkCursor | CosmeticCursor | CommentCursor | EmptyC
 export class StructuralParser {
     constructor(limits?: ParserLimits);
 
-    /** Reads one rule. An invalid rule is an exception, because only a scanner returns an {@link InvalidCursor}. */
+    /**
+     * Reads one rule. An invalid rule is an exception, because only a scanner returns an {@link InvalidCursor}.
+     */
     parse(source: string, options?: ParseOptions): RuleCursor | SkippedCursor;
 
-    /** Drops the reference to the source and shrinks the buffers. The parser can be used again. */
+    /**
+     * Drops the reference to the source and shrinks the buffers. The parser can be used again.
+     */
     release(): void;
 }
 
-/** Reads a filter list rule by rule. Every result equals that of the single rule, with the offsets of the list. */
+/**
+ * Reads a filter list rule by rule. Every result equals that of the single rule, with the offsets of the list.
+ */
 export class FilterListScanner {
     constructor(limits?: ParserLimits);
 
-    /** Starts a scan, and ends the one that this scanner has not finished. */
+    /**
+     * Starts a scan, and ends the one that this scanner has not finished.
+     */
     open(source: string, options?: ParseOptions): void;
 
-    /** Next line, `null` after the last one. Wrong input never throws. */
+    /**
+     * Next line, `null` after the last one. Wrong input never throws.
+     */
     next(): RuleCursor | SkippedCursor | InvalidCursor | null;
 
     /**
@@ -210,7 +280,9 @@ export class FilterListScanner {
      */
     readonly line: number;
 
-    /** Drops the reference to the source and shrinks the buffers. The scanner can be used again. */
+    /**
+     * Drops the reference to the source and shrinks the buffers. The scanner can be used again.
+     */
     release(): void;
 }
 
@@ -236,7 +308,9 @@ export function materialize(cursor: RuleCursor): AnyNetworkRule | AnyCosmeticRul
  */
 export const SelectorFact: {
     readonly UnbalancedBracket: 1;
-    /** A brace or a comment. A comment is the only thing with an error bit that `parseCssSelectorList` accepts. */
+    /**
+     * A brace or a comment. A comment is the only thing with an error bit that `parseCssSelectorList` accepts.
+     */
     readonly CurlyOrComment: 2;
     readonly AtKeyword: 4;
     readonly Semicolon: 8;
@@ -248,29 +322,47 @@ export const SelectorFact: {
     readonly PseudoElement: 512;
     readonly AttributeFlag: 1024;
     readonly NestedHas: 2048;
-    /** A pseudo-class that needs ExtendedCss. */
+    /**
+     * A pseudo-class that needs ExtendedCss.
+     */
     readonly ExtendedPseudoClass: 4096;
-    /** An attribute such as `[-ext-has="…"]`. */
+    /**
+     * An attribute such as `[-ext-has="…"]`.
+     */
     readonly ExtendedAttribute: 8192;
-    /** Any other error of the CSS grammar: `div ! .x`, `.1x`, `#123`. */
+    /**
+     * Any other error of the CSS grammar: `div ! .x`, `.1x`, `#123`.
+     */
     readonly OtherGrammar: 16384;
-    /** The reader could not finish. The selector counts as invalid. */
+    /**
+     * The reader could not finish. The selector counts as invalid.
+     */
     readonly Unparsed: 32768;
-    /** All bits that mean an invalid selector: the first nine, `OtherGrammar` and `Unparsed`. */
+    /**
+     * All bits that mean an invalid selector: the first nine, `OtherGrammar` and `Unparsed`.
+     */
     readonly ErrorMask: 49663;
 };
 export type SelectorFact = typeof SelectorFact[keyof typeof SelectorFact];
 
-/** Bits of {@link SelectorReader.pseudoFlags}. */
+/**
+ * Bits of {@link SelectorReader.pseudoFlags}.
+ */
 export const PseudoFlag: {
-    /** Two colons. */
+    /**
+     * Two colons.
+     */
     readonly Element: 1;
-    /** With parentheses. */
+    /**
+     * With parentheses.
+     */
     readonly Functional: 2;
 };
 export type PseudoFlag = typeof PseudoFlag[keyof typeof PseudoFlag];
 
-/** Reads facts about the selector of a cosmetic rule, on the tokens that the rule already has. */
+/**
+ * Reads facts about the selector of a cosmetic rule, on the tokens that the rule already has.
+ */
 export class SelectorReader {
     constructor(limits?: ParserLimits);
 
@@ -283,27 +375,35 @@ export class SelectorReader {
      */
     read(cursor: CosmeticCursor): number;
 
-    /** Number of pseudo-classes and pseudo-elements. */
+    /**
+     * Number of pseudo-classes and pseudo-elements.
+     */
     readonly pseudoCount: number;
 
     pseudoNameStart(i: number): number;
 
     pseudoNameEnd(i: number): number;
 
-    /** Bits of {@link PseudoFlag}. */
+    /**
+     * Bits of {@link PseudoFlag}.
+     */
     pseudoFlags(i: number): number;
 
     release(): void;
 }
 
-/** What a network pattern is. */
+/**
+ * What a network pattern is.
+ */
 export const NetworkPatternKind: {
     readonly Basic: 1;
     readonly Regex: 2;
 };
 export type NetworkPatternKind = typeof NetworkPatternKind[keyof typeof NetworkPatternKind];
 
-/** Kinds of parts of a network pattern, one for each node type of `NetworkPatternPart`. */
+/**
+ * Kinds of parts of a network pattern, one for each node type of `NetworkPatternPart`.
+ */
 export const NetworkPatternPartKind: {
     readonly DomainAnchor: 1;
     readonly StartAnchor: 2;
@@ -319,10 +419,14 @@ export type NetworkPatternPartKind = typeof NetworkPatternPartKind[keyof typeof 
  * and after a read that threw, `kind` and `partCount` are a `TypeError`.
  */
 export class NetworkPatternReader {
-    /** Returns `Basic` with 0 parts for an empty pattern, and `Regex` for a regular expression, which has no parts. */
+    /**
+     * Returns `Basic` with 0 parts for an empty pattern, and `Regex` for a regular expression, which has no parts.
+     */
     read(source: string, start: number, end: number): NetworkPatternKind;
 
-    /** Result of the last read. */
+    /**
+     * Result of the last read.
+     */
     readonly kind: NetworkPatternKind;
 
     readonly partCount: number;
@@ -336,7 +440,9 @@ export class NetworkPatternReader {
     release(): void;
 }
 
-/** Reads list values of modifiers, with the same grammar, codes and ranges as the list parsers of the root entry. */
+/**
+ * Reads list values of modifiers, with the same grammar, codes and ranges as the list parsers of the root entry.
+ */
 export class ValueListReader {
     constructor(limits?: ParserLimits);
 
@@ -345,26 +451,38 @@ export class ValueListReader {
      */
     readDomainList(source: string, start: number, end: number): SyntaxErrorCode | null;
 
-    /** Reads the value of `$app`, `$method` or `$stealth`. The result `null` means that it is valid. */
+    /**
+     * Reads the value of `$app`, `$method` or `$stealth`. The result `null` means that it is valid.
+     */
     readPipeList(source: string, start: number, end: number): SyntaxErrorCode | null;
 
-    /** 0 after an error. */
+    /**
+     * 0 after an error.
+     */
     readonly itemCount: number;
 
-    /** Without the `~`. */
+    /**
+     * Without the `~`.
+     */
     itemStart(i: number): number;
 
     itemEnd(i: number): number;
 
     isItemNegated(i: number): boolean;
 
-    /** Only after `readDomainList`, else a `TypeError`. */
+    /**
+     * Only after `readDomainList`, else a `TypeError`.
+     */
     itemKind(i: number): DomainItemKind;
 
-    /** The offset -1 stands for a valid list. */
+    /**
+     * The offset -1 stands for a valid list.
+     */
     readonly errorStart: number;
 
-    /** The offset -1 stands for a valid list. */
+    /**
+     * The offset -1 stands for a valid list.
+     */
     readonly errorEnd: number;
 
     release(): void;
@@ -377,11 +495,17 @@ export class ValueListReader {
 // the converters use these three functions.
 // ---------------------------------------------------------------------------------------------------------------------
 
-/** Offset of the first line: 1 after a byte order mark, else 0. */
+/**
+ * Offset of the first line: 1 after a byte order mark, else 0.
+ */
 export function firstLineStart(source: string): number;
 
-/** Offset of the next LF or CR at or after `from`, else `source.length`. */
+/**
+ * Offset of the next LF or CR at or after `from`, else `source.length`.
+ */
 export function findLineEnd(source: string, from: number): number;
 
-/** Offset after the terminator at `at`. The result is `at` when no terminator starts there. */
+/**
+ * Offset after the terminator at `at`. The result is `at` when no terminator starts there.
+ */
 export function skipLineBreak(source: string, at: number): number;

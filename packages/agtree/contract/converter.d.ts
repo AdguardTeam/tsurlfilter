@@ -14,40 +14,62 @@ import { type InvalidCursor, type RuleCursor } from './cursor';
 
 import { type AnyRule, type DeepReadonly, type ParserLimits } from './index';
 
-/** Syntax to convert to. */
+/**
+ * Syntax to convert to.
+ */
 export const ConversionTarget: {
     readonly AdGuard: 'AdGuard';
     readonly UblockOrigin: 'UblockOrigin';
 };
 export type ConversionTarget = typeof ConversionTarget[keyof typeof ConversionTarget];
 
-/** Outcome for one rule. */
+/**
+ * Outcome for one rule.
+ */
 export const ConversionStatus: {
-    /** The rule stays as it is. This does not mean that it is valid for the target. */
+    /**
+     * The rule stays as it is. This does not mean that it is valid for the target.
+     */
     readonly Unchanged: 0;
-    /** The rule was translated without a known loss. The target may still not support a modifier of it. */
+    /**
+     * The rule was translated without a known loss. The target may still not support a modifier of it.
+     */
     readonly Converted: 1;
-    /** The rule was translated, and something was dropped or widened. The diagnostic says where. */
+    /**
+     * The rule was translated, and something was dropped or widened. The diagnostic says where.
+     */
     readonly Lossy: 2;
-    /** The target has no form for the rule. */
+    /**
+     * The target has no form for the rule.
+     */
     readonly Unsupported: 3;
-    /** The rule is no valid rule. */
+    /**
+     * The rule is not valid.
+     */
     readonly Invalid: 4;
 };
 export type ConversionStatus = typeof ConversionStatus[keyof typeof ConversionStatus];
 
-/** Reason of a diagnostic. */
+/**
+ * Reason of a diagnostic.
+ */
 export const ConversionDiagnosticCode: {
     readonly UnsupportedForTarget: 'UnsupportedForTarget';
     readonly LossyRemap: 'LossyRemap';
-    /** Any syntax error. The range is that of the error, and `parseRule` on the line gives its code and text. */
+    /**
+     * Any syntax error. The range is that of the error, and `parseRule` on the line gives its code and text.
+     */
     readonly InvalidRule: 'InvalidRule';
-    /** The rule was kept as written, because a limit stopped the conversion. */
+    /**
+     * The rule was kept as written, because a limit stopped the conversion.
+     */
     readonly KeptUnchanged: 'KeptUnchanged';
 };
 export type ConversionDiagnosticCode = typeof ConversionDiagnosticCode[keyof typeof ConversionDiagnosticCode];
 
-/** Outcome of {@link StructuralConverter.convert}. */
+/**
+ * Outcome of {@link StructuralConverter.convert}.
+ */
 export interface RuleConversion {
     readonly status: ConversionStatus;
     /**
@@ -61,17 +83,27 @@ export interface RuleConversion {
      * index than `[0, count)` is a `RangeError`.
      */
     get(k: number): RuleCursor;
-    /** All forms, each followed by LF. Empty unless the rule was converted. */
+    /**
+     * All forms, each followed by LF. Empty unless the rule was converted.
+     */
     readonly text: string;
-    /** `null` for `Converted`, and for `Unchanged` unless the rule was kept because of a limit. */
+    /**
+     * `null` for `Converted`, and for `Unchanged` unless the rule was kept because of a limit.
+     */
     readonly diagnosticCode: ConversionDiagnosticCode | null;
-    /** Relative to the first character of the rule. The value -1 stands for the whole rule. */
+    /**
+     * Relative to the first character of the rule. The value -1 stands for the whole rule.
+     */
     readonly diagnosticStart: number;
-    /** Relative to the first character of the rule. The value -1 stands for the whole rule. */
+    /**
+     * Relative to the first character of the rule. The value -1 stands for the whole rule.
+     */
     readonly diagnosticEnd: number;
 }
 
-/** Converts parsed rules to AdGuard syntax, without nodes. */
+/**
+ * Converts parsed rules to AdGuard syntax, without nodes.
+ */
 export class StructuralConverter {
     constructor(limits?: ParserLimits);
 
@@ -83,22 +115,34 @@ export class StructuralConverter {
      */
     convert(cursor: RuleCursor | InvalidCursor): RuleConversion;
 
-    /** Drops every reference to a text and shrinks the buffers. The converter can be used again. */
+    /**
+     * Drops every reference to a text and shrinks the buffers. The converter can be used again.
+     */
     release(): void;
 }
 
-/** Why a rule was not converted exactly. */
+/**
+ * Why a rule was not converted exactly.
+ */
 export interface RuleTextDiagnostic {
     readonly code: ConversionDiagnosticCode;
-    /** Relative to the first character of the trimmed rule. The value -1 stands for the whole rule. */
+    /**
+     * Relative to the first character of the trimmed rule. The value -1 stands for the whole rule.
+     */
     readonly start: number;
-    /** Relative to the first character of the trimmed rule. The value -1 stands for the whole rule. */
+    /**
+     * Relative to the first character of the trimmed rule. The value -1 stands for the whole rule.
+     */
     readonly end: number;
 }
 
-/** The same for a line of a list. */
+/**
+ * The same for a line of a list.
+ */
 export interface ConversionDiagnostic extends RuleTextDiagnostic {
-    /** Number of the line, from 0. */
+    /**
+     * Number of the line, from 0.
+     */
     readonly line: number;
 }
 
@@ -109,31 +153,51 @@ export interface ConversionDiagnostic extends RuleTextDiagnostic {
 export interface ListConversion {
     readonly format: 2;
     readonly target: ConversionTarget;
-    /** Result of {@link getConverterFingerprint} of the converter that created this. */
+    /**
+     * Result of {@link getConverterFingerprint} of the converter that created this.
+     */
     readonly fingerprint: string;
-    /** Number that the caller gave, to find the source again. */
+    /**
+     * Number that the caller gave, to find the source again.
+     */
     readonly sourceTag: number;
     readonly lineCount: number;
-    /** Lines whose status is not `Unchanged`, ascending. */
+    /**
+     * Lines whose status is not `Unchanged`, ascending.
+     */
     readonly lines: Int32Array;
-    /** Number of forms per entry of `lines`. */
+    /**
+     * Number of forms per entry of `lines`.
+     */
     readonly formCounts: Int32Array;
-    /** Status per entry of `lines`. */
+    /**
+     * Status per entry of `lines`.
+     */
     readonly status: Uint8Array;
-    /** All forms in the order of the lines, each followed by LF. */
+    /**
+     * All forms in the order of the lines, each followed by LF.
+     */
     readonly forms: string;
-    /** Form `j` ends here, before its LF. It starts at 0, or one after the end of form `j - 1`. */
+    /**
+     * Form `j` ends here, before its LF. It starts at 0, or one after the end of form `j - 1`.
+     */
     readonly formEnds: Int32Array;
     readonly diagnostics: readonly ConversionDiagnostic[];
 }
 
-/** Options of {@link ListConversionBuilder} and {@link convertFilterList}. */
+/**
+ * Options of {@link ListConversionBuilder} and {@link convertFilterList}.
+ */
 export interface ListConversionOptions {
-    /** Default 0. */
+    /**
+     * Default 0.
+     */
     readonly sourceTag?: number;
 }
 
-/** Collects the results of a {@link StructuralConverter} for a list. */
+/**
+ * Collects the results of a {@link StructuralConverter} for a list.
+ */
 export class ListConversionBuilder {
     constructor(options?: ListConversionOptions);
 
@@ -143,11 +207,15 @@ export class ListConversionBuilder {
      */
     add(line: number, conversion: RuleConversion): void;
 
-    /** Returns the result and starts again. `lineCount` must be greater than every added line. */
+    /**
+     * Returns the result and starts again. `lineCount` must be greater than every added line.
+     */
     finish(lineCount: number): ListConversion;
 }
 
-/** Common fields of the outcome for one rule. */
+/**
+ * Common fields of the outcome for one rule.
+ */
 export interface ConversionOutcomeBase {
     readonly status: ConversionStatus;
     /**
@@ -157,7 +225,9 @@ export interface ConversionOutcomeBase {
     readonly diagnostic: RuleTextDiagnostic | null;
 }
 
-/** Outcome for the text of a rule. */
+/**
+ * Outcome for the text of a rule.
+ */
 export interface RuleTextConversion extends ConversionOutcomeBase {
     /**
      * The rules that replace the text: one for `Unchanged`, the trimmed text, at least one for `Converted` and `Lossy`,
@@ -167,7 +237,9 @@ export interface RuleTextConversion extends ConversionOutcomeBase {
     readonly forms: readonly string[];
 }
 
-/** Outcome for the node of a rule. */
+/**
+ * Outcome for the node of a rule.
+ */
 export interface RuleNodeConversion extends ConversionOutcomeBase {
     /**
      * The rules that replace the node, with the same number and order as {@link RuleTextConversion.forms}. For
@@ -176,10 +248,14 @@ export interface RuleNodeConversion extends ConversionOutcomeBase {
     readonly result: readonly DeepReadonly<AnyRule>[];
 }
 
-/** Converts a list to AdGuard syntax. */
+/**
+ * Converts a list to AdGuard syntax.
+ */
 export function convertFilterList(text: string, options?: ListConversionOptions): ListConversion;
 
-/** Converts one rule to AdGuard syntax. It never throws because of the rule. */
+/**
+ * Converts one rule to AdGuard syntax. It never throws because of the rule.
+ */
 export function convertRuleText(text: string): RuleTextConversion;
 
 /**
@@ -190,7 +266,9 @@ export function convertRuleText(text: string): RuleTextConversion;
  */
 export function convertRule(node: DeepReadonly<AnyRule>, target: ConversionTarget): RuleNodeConversion;
 
-/** Forms of a line: `null` for `Unchanged`, an empty list for `Unsupported` and `Invalid`. */
+/**
+ * Forms of a line: `null` for `Unchanged`, an empty list for `Unsupported` and `Invalid`.
+ */
 export function getConvertedForms(conversion: ListConversion, line: number): readonly string[] | null;
 
 /**
@@ -206,19 +284,25 @@ export function listConversionToText(conversion: ListConversion, text: string): 
  */
 export function getConverterFingerprint(): string;
 
-/** English text for a code. */
+/**
+ * English text for a code.
+ */
 export function getConversionMessage(code: ConversionDiagnosticCode): string;
 
 /**
  * Names of all modifiers that the conversion to AdGuard syntax replaces with the modifier `name` or its negation, for
  * example `inline-font` and `inline-script` for `csp`, or `1p`, `3p` and `first-party` for `third-party`. Some of them
- * are no aliases in the compatibility tables. The array is empty if there are none.
+ * are not aliases in the compatibility tables. The array is empty if there are none.
  */
 export function getModifierAliases(name: string): readonly string[];
 
-/** Result of {@link parseConversionSourceMap}. */
+/**
+ * Result of {@link parseConversionSourceMap}.
+ */
 export interface StoredConversionSourceMap {
-    /** Text of every line that was converted, in the order of the list. */
+    /**
+     * Text of every line that was converted, in the order of the list.
+     */
     readonly originals: readonly string[];
     /**
      * Origin of every line that the conversion wrote. The key is the offset of its first character in the converted
@@ -230,6 +314,6 @@ export interface StoredConversionSourceMap {
 
 /**
  * Reads conversion data that version 5 stored. It throws a `TypeError` for other data, for a key of `conversions` that
- * is no integer from 0, and for a value that is no index of `originals`. Only version 6 has this function.
+ * is not an integer from 0, and for a value that is not an index of `originals`. Only version 6 has this function.
  */
 export function parseConversionSourceMap(value: unknown): StoredConversionSourceMap;

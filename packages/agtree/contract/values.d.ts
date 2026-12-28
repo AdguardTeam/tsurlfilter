@@ -7,12 +7,16 @@
 
 import { type SyntaxErrorCode } from './index';
 
-/** Parts of a modifier value. Their ranges leave out the `/` around them and the `~` at the start of the value. */
+/**
+ * Parts of a modifier value. Their ranges leave out the `/` around them and the `~` at the start of the value.
+ */
 export const ValuePart: {
     readonly Pattern: 'Pattern';
     readonly Replacement: 'Replacement';
     readonly Flags: 'Flags';
-    /** Value of `$removeparam` without the `~`, if it is no regular expression. */
+    /**
+     * Value of `$removeparam` without the `~`, if it is not a regular expression.
+     */
     readonly Literal: 'Literal';
 };
 export type ValuePart = typeof ValuePart[keyof typeof ValuePart];
@@ -46,10 +50,14 @@ export class ValueReader {
      */
     readRemoveParam(source: string, start: number, end: number): SyntaxErrorCode | null;
 
-    /** `false` after an error. */
+    /**
+     * `false` after an error.
+     */
     readonly isNegated: boolean;
 
-    /** 0 after an error, so a value is never split in part. */
+    /**
+     * 0 after an error, so there are never only some of the parts.
+     */
     readonly partCount: number;
 
     partKind(i: number): ValuePart;
@@ -58,13 +66,19 @@ export class ValueReader {
 
     partEnd(i: number): number;
 
-    /** Whether the part contains a backslash escape. The caller resolves it. */
+    /**
+     * Whether the part contains a backslash escape. The caller resolves it.
+     */
     partHasEscapes(i: number): boolean;
 
-    /** The offset -1 stands for a valid value. */
+    /**
+     * The offset -1 stands for a valid value.
+     */
     readonly errorStart: number;
 
-    /** The offset -1 stands for a valid value. */
+    /**
+     * The offset -1 stands for a valid value.
+     */
     readonly errorEnd: number;
 
     release(): void;

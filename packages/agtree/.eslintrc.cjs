@@ -358,8 +358,7 @@ module.exports = {
             },
         },
         {
-            // The contract is only declarations that are read as a whole. A value set and its type share a name,
-            // and short comments keep the lists of members readable.
+            // The contract is only declarations that are read as a whole. A value set and its type share a name.
             files: ['contract/**/*.d.ts'],
             parserOptions: {
                 project: 'tsconfig.contract.json',
@@ -368,7 +367,6 @@ module.exports = {
                 '@typescript-eslint/no-redeclare': 'off',
                 '@typescript-eslint/explicit-member-accessibility': 'off',
                 'max-classes-per-file': 'off',
-                'jsdoc/multiline-blocks': 'off',
                 'jsdoc/require-param': 'off',
                 'jsdoc/require-returns': 'off',
                 'jsdoc/require-jsdoc': 'off',

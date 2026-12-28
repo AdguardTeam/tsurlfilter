@@ -125,18 +125,28 @@ export const ProductCode: {
     readonly AbpExtOperaMv3: 29;
     readonly AbpExtEdgeMv3: 30;
     readonly AbpExtFirefoxMv3: 31;
-    /** AdGuard Home. */
+    /**
+     * AdGuard Home.
+     */
     readonly AdgDnsHome: 32;
-    /** AdGuard DNS. */
+    /**
+     * AdGuard DNS.
+     */
     readonly AdgDnsCloud: 33;
-    /** DNS filtering of the AdGuard apps. */
+    /**
+     * DNS filtering of the AdGuard apps.
+     */
     readonly AdgDnsApps: 34;
 };
 export type ProductCode = typeof ProductCode[keyof typeof ProductCode];
 
-/** Groups of products, for queries of the compatibility tables. The checks of this entry take one product. */
+/**
+ * Groups of products, for queries of the compatibility tables. The checks of this entry take one product.
+ */
 export const ProductGroup: {
-    /** Without the DNS products of AdGuard, which are in `AdgDnsAny`. */
+    /**
+     * Without the DNS products of AdGuard, which are in `AdgDnsAny`.
+     */
     readonly AdgAny: 'AdgAny';
     readonly AdgOsAny: 'AdgOsAny';
     readonly AdgExtAny: 'AdgExtAny';
@@ -149,27 +159,47 @@ export const ProductGroup: {
 };
 export type ProductGroup = typeof ProductGroup[keyof typeof ProductGroup];
 
-/** Stable identifiers of the products, for configuration files: `adg_ext_chrome_mv3`. */
+/**
+ * Stable identifiers of the products, for configuration files: `adg_ext_chrome_mv3`.
+ */
 export const productNames: { readonly [P in ProductCode]: string };
 
-/** Members of every group. */
+/**
+ * Members of every group.
+ */
 export const productGroups: { readonly [G in ProductGroup]: readonly ProductCode[] };
 
-/** Grammar of the value of a modifier. */
+/**
+ * Grammar of the value of a modifier.
+ */
 export const ValueGrammar: {
-    /** The modifier takes no value. */
+    /**
+     * The modifier takes no value.
+     */
     readonly None: 'None';
-    /** Text without a public grammar, for example of `$cookie`, `$csp`, `$header`, `$permissions`, `$urltransform`. */
+    /**
+     * Text without a public grammar, for example of `$cookie`, `$csp`, `$header`, `$permissions`, `$urltransform`.
+     */
     readonly Opaque: 'Opaque';
-    /** Text for `ValueListReader.readDomainList`. */
+    /**
+     * Text for `ValueListReader.readDomainList`.
+     */
     readonly DomainList: 'DomainList';
-    /** Text for `ValueListReader.readPipeList`. */
+    /**
+     * Text for `ValueListReader.readPipeList`.
+     */
     readonly PipeList: 'PipeList';
-    /** Text for `ValueReader.readRegexSubstitution`. */
+    /**
+     * Text for `ValueReader.readRegexSubstitution`.
+     */
     readonly RegexSubstitution: 'RegexSubstitution';
-    /** Text for `ValueReader.readRemoveParam`. */
+    /**
+     * Text for `ValueReader.readRemoveParam`.
+     */
     readonly RemoveParam: 'RemoveParam';
-    /** Text for {@link isResourceName}. */
+    /**
+     * Text for {@link isResourceName}.
+     */
     readonly ResourceName: 'ResourceName';
 };
 export type ValueGrammar = typeof ValueGrammar[keyof typeof ValueGrammar];
@@ -180,11 +210,17 @@ export type ValueGrammar = typeof ValueGrammar[keyof typeof ValueGrammar];
  */
 export const ModifierCheck: {
     readonly Ok: 'Ok';
-    /** No product knows the modifier. */
+    /**
+     * No product knows the modifier.
+     */
     readonly Unknown: 'Unknown';
-    /** The product had the modifier and removed it. */
+    /**
+     * The product had the modifier and removed it.
+     */
     readonly Removed: 'Removed';
-    /** Only other products support the modifier. */
+    /**
+     * Only other products support the modifier.
+     */
     readonly NotSupported: 'NotSupported';
     readonly BlockOnly: 'BlockOnly';
     readonly ExceptionOnly: 'ExceptionOnly';
@@ -196,35 +232,53 @@ export const ModifierCheck: {
      * `validateRule` give this, because the functions of this entry do not read the value.
      */
     readonly InvalidValue: 'InvalidValue';
-    /** The product supports the modifier, and will remove it. */
+    /**
+     * The product supports the modifier, and will remove it.
+     */
     readonly Deprecated: 'Deprecated';
 };
 export type ModifierCheck = typeof ModifierCheck[keyof typeof ModifierCheck];
 
-/** Verdict about the modifiers of a rule together. */
+/**
+ * Verdict about the modifiers of a rule together.
+ */
 export const CombinationCheck: {
-    /** No other verdict applies. */
+    /**
+     * No other verdict applies.
+     */
     readonly Ok: 'Ok';
-    /** The two modifiers exclude each other. */
+    /**
+     * The two modifiers exclude each other.
+     */
     readonly Conflict: 'Conflict';
-    /** The first modifier allows only certain others, and the second is none of them. */
+    /**
+     * The first modifier allows only certain others, and the second is none of them.
+     */
     readonly OnlyWith: 'OnlyWith';
-    /** The modifier may occur only once. */
+    /**
+     * The modifier may occur only once.
+     */
     readonly Duplicate: 'Duplicate';
 };
 export type CombinationCheck = typeof CombinationCheck[keyof typeof CombinationCheck];
 
-/** Kinds of names that {@link isResourceName} knows. */
+/**
+ * Kinds of names that {@link isResourceName} knows.
+ */
 export const ResourceKind: {
     readonly Scriptlet: 'Scriptlet';
     readonly Redirect: 'Redirect';
 };
 export type ResourceKind = typeof ResourceKind[keyof typeof ResourceKind];
 
-/** Grammar of the value. */
+/**
+ * Grammar of the value.
+ */
 export function getValueGrammar(id: ModifierId): ValueGrammar;
 
-/** Checks modifier `i` of the current rule. The result never is `InvalidValue`. */
+/**
+ * Checks modifier `i` of the current rule. The result is never `InvalidValue`.
+ */
 export function checkModifierAt(cursor: NetworkCursor, i: number, product: ProductCode): ModifierCheck;
 
 /**
@@ -244,11 +298,17 @@ export function checkModifierName(
     hasValue: boolean,
 ): ModifierCheck;
 
-/** Output of {@link checkCombination}, owned by the caller. */
+/**
+ * Output of {@link checkCombination}, owned by the caller.
+ */
 export interface CombinationResult {
-    /** Position in `ids`, -1 for `Ok`. */
+    /**
+     * Position in `ids`, -1 for `Ok`.
+     */
     first: number;
-    /** Position in `ids`, -1 for `Ok`. */
+    /**
+     * Position in `ids`, -1 for `Ok`.
+     */
     second: number;
 }
 
@@ -301,6 +361,6 @@ export function isResourceName(
 
 /**
  * Whether `source[start, end)`, a name without the `:`, is a pseudo-class whose argument is raw text that must not be
- * parsed as a selector. This is no list of supported pseudo-classes: `has` and `upward` give `false`.
+ * parsed as a selector. This is not a list of supported pseudo-classes: `has` and `upward` give `false`.
  */
 export function isExtendedCssPseudoClass(source: string, start: number, end: number): boolean;
