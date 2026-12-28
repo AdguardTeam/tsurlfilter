@@ -3,6 +3,7 @@
  */
 
 import {
+    afterEach,
     beforeEach,
     describe,
     expect,
@@ -19,8 +20,16 @@ import { getNetworkRuleFields } from '../background/helpers/rule-fields';
 describe('Cookie Controller Tests', () => {
     const onAppliedCallback = vi.fn(() => {});
 
+    // The controller reads the cookies every second and cannot be stopped.
+    // A real timer could fire after jsdom is torn down and fail the run with
+    // `document is not defined`.
     beforeEach(() => {
+        vi.useFakeTimers();
         onAppliedCallback.mockClear();
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
     });
 
     it('checks apply simple rule', () => {
