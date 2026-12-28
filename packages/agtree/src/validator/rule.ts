@@ -48,6 +48,7 @@ import { QuoteType, QuoteUtils } from '../shared/quotes';
 import { RegExpUtils } from '../shared/regexp';
 import { APP_ESCAPED_CHARACTERS, RegExpSyntax } from '../shared/regexp-syntax';
 import { UNESCAPED_COMMA } from '../shared/unescaped-comma';
+import { SINGLE_USE_MODIFIERS } from '../vocabulary/modifier-groups';
 import { AdgAttributeSelectors } from '../vocabulary/special-attributes';
 import { SPECIAL_PSEUDO_CLASS_NAMES } from '../vocabulary/special-pseudo-classes';
 import { hasProduct, SYNTAX_ADG, SYNTAX_UBO } from '../vocabulary/syntax-flags';
@@ -55,13 +56,6 @@ import { hasProduct, SYNTAX_ADG, SYNTAX_UBO } from '../vocabulary/syntax-flags';
 import { RULE_VALIDATION_MESSAGE, VALIDATION_ERROR_PREFIX } from './constants';
 import { modifierValidator } from './modifier';
 import { formatValues } from './value';
-
-/**
- * Main names of the modifiers that can be in a rule of AdGuard apps only once.
- * The browser extension of AdGuard uses the last one, but it does not load a
- * rule with two different `$domain` lists.
- */
-const SINGLE_USE_MODIFIERS: ReadonlySet<string> = new Set([ADG_DOMAINS_MODIFIER, TO_MODIFIER, DENYALLOW_MODIFIER]);
 
 /**
  * Main names of the modifiers whose rules the browser extensions of AdGuard and Adblock Plus apply themselves, also

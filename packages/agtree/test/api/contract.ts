@@ -229,7 +229,7 @@ export const GUARANTEES = {
             + 'and reports the first conflicting pair. Only the validator reports two different $domain lists for '
             + 'AdGuard Browser Extension, and a missing modifier',
         file: 'test/vocabulary/modifiers.test.ts',
-        state: GuaranteeState.Planned,
+        state: GuaranteeState.Tested,
     },
     'vocabulary.resource-names': {
         text: 'The sets of resource names equal the @adguard/scriptlets version in the catalog, except for a '

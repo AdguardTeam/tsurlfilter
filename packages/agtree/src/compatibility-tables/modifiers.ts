@@ -6,16 +6,12 @@ import { sprintf } from 'sprintf-js';
 
 import { type Modifier } from '../nodes';
 import { parseModifier } from '../parser/fragments';
-import {
-    CSP_MODIFIER,
-    NEGATION_MARKER,
-    NETWORK_MODIFIER,
-    UNDERSCORE,
-} from '../shared/constants';
+import { NEGATION_MARKER, UNDERSCORE } from '../shared/constants';
 import { getErrorMessage } from '../shared/error';
 import { isValidNoopModifier } from '../shared/noop-modifier';
 import { isString } from '../shared/type-guards';
 import { SOURCE_DATA_ERROR_PREFIX, VALIDATION_ERROR_PREFIX } from '../validator/constants';
+import { MODIFIERS_WITHOUT_TYPES } from '../vocabulary/modifier-groups';
 
 import { CompatibilityTableBase } from './base';
 import { ModifierChecks } from './modifier-checks';
@@ -27,17 +23,6 @@ import { type CompatibilityTable } from './types';
 import { RESOURCE_TYPE_MODIFIERS } from './utils/resource-type-modifiers';
 import { isRegisteredValidator, REDIRECT_RESOURCE_VALIDATOR_NAME, validate } from './validators';
 import { ValidationContext } from './validators/types';
-
-/**
- * Modifiers whose conflicts with a request type, e.g. `script`, include the negated type, e.g. `~script`.
- */
-const MODIFIERS_WITHOUT_TYPES: ReadonlySet<string> = new Set([
-    'cname',
-    CSP_MODIFIER,
-    'mp4',
-    NETWORK_MODIFIER,
-    'permissions',
-]);
 
 /**
  * Modifiers that are the same as a negated modifier, e.g. `first-party` for `~third-party`.

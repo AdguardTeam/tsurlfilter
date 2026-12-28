@@ -1914,6 +1914,42 @@
             "previous": "src/utils/adblockers.ts"
         },
         {
+            "current": "src/vocabulary/generated/modifiers.ts",
+            "target": "src/vocabulary/generated/modifiers.ts",
+            "action": "add",
+            "issue": "v6-architecture"
+        },
+        {
+            "current": "src/vocabulary/modifier-groups.ts",
+            "target": "src/vocabulary/modifier-groups.ts",
+            "action": "add",
+            "issue": "v6-architecture"
+        },
+        {
+            "current": "src/vocabulary/modifier-traits.ts",
+            "target": "src/vocabulary/modifier-traits.ts",
+            "action": "add",
+            "issue": "v6-architecture"
+        },
+        {
+            "current": "src/vocabulary/modifiers.ts",
+            "target": "src/vocabulary/modifiers.ts",
+            "action": "add",
+            "issue": "v6-architecture"
+        },
+        {
+            "current": "src/vocabulary/name-table.ts",
+            "target": "src/vocabulary/name-table.ts",
+            "action": "add",
+            "issue": "v6-architecture"
+        },
+        {
+            "current": "src/vocabulary/products.ts",
+            "target": "src/vocabulary/products.ts",
+            "action": "add",
+            "issue": "v6-architecture"
+        },
+        {
             "current": "src/vocabulary/raw-argument-pseudo-classes.ts",
             "target": "src/vocabulary/css-pseudo-classes.ts",
             "action": "merge",
@@ -1942,6 +1978,12 @@
             "current": "src/vocabulary/ubo-selector-common.ts",
             "target": "src/vocabulary/markers.ts",
             "action": "merge",
+            "issue": "v6-architecture"
+        },
+        {
+            "current": "src/vocabulary/verdicts.ts",
+            "target": "src/vocabulary/verdicts.ts",
+            "action": "add",
             "issue": "v6-architecture"
         },
         {

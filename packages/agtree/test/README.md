@@ -16,6 +16,7 @@ and work offline.
 | `golden/` | Literal full-AST and fact fixtures. |
 | `unit/` | Unit tests and architecture self-tests. |
 | `api/` | Public export, type, misuse, and error tests, and checks of `contract/`. |
+| `vocabulary/` | Checks of modifiers, compared with the validator. |
 | `converter/` | Conversion tests. |
 | `validator/` | Validation tests. |
 | `compatibility-tables/` | Compatibility-data tests. |
@@ -277,6 +278,7 @@ use `passWithNoTests` at the root until their owners add tests.
 | `pnpm test:smoke` | Check package imports, exports, types, and test-code stripping. |
 | `pnpm test:package` | Check the packed tarball in an isolated offline consumer. |
 | `pnpm lint:structure` | Run structure self-tests, baseline checks, and the orphan scan. |
+| `pnpm lint:vocabulary` | Check that the generated vocabulary matches the compatibility tables. |
 | `pnpm docs:drift` | Compare committed examples with the latest upstream documents. |
 | `pnpm check:changelog-diff` | Check existing expectation changes against the PR base. |
 

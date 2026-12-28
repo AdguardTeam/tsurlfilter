@@ -3,12 +3,30 @@ import { describe, expect, it } from 'vitest';
 import { modifiersCompatibilityTable } from '../../src/compatibility-tables/modifiers';
 import { Platform } from '../../src/compatibility-tables/platform';
 import { RULE_VALIDATION_MESSAGE } from '../../src/validator/constants';
+import { checkCombination, findModifierId } from '../../src/vocabulary/modifiers';
+import { ProductCode } from '../../src/vocabulary/products';
+import type { CombinationCheck } from '../../src/vocabulary/verdicts';
 import { ValidationPlatform } from '../cases/_schema';
 
 import { COMBINATION_CASES, CombinationVerdict, REPEATED_DOMAIN_CASES } from './combination-cases';
 import { ContractEntry } from './contract-entries';
 import { ContractModel } from './contract-model';
 import { getCombinationVerdict, listModifierFiles, validateText } from './validator-v5';
+
+/**
+ * Checks modifiers with `checkCombination()`.
+ *
+ * @param modifiers Names of the modifiers, with the `~` of a negated one.
+ * @param product Name of the product.
+ *
+ * @returns Verdict.
+ */
+function checkNames(modifiers: readonly string[], product: ValidationPlatform): CombinationCheck {
+    const ids = Int32Array.from(modifiers, (name) => findModifierId(name.replace('~', '')));
+    const negated = Uint8Array.from(modifiers, (name) => Number(name.startsWith('~')));
+    const code = ProductCode[product as keyof typeof ProductCode];
+    return checkCombination(ids, negated, ids.length, false, code, { first: 0, second: 0 });
+}
 
 describe('combinations with a negated modifier', () => {
     const model = ContractModel.load();
@@ -36,13 +54,15 @@ describe('combinations with a negated modifier', () => {
     it.each(COMBINATION_CASES)('$product: $modifiers gives $verdict', ({ product, modifiers, verdict }) => {
         expect(getCombinationVerdict(modifiers, product)).toBe(verdict);
         expect(getCombinationVerdict([...modifiers].reverse(), product)).toBe(verdict);
+        expect(checkNames(modifiers, product)).toBe(verdict);
+        expect(checkNames([...modifiers].reverse(), product)).toBe(verdict);
     });
 });
 
 describe('two $domain lists in a rule', () => {
-    for (const { product, rule, combination } of REPEATED_DOMAIN_CASES) {
-        it.todo(`[v6-architecture] ${product}: checkCombination() gives ${combination} for ${rule}`);
-    }
+    it.each(REPEATED_DOMAIN_CASES)('$product: checkCombination() gives $combination for $rule', (example) => {
+        expect(checkNames(['domain', 'domain'], example.product)).toBe(example.combination);
+    });
 
     it.each(REPEATED_DOMAIN_CASES)('$product: $rule gives $validation', ({ product, rule, validation }) => {
         const messages = validateText(rule, product).map(({ message }) => message);

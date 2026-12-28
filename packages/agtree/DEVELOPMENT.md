@@ -269,6 +269,16 @@ syntaxes support which features. To regenerate wiki pages:
 pnpm --filter @adguard/agtree build-compatibility-tables-wiki
 ```
 
+The checks of modifiers in `src/vocabulary/` read data that is generated from
+the tables of the modifiers. After a change in
+`src/compatibility-tables/modifiers/`, write it again and commit it:
+
+```bash
+pnpm --filter @adguard/agtree generate:vocabulary
+```
+
+`pnpm lint` fails if the data does not match the tables.
+
 ### Acquiring and Verifying the Differential Corpus
 
 The differential tests read upstream filter lists, so every input is pinned in

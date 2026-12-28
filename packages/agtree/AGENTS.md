@@ -58,10 +58,12 @@ packages/agtree/
 │   ├── testing/                # Test-only access, excluded from builds
 │   ├── utils/                  # Public utility barrel (`index.ts`, not for imports in `src/`) and helpers
 │   ├── validator/              # Rule validator
-│   ├── vocabulary/             # Names and markers of the syntaxes
+│   ├── vocabulary/             # Names and markers of the syntaxes, products, checks of modifiers
+│   │   └── generated/          # Data from the compatibility tables, written by a script
 │   └── walker/                 # AST traversal
 ├── test/                       # Cases, compliance, goldens, unit, API and e2e tests
 ├── scripts/                    # Build scripts (transform-dts, compatibility-tables-wiki, etc.)
+│   └── vocabulary/             # Generator of `src/vocabulary/generated/`
 ├── typings/                    # Custom type declarations
 ├── dist/                       # Build output (gitignored)
 ├── rollup.config.ts            # Rollup build config
@@ -95,17 +97,21 @@ packages/agtree/
 - `pnpm test:api:update` — build, then update the export snapshot after an
   intended change
 - `pnpm test:package` — check the packed tarball in an isolated offline consumer
+- `pnpm generate:vocabulary` — write `src/vocabulary/generated/` from the
+  compatibility tables
 - `pnpm docs:drift` — compare committed documentation examples with the latest
   upstream documents. Use `--pinned` for pinned revisions.
   Use `--fail-on-added` to reject unreviewed additions
 - `pnpm check:changelog-diff` — check existing case expectation changes against the PR base
 - `pnpm lint` — run ESLint, TypeScript type checking (including benchmarks),
-  structure checks, and markdownlint
+  structure checks, vocabulary check, and markdownlint
 - `pnpm lint:code` — run ESLint only
 - `pnpm lint:types` — run TypeScript type checking only
 - `pnpm lint:types:mjs` — type-check the plain `.mjs` modules through their JSDoc
 - `pnpm lint:structure` — check imports between source directories and find
   unused source files
+- `pnpm lint:vocabulary` — check that `src/vocabulary/generated/` matches the
+  compatibility tables
 - `pnpm lint:md` — run markdownlint only
 
 ## Contribution Instructions
@@ -113,10 +119,14 @@ packages/agtree/
 You MUST follow the following rules for EVERY task that you perform:
 
 - You MUST verify your changes pass `pnpm lint` (ESLint + type checking +
-  structure checks + markdownlint) before completing a task.
+  structure checks + vocabulary check + markdownlint) before completing a task.
 
 - You MUST run `pnpm test` to verify your changes do not break existing
   functionality.
+
+- Run `pnpm generate:vocabulary` after a change in
+  `src/compatibility-tables/modifiers/` and commit the result. Do not edit
+  `src/vocabulary/generated/` by hand.
 
 - Run `pnpm check:changelog-diff` when a PR changes existing case
   expectations or `test/cases/dialects/_sets.ts`. Such changes need a

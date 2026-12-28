@@ -3,6 +3,9 @@
 Each file represents a specific modifier. The file name is the name of the modifier. For example, `third-party` is
 represented by the file `third-party.yml`.
 
+After a change in this directory, run `pnpm generate:vocabulary` and commit the result. It updates the data for the
+checks in `src/vocabulary/`.
+
 ## File structure
 
 Each file contains an object, where the key is either:
