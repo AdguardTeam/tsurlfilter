@@ -25,7 +25,7 @@ import {
 } from '../../nodes';
 import { type ParseOptions } from '../../options/parse-options';
 import { COMMA } from '../../shared/constants';
-import { domainRecordsOffsetFor } from '../../structural/context';
+import { domainRecordsOffsetFor, selectorListDataOffset } from '../../structural/context';
 import type { ParserContext } from '../../structural/context';
 import {
     CR_BODY_END,
@@ -164,8 +164,6 @@ export class CssInjectionAstBuilder {
         const hasMedia = (injFlags & CSS_INJ_FLAG_HAS_MEDIA) !== 0;
         const hasRemove = (injFlags & CSS_INJ_FLAG_REMOVE) !== 0;
 
-        // Read ALL CSS injection header values into locals BEFORE any sub-parser
-        // call that may overwrite ctx.data (sub-parsers write from offset 0).
         const slSourceStart = data[injBase + CSS_INJ_SL_SOURCE_START];
         const slSourceEnd = data[injBase + CSS_INJ_SL_SOURCE_END];
         const slStartTi = data[injBase + CSS_INJ_SL_START_TI];
@@ -182,11 +180,13 @@ export class CssInjectionAstBuilder {
         if (parseCssSelectorList && ctx) {
             const parserCtx = ctx;
             selectorList = tryCssSubParse(parserCtx, () => {
-                SelectorListParser.parse(parserCtx, slStartTi, slEndTi, 0, DEFAULT_MAX_COMPLEX);
+                // This region is not part of the record of a CSS injection rule
+                const cssOffset = selectorListDataOffset(parserCtx);
+                SelectorListParser.parse(parserCtx, slStartTi, slEndTi, cssOffset, DEFAULT_MAX_COMPLEX);
                 return SelectorListAstBuilder.parse(
                     source,
                     parserCtx.data,
-                    0,
+                    cssOffset,
                     DEFAULT_MAX_COMPLEX,
                     slSourceStart,
                     slSourceEnd,
@@ -236,14 +236,13 @@ export class CssInjectionAstBuilder {
         if (parseCssDeclarationList && ctx) {
             const parserCtx = ctx;
             body.declarationList = tryCssSubParse(parserCtx, () => {
-                // Sub-parse via the CSS pipeline using the existing token arrays.
-                // ctx.data was potentially overwritten by SelectorListParser above,
-                // but dlStartTi/dlEndTi/dlSourceStart/dlSourceEnd are already in locals.
-                DeclarationListParser.parse(parserCtx, dlStartTi, dlEndTi, 0, DEFAULT_MAX_DECLARATIONS);
+                // The nodes of the selectors exist already, so their region is free again
+                const cssOffset = selectorListDataOffset(parserCtx);
+                DeclarationListParser.parse(parserCtx, dlStartTi, dlEndTi, cssOffset, DEFAULT_MAX_DECLARATIONS);
                 return DeclarationListAstBuilder.parse(
                     source,
                     parserCtx.data,
-                    0,
+                    cssOffset,
                     DEFAULT_MAX_DECLARATIONS,
                     dlSourceStart,
                     dlSourceEnd,

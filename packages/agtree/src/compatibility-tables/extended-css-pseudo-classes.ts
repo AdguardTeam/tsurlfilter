@@ -5,11 +5,12 @@
 import { NodeType, type PseudoClassSelector, type Value } from '../nodes';
 import { COLON, OPEN_PARENTHESIS } from '../shared/constants';
 import { isString } from '../shared/type-guards';
+import { ProductCode } from '../vocabulary/product-codes';
 
 import { CompatibilityTableBase } from './base';
 import { ExtendedCssPseudoClassParentheses } from './extended-css-pseudo-class-types';
 import { extendedCssPseudoClassesCompatibilityTableData } from './extended-css-pseudo-classes-compatibility-table-data';
-import { type Platform, PRODUCT_PLATFORMS, ProductCode } from './platform';
+import { type Platform, PRODUCT_PLATFORMS } from './platform';
 import { type ExtendedCssPseudoClassDataSchema } from './schemas';
 import { type CompatibilityTable } from './types';
 import { ValidationContext } from './validators/types';

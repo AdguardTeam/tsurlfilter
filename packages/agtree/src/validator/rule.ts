@@ -6,7 +6,7 @@ import isIp from 'is-ip';
 
 import { ModifierChecks } from '../compatibility-tables/modifier-checks';
 import { modifiersCompatibilityTable } from '../compatibility-tables/modifiers';
-import { Platform, PlatformType, ProductCode } from '../compatibility-tables/platform';
+import { Platform, PlatformType } from '../compatibility-tables/platform';
 import { scriptletsCompatibilityTable } from '../compatibility-tables/scriptlets';
 import { hasManifestV3 } from '../compatibility-tables/utils/manifest-v3';
 import { DnsRewriteChecks } from '../compatibility-tables/validators/dns-rewrite-value';
@@ -48,6 +48,7 @@ import { QuoteType, QuoteUtils } from '../shared/quotes';
 import { RegExpUtils } from '../shared/regexp';
 import { APP_ESCAPED_CHARACTERS, RegExpSyntax } from '../shared/regexp-syntax';
 import { UNESCAPED_COMMA } from '../shared/unescaped-comma';
+import { ProductCode } from '../vocabulary/product-codes';
 import { AdgAttributeSelectors } from '../vocabulary/special-attributes';
 import { SPECIAL_PSEUDO_CLASS_NAMES } from '../vocabulary/special-pseudo-classes';
 import { hasProduct, SYNTAX_ADG, SYNTAX_UBO } from '../vocabulary/syntax-flags';

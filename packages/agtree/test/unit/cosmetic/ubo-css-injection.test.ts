@@ -6,6 +6,7 @@ import { AdgCssInjectionGenerator } from '../../../src/generator/css/adg-css-inj
 import {
     CosmeticRuleType,
     type CssInjectionRule,
+    ListNodeType,
     NodeType,
     type SelectorList,
 } from '../../../src/nodes';
@@ -85,6 +86,10 @@ describe('uBO CSS injection', () => {
             { selector: 'body[style="opacity: 0;"]', declarations: 'opacity: 1 !important;' },
         ],
         ['##.ads:remove()', { selector: '.ads', remove: true }],
+        // An escaped space and a no-break space belong to the name
+        ['##.ads\\ :remove()', { selector: '.ads\\ ', remove: true }],
+        ['##.ads\\\\ :remove()', { selector: '.ads\\\\', remove: true }],
+        ['##.ads\u00a0:style(top: 0)', { selector: '.ads\u00a0', declarations: 'top: 0' }],
         ['gorhill.github.io###pcf #a18 .fail:remove()', { selector: '#pcf #a18 .fail', remove: true }],
         [
             '##body:matches-media((min-width: 1024px) and (max-width: 1920px)):style(padding: 0 !important;)',
@@ -557,6 +562,143 @@ describe('uBO CSS injection with parsed selectors', () => {
             type: NodeType.AttributeSelector,
             value: { value },
         });
+    });
+});
+
+describe('uBO CSS injection parts without a value', () => {
+    const options: CaseParseOptions = { bodies: PARSED, locations: true };
+
+    it('gives an empty :style() no location', () => {
+        expect(parseRule('##.a:style()', options).body.declarationList).toEqual({ type: NodeType.Raw, value: '' });
+    });
+
+    it.each(['##.a:matches-media():remove()', '##.a:not(:matches-path( )):style(top: 0)'])(
+        'rejects %s, where a modifier has no value',
+        (input) => {
+            expect(() => parseRule(input, options)).toThrow(/\(\) needs a value/);
+        },
+    );
+
+    it('has an empty domain list for a generic rule', () => {
+        expect(parseRule('##.a:remove()', options).domains).toEqual({
+            type: ListNodeType.DomainList,
+            separator: ',',
+            children: [],
+        });
+    });
+
+    it.each<[string, true | undefined]>([
+        ['##.a:matches-path(/x):remove()', undefined],
+        ['##.a:not(:matches-path(/x)):remove()', true],
+    ])('sets the exception flag of the modifier in %s to %s', (input, exception) => {
+        expect(parseRule(input, options).modifiers?.children[0].exception).toBe(exception);
+    });
+
+    it('locates the rule with the whitespace around it, and the body without it', () => {
+        const rule = parseRule(' ##.a:remove() ', options);
+
+        expect(rule).toMatchObject({ start: 0, end: 15, body: { start: 3, end: 14 } });
+    });
+});
+
+describe('uBO CSS injection selectors around modifiers', () => {
+    it.each<[string, NodeRange[]]>([
+        // A modifier before the selector
+        ['##:matches-path(/x).a:remove()', [
+            ['ComplexSelector', '.a', 19, 21],
+            ['ClassSelector', '.a', 19, 21],
+        ]],
+        ['##:matches-path(/x)  .a:remove()', [
+            ['ComplexSelector', '.a', 21, 23],
+            ['ClassSelector', '.a', 21, 23],
+        ]],
+        ['##:matches-path(/x) :matches-media(print) .a:remove()', [
+            ['ComplexSelector', '.a', 42, 44],
+            ['ClassSelector', '.a', 42, 44],
+        ]],
+        // A modifier after the selector
+        ['##.a:matches-path(/x):remove()', [
+            ['ComplexSelector', '.a', 2, 4],
+            ['ClassSelector', '.a', 2, 4],
+        ]],
+        ['##.a :matches-path(/x) :remove()', [
+            ['ComplexSelector', '.a', 2, 4],
+            ['ClassSelector', '.a', 2, 4],
+        ]],
+        // The whitespace on both sides of a modifier is one combinator
+        ['##.a :matches-path(/x) .b:remove()', [
+            ['ComplexSelector', '.a :matches-path(/x) .b', 2, 25],
+            ['ClassSelector', '.a', 2, 4],
+            ['SelectorCombinator', ' ', 4, 5],
+            ['ClassSelector', '.b', 23, 25],
+        ]],
+        ['##.a :matches-path(/x):matches-media(print).b:remove()', [
+            ['ComplexSelector', '.a :matches-path(/x):matches-media(print).b', 2, 45],
+            ['ClassSelector', '.a', 2, 4],
+            ['SelectorCombinator', ' ', 4, 5],
+            ['ClassSelector', '.b', 43, 45],
+        ]],
+        // The whitespace around a combinator is not a combinator
+        ['##.a :matches-path(/x) > .b:remove()', [
+            ['ComplexSelector', '.a :matches-path(/x) > .b', 2, 27],
+            ['ClassSelector', '.a', 2, 4],
+            ['SelectorCombinator', '>', 23, 24],
+            ['ClassSelector', '.b', 25, 27],
+        ]],
+        ['##.a > :matches-path(/x) .b:remove()', [
+            ['ComplexSelector', '.a > :matches-path(/x) .b', 2, 27],
+            ['ClassSelector', '.a', 2, 4],
+            ['SelectorCombinator', '>', 5, 6],
+            ['ClassSelector', '.b', 25, 27],
+        ]],
+        // A modifier next to a comma
+        ['##.a:matches-path(/x) , .b:remove()', [
+            ['ComplexSelector', '.a', 2, 4],
+            ['ClassSelector', '.a', 2, 4],
+            ['ComplexSelector', '.b', 24, 26],
+            ['ClassSelector', '.b', 24, 26],
+        ]],
+        ['##.a, :matches-path(/x) .b:remove()', [
+            ['ComplexSelector', '.a', 2, 4],
+            ['ClassSelector', '.a', 2, 4],
+            ['ComplexSelector', '.b', 24, 26],
+            ['ClassSelector', '.b', 24, 26],
+        ]],
+        // The whole wrapper of a negated modifier is left out, another `:not()` stays
+        ['##.a:not(:matches-path(/x)):not(.b):remove()', [
+            ['ComplexSelector', '.a:not(:matches-path(/x)):not(.b)', 2, 35],
+            ['ClassSelector', '.a', 2, 4],
+            ['PseudoClassSelector', ':not(.b)', 27, 35],
+            ['Value', 'not', 28, 31],
+            ['Value', '.b', 32, 34],
+        ]],
+    ])('locates the selectors of %s', (input, expected) => {
+        const { selectorList } = parseRule(input, { bodies: PARSED, locations: true }).body;
+
+        expect(selectorList.type).toBe(NodeType.SelectorList);
+        expect(listSourceRanges(input, selectorList).slice(1)).toEqual(expected);
+    });
+
+    it.each([
+        ['##:matches-path(/x):remove()', ''],
+        ['##.a, :matches-path(/x):remove()', '.a,'],
+        ['##:matches-path(/x), .a:remove()', ', .a'],
+        ['##.a > :matches-path(/x):remove()', '.a >'],
+        // Doubled quotes are an escape only in the HTML filtering rules of AdGuard
+        ['##[a="b""c"]:remove()', '[a="b""c"]'],
+        // The names on both sides of a modifier are not joined to one name
+        ['##.a:matches-path(/x)div:remove()', '.adiv'],
+    ])('keeps the selector of %s raw: %j', (input, value) => {
+        expect(parseRule(input, { bodies: PARSED }).body.selectorList).toEqual({ type: NodeType.Raw, value });
+    });
+
+    it('reads a non-breaking space as part of a name, like in an AdGuard rule', () => {
+        const [ubo, adg] = ['##.a\u00a0:style(top: 0)', '#$#.a\u00a0{ top: 0 }'].map(
+            (input) => parseRule(input, { bodies: PARSED }).body.selectorList,
+        );
+
+        expect(ubo).toMatchObject({ children: [{ children: [{ value: 'a\u00a0' }] }] });
+        expect(ubo).toEqual(adg);
     });
 });
 

@@ -15,7 +15,6 @@ import { ParameterListAstBuilder } from '../../src/ast-builder/misc/parameter-li
 import { HostRuleAstBuilder } from '../../src/ast-builder/network/host-rule';
 import { NetworkRuleAstBuilder } from '../../src/ast-builder/network/network-rule';
 import { RuleParserPipeline, type StructuralParseResult } from '../../src/ast-builder/rule-parser';
-import { ProductCode, type SpecificProductCode } from '../../src/compatibility-tables/platform';
 import { FilterListScanner } from '../../src/cursor/filter-list-scanner';
 import { AdblockSyntaxError } from '../../src/errors/adblock-syntax-error';
 import { CapacityOverflowError, REGION_TOKENS } from '../../src/errors/capacity-overflow-error';
@@ -88,6 +87,7 @@ import { NR_MODIFIER_RECORDS_OFFSET } from '../../src/structural/network/constan
 import { isCssWhitespace } from '../../src/tokenizer/css/css-token-utils';
 import { TokenType } from '../../src/tokenizer/token-types';
 import { Tokenizer } from '../../src/tokenizer/tokenizer';
+import { ProductCode, type SpecificProductCode } from '../../src/vocabulary/product-codes';
 import { type CursorSnapshot, fromAst } from '../cases/_facts';
 import { type CaseOptions, DialectConfiguration } from '../cases/_schema';
 import { DialectSets } from '../cases/dialects/_sets';
@@ -235,7 +235,7 @@ export function parseSpecializedRule(
         if (structural.kind !== RuleKind.Comment) {
             CommentParser.parse(ctx);
         }
-        return CommentAstBuilder.parse(input, ctx.data, 0, parserOptions);
+        return CommentAstBuilder.parse(ctx, 0, parserOptions);
     }
     if (archetype.category === RuleCategory.Network) {
         if (archetype.type === NetworkRuleType.HostRule) {
@@ -255,7 +255,7 @@ export function parseSpecializedRule(
             return ElementHidingAstBuilder.parse(input, ctx.data, 0, ctx.maxMods, parserOptions);
         case CosmeticRuleType.CssInjectionRule:
             if ((ctx.data[CR_FLAGS_OFFSET] & CR_FLAG_BODY_UBO_CSS_INJECTION) !== 0) {
-                return UboCssInjectionAstBuilder.parse(input, ctx.data, 0, ctx.maxMods, ctx.maxDomains, parserOptions);
+                return UboCssInjectionAstBuilder.parse(ctx, 0, parserOptions);
             }
             return CssInjectionAstBuilder.parse(
                 input,
@@ -380,9 +380,6 @@ function describeStructuralFamily(
     } else {
         descriptor.cosmetic = StructuralCosmeticFamily.ElementHiding;
     }
-    if (descriptor.product === ProductCode.Abp && options.parseAbpSpecificRules === false) {
-        throw new Error('ABP snippet rules are disabled by parseAbpSpecificRules option');
-    }
     if (descriptor.product === ProductCode.Ubo && options.parseUboSpecificRules === false) {
         throw new Error('uBO scriptlet rules are disabled by parseUboSpecificRules option');
     }
@@ -412,7 +409,7 @@ function parseDescribedCosmetic(
         case StructuralCosmeticFamily.CssInjection:
             return CssInjectionAstBuilder.parse(input, ctx.data, 0, ctx.maxMods, ctx.maxDomains, options, ctx);
         case StructuralCosmeticFamily.UboCssInjection:
-            return UboCssInjectionAstBuilder.parse(input, ctx.data, 0, ctx.maxMods, ctx.maxDomains, options);
+            return UboCssInjectionAstBuilder.parse(ctx, 0, options);
         case StructuralCosmeticFamily.HtmlFiltering:
             return HtmlFilteringAstBuilder.parse(input, ctx.data, 0, ctx.maxMods, options);
         case StructuralCosmeticFamily.JsInjection:
@@ -451,7 +448,7 @@ export function parseStructuralSpecializedRule(
     const structural = parser.parseStructural(input, parserOptions);
     const descriptor = describeStructuralFamily(structural, parserOptions);
     if (descriptor.kind === RuleKind.Comment) {
-        return CommentAstBuilder.parse(input, structural.ctx.data, 0, parserOptions);
+        return CommentAstBuilder.parse(structural.ctx, 0, parserOptions);
     }
     if (descriptor.kind === RuleKind.Network) {
         if (parserOptions.parseHostRules && descriptor.hostCandidate) {

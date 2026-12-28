@@ -21,6 +21,7 @@ import type {
     Raw,
     Value,
 } from '../../nodes';
+import { trimCssText } from '../../shared/css-text';
 import { domainRecordsOffsetFor } from '../../structural/context';
 import {
     CR_BODY_END,
@@ -348,7 +349,7 @@ export class ElementHidingAstBuilder {
             cleanedSelector += source.slice(cursor, bodyEnd);
         }
 
-        cleanedSelector = cleanedSelector.trim();
+        cleanedSelector = trimCssText(cleanedSelector);
 
         const modifierList: ModifierList = {
             type: NodeType.ModifierList,

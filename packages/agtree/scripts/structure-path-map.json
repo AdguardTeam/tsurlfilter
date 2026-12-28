@@ -236,6 +236,12 @@
             "issue": "v6-architecture"
         },
         {
+            "current": "src/ast-builder/rule.ts",
+            "target": "src/ast-builder/rule.ts",
+            "action": "keep",
+            "issue": "v6-architecture"
+        },
+        {
             "current": "src/ast-utils/clone.ts",
             "target": null,
             "action": "remove",
@@ -1912,6 +1918,12 @@
             "action": "keep",
             "issue": "v6-architecture",
             "previous": "src/utils/adblockers.ts"
+        },
+        {
+            "current": "src/vocabulary/product-codes.ts",
+            "target": "src/vocabulary/product-codes.ts",
+            "action": "keep",
+            "issue": "v6-architecture"
         },
         {
             "current": "src/vocabulary/raw-argument-pseudo-classes.ts",

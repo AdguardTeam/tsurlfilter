@@ -365,10 +365,7 @@ describe('structural cursor and AST equivalence', () => {
     });
 
     it('leaves structural accessors intact during materialization', () => {
-        expect(
-            report.materializedAccessors.length,
-            `${known.materializedAccessors.issue}: ${known.materializedAccessors.invariant}`,
-        ).toBe(known.materializedAccessors.count);
+        expect(report.materializedAccessors).toEqual([]);
     });
 
     it('keeps structural and AST error verdicts equal', () => {

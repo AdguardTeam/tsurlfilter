@@ -234,12 +234,8 @@
             "FilterListPipeline": {
                 "kind": "class",
                 "static": [
-                    "buildRuleAst",
-                    "createEmptyRule",
                     "createFilterList",
-                    "createIgnoredRule",
-                    "createInvalidRule",
-                    "dispatchCosmetic"
+                    "createInvalidRule"
                 ],
                 "instance": [
                     "parse",
@@ -248,10 +244,7 @@
             },
             "FilterListScanner": {
                 "kind": "class",
-                "static": [
-                    "checkCtxStatus",
-                    "hardCapForRegion"
-                ],
+                "static": [],
                 "instance": [
                     "reset",
                     "scan",
@@ -657,20 +650,15 @@
             },
             "RuleParserPipeline": {
                 "kind": "class",
-                "static": [
-                    "createEmptyRule",
-                    "dispatchCosmetic"
-                ],
+                "static": [],
                 "instance": [
-                    "buildAst",
                     "loadBlank",
                     "loadRule",
                     "parse",
                     "parseFromCurrentCtx",
                     "parseRange",
                     "parseStructural",
-                    "reset",
-                    "surfaceStructuralOverflow"
+                    "reset"
                 ]
             },
             "SAFARI_CB_AFFINITY": {
@@ -1205,6 +1193,7 @@
                     "complexSourceEnd",
                     "complexSourceStart",
                     "parse",
+                    "skipExcluded",
                     "writeComplexRecord"
                 ],
                 "instance": []

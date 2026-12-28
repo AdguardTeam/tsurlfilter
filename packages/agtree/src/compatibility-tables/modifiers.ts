@@ -16,11 +16,12 @@ import { getErrorMessage } from '../shared/error';
 import { isValidNoopModifier } from '../shared/noop-modifier';
 import { isString } from '../shared/type-guards';
 import { SOURCE_DATA_ERROR_PREFIX, VALIDATION_ERROR_PREFIX } from '../validator/constants';
+import { ProductCode } from '../vocabulary/product-codes';
 
 import { CompatibilityTableBase } from './base';
 import { ModifierChecks } from './modifier-checks';
 import { modifiersCompatibilityTableData } from './modifiers-compatibility-table-data';
-import { type Platform, ProductCode } from './platform';
+import { type Platform } from './platform';
 import { redirectResourceTable } from './redirect-resource-bridge';
 import { type ModifierDataSchema } from './schemas';
 import { type CompatibilityTable } from './types';

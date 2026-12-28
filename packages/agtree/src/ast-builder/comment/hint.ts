@@ -9,7 +9,6 @@ import {
     type Hint,
     type HintCommentRule,
     NodeType,
-    type ParameterList,
     RuleCategory,
 } from '../../nodes';
 import type { ParseOptions } from '../../options/parse-options';
@@ -23,92 +22,38 @@ import {
     HINT_RECORD_STRIDE,
     MAX_HINT_COUNT,
 } from '../../structural/comment/hint';
-import { createParserContext, initParserContext } from '../../structural/context';
-import { ParameterListParser as ParameterListStage2Parser, PL_BUFFER_SIZE } from '../../structural/misc/parameter-list';
-import { Tokenizer } from '../../tokenizer/tokenizer';
+import { findTokenAt, type ParserContext } from '../../structural/context';
+import { ParameterListParser, PL_BUFFER_SIZE } from '../../structural/misc/parameter-list';
 import { SYNTAX_ADG } from '../../vocabulary/syntax-flags';
 import { ParameterListAstBuilder } from '../misc/parameter-list';
 import { ValueAstBuilder } from '../misc/value';
-
-/**
- * Default token capacity for parameter list tokenization.
- */
-const PL_TOKEN_CAPACITY = 1024;
-
-/**
- * Reusable tokenizer for parameter list parsing.
- */
-const plTokenizer = new Tokenizer(PL_TOKEN_CAPACITY);
-
-/**
- * Reusable parser context for parameter list parsing.
- */
-const plCtx = createParserContext();
-
-/**
- * Reusable output buffer for parameter list parsing.
- */
-const plBuf = new Int32Array(PL_BUFFER_SIZE);
-
-/**
- * Parses a parenthesised, comma-separated parameter list from a source string.
- *
- * @param source Original source string.
- * @param paramsStart Source offset of the opening `(` (inclusive).
- * @param paramsEnd Source offset just past the closing `)` (exclusive).
- * @param isLocIncluded Whether to attach source locations to AST nodes.
- *
- * @returns ParameterList AST node.
- */
-function parseParameterList(
-    source: string,
-    paramsStart: number,
-    paramsEnd: number,
-    isLocIncluded: boolean,
-): ParameterList {
-    const innerStart = paramsStart + 1;
-    const innerEnd = paramsEnd - 1;
-
-    try {
-        const tokenCount = plTokenizer.tokenizeRange(source, innerStart, innerEnd);
-        initParserContext(plCtx, source, plTokenizer, innerStart);
-
-        ParameterListStage2Parser.parse(plCtx, 0, tokenCount, innerStart, innerEnd, plBuf);
-
-        return ParameterListAstBuilder.parse(source, plBuf, isLocIncluded);
-    } finally {
-        // `source` is the whole filter list when a list is parsed. This tokenizer and
-        // context live as long as the module does, so they must not keep it reachable
-        // (nor the token buffers it may have grown to fit a long list).
-        plTokenizer.reset();
-        plCtx.source = '';
-    }
-}
 
 /**
  * Builds {@link HintCommentRule} AST nodes from parsed data.
  */
 export class HintCommentAstBuilder {
     /**
-     * Builds a {@link HintCommentRule} node from parsed buffer data.
+     * Builds a {@link HintCommentRule} node from the record and the tokens of the rule.
      *
-     * @param source Original source string.
-     * @param data Buffer written by `HintCommentParser.parse`.
-     * @param dataOffset Offset within `data` where the comment header starts.
+     * @param ctx Parser context, after `HintCommentParser.parse`.
+     * @param dataOffset Offset within `ctx.data` where the comment header starts.
      * @param options Parse options.
      *
      * @returns HintCommentRule AST node.
      */
     public static parse(
-        source: string,
-        data: Int32Array,
+        ctx: ParserContext,
         dataOffset = 0,
         options: ParseOptions = {},
     ): HintCommentRule {
+        const { source, data } = ctx;
+        const isLocIncluded = options.isLocIncluded ?? false;
         // Never read past the fixed comment-record capacity, even if a caller
         // builds from a buffer the parser did not write (defensive bound).
         const count = Math.min(data[dataOffset + CM_HINT_COUNT_OFFSET], MAX_HINT_COUNT);
         const children: Hint[] = new Array(count);
+        let params: Int32Array | undefined;
+        let ti = 0;
 
         for (let i = 0; i < count; i += 1) {
             const base = dataOffset + CM_HINT_RECORDS_OFFSET + i * HINT_RECORD_STRIDE;
@@ -117,7 +62,7 @@ export class HintCommentAstBuilder {
             const paramsStart = data[base + HINT_FIELD_PARAMS_START];
             const paramsEnd = data[base + HINT_FIELD_PARAMS_END];
 
-            const name = ValueAstBuilder.parse(source, nameStart, nameEnd, options.isLocIncluded ?? false);
+            const name = ValueAstBuilder.parse(source, nameStart, nameEnd, isLocIncluded);
 
             const hint: Hint = {
                 type: NodeType.Hint,
@@ -125,15 +70,18 @@ export class HintCommentAstBuilder {
             };
 
             if (paramsStart !== -1) {
-                hint.params = parseParameterList(
-                    source,
-                    paramsStart,
-                    paramsEnd,
-                    options.isLocIncluded ?? false,
-                );
+                // The parentheses are not part of the list
+                const listStart = paramsStart + 1;
+                const listEnd = paramsEnd - 1;
+                const startTi = findTokenAt(ctx, ti, listStart);
+                ti = findTokenAt(ctx, startTi, listEnd);
+
+                params ??= new Int32Array(PL_BUFFER_SIZE);
+                ParameterListParser.parse(ctx, startTi, ti, listStart, listEnd, params);
+                hint.params = ParameterListAstBuilder.parse(source, params, isLocIncluded);
             }
 
-            if (options.isLocIncluded) {
+            if (isLocIncluded) {
                 hint.start = nameStart;
                 hint.end = paramsStart !== -1 ? paramsEnd : nameEnd;
             }
@@ -148,7 +96,7 @@ export class HintCommentAstBuilder {
             children,
         };
 
-        if (options.isLocIncluded) {
+        if (isLocIncluded) {
             result.start = 0;
             result.end = source.length;
         }

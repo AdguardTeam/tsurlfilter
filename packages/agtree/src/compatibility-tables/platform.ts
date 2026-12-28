@@ -4,21 +4,7 @@
  */
 
 import { AdblockProduct } from '../vocabulary/dialects';
-
-/**
- * Product identifiers (short codes).
- */
-export enum ProductCode {
-    Adg = 'adg',
-    Ubo = 'ubo',
-    Abp = 'abp',
-    Any = 'any',
-}
-
-/**
- * Specific (non-wildcard) product codes.
- */
-export type SpecificProductCode = Exclude<ProductCode, ProductCode.Any>;
+import { ProductCode, type SpecificProductCode } from '../vocabulary/product-codes';
 
 /**
  * Platform type identifiers.

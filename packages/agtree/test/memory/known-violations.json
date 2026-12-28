@@ -1,10 +1,9 @@
 {
     "sourceMarkers": {
         "invariant": "released-sources-collectable",
-        "family": "ubo-style-and-domain-list-return-and-throw",
-        "count": 3,
+        "family": "domain-list-return-and-throw",
+        "count": 2,
         "scenarios": [
-            "uBO style rule",
             "domain list",
             "domain list throw"
         ],

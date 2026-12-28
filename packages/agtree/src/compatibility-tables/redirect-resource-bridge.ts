@@ -15,9 +15,10 @@ import { sprintf } from 'sprintf-js';
 
 import { EMPTY, NEWLINE, SPACE } from '../shared/constants';
 import { SOURCE_DATA_ERROR_PREFIX, VALIDATION_ERROR_PREFIX } from '../validator/constants';
+import { ProductCode } from '../vocabulary/product-codes';
 
 import { CompatibilityTableBase } from './base';
-import { type Platform, ProductCode } from './platform';
+import { type Platform } from './platform';
 import { redirectsCompatibilityTableData } from './redirects-compatibility-table-data';
 import { type RedirectDataSchema } from './schemas';
 import { hasManifestV3 } from './utils/manifest-v3';

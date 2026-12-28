@@ -10,23 +10,7 @@
  * some rules with a regexp value. The callback may allocate too.
  */
 
-/* eslint-disable no-bitwise */
-
 import type { ParserCapacity } from '../ast-builder/capacity';
-import {
-    CapacityOverflowError,
-    REGION_DOMAINS,
-    REGION_MODIFIERS,
-    REGION_SCRIPTLET_BODY,
-    REGION_TOKENS,
-} from '../errors/capacity-overflow-error';
-import type { CapacityRegion } from '../errors/capacity-overflow-error';
-import {
-    MAX_DOMAIN_CAPACITY,
-    MAX_MODIFIER_CAPACITY,
-    MAX_SCRIPTLET_BODY_CAPACITY,
-    MAX_TOKEN_CAPACITY,
-} from '../limits';
 import type { RuleParserOptions } from '../options/rule-parser-options';
 import { findLineEnd } from '../shared/lines/find-line-end';
 import { firstLineStart } from '../shared/lines/first-line-start';
@@ -34,11 +18,9 @@ import { skipLineBreak } from '../shared/lines/skip-line-break';
 import { findRuleEnd, findRuleStart } from '../shared/rule-range';
 import {
     createParserContext,
-    CTX_STATUS_HARD_CAP,
-    CTX_STATUS_OK,
-    CTX_STATUS_OVERFLOW,
     initParserContext,
     resetCtxData,
+    throwOnOverflow,
     updateTokenArrays,
 } from '../structural/context';
 import type { ParserContext } from '../structural/context';
@@ -47,12 +29,6 @@ import { PlainNetworkRuleFastPath } from '../structural/network/plain-network-ru
 import { SeparatorFinder } from '../structural/network/separator-finder';
 import { RuleKind, StructuralRuleParser } from '../structural/rule';
 import { Tokenizer } from '../tokenizer/tokenizer';
-
-/**
- * Error message used when the data buffer (modifiers / domains / scriptlet
- * body) overflows at current capacity and `grow` is `false`.
- */
-const ERR_DATA_BUFFER_OVERFLOW = 'Parser data buffer overflow: rule too large for current capacity';
 
 /**
  * Initial number of tokens that the buffers hold. Most rules have 5–50 tokens,
@@ -268,10 +244,7 @@ export class FilterListScanner {
             initParserContext(ctx, source, tokenizer, start);
 
             const kind = StructuralRuleParser.parse(ctx, 0, tokenCount, 0, options);
-            const overflowError = FilterListScanner.checkCtxStatus(ctx);
-            if (overflowError !== null) {
-                throw overflowError;
-            }
+            throwOnOverflow(ctx);
 
             onRule(kind, lineStart, lineEnd, ctx);
         } catch (error: unknown) {
@@ -281,54 +254,6 @@ export class FilterListScanner {
             }
             onRuleError(error, lineStart, lineEnd);
         }
-    }
-
-    /**
-     * Return the hard cap for a given capacity region.
-     *
-     * @param region The capacity region.
-     *
-     * @returns The hard cap for the region.
-     */
-    private static hardCapForRegion(region: CapacityRegion): number {
-        switch (region) {
-            case REGION_TOKENS: return MAX_TOKEN_CAPACITY;
-            case REGION_MODIFIERS: return MAX_MODIFIER_CAPACITY;
-            case REGION_DOMAINS: return MAX_DOMAIN_CAPACITY;
-            case REGION_SCRIPTLET_BODY: return MAX_SCRIPTLET_BODY_CAPACITY;
-            default: return MAX_TOKEN_CAPACITY;
-        }
-    }
-
-    /**
-     * Check `ctx.status` after a `StructuralRuleParser.parse()` call and convert any
-     * overflow condition into an `Error` (or `CapacityOverflowError`).
-     *
-     * Resets `ctx.status` and `ctx.overflowRegion` before returning so the
-     * context is safe to reuse for the next rule.
-     *
-     * @param ctx The parser context to inspect.
-     *
-     * @returns `null` when the parse was clean; an `Error` instance when an
-     *   overflow was detected.
-     */
-    private static checkCtxStatus(ctx: ParserContext): Error | null {
-        if (ctx.status === CTX_STATUS_HARD_CAP) {
-            const { overflowRegion } = ctx;
-            // eslint-disable-next-line no-param-reassign
-            ctx.status = CTX_STATUS_OK;
-            // eslint-disable-next-line no-param-reassign
-            ctx.overflowRegion = undefined;
-            const region: CapacityRegion = overflowRegion ?? REGION_TOKENS;
-            const hardCap = FilterListScanner.hardCapForRegion(region);
-            return new CapacityOverflowError(region, hardCap + 1, hardCap);
-        }
-        if (ctx.status === CTX_STATUS_OVERFLOW) {
-            // eslint-disable-next-line no-param-reassign
-            ctx.status = CTX_STATUS_OK;
-            return new Error(ERR_DATA_BUFFER_OVERFLOW);
-        }
-        return null;
     }
 
     /**

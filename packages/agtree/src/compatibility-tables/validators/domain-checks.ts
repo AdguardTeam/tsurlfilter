@@ -14,7 +14,8 @@ import {
 } from '../../shared/constants';
 import { RegExpUtils } from '../../shared/regexp';
 import { RegExpSyntax } from '../../shared/regexp-syntax';
-import { Platform, PlatformType, ProductCode } from '../platform';
+import { ProductCode } from '../../vocabulary/product-codes';
+import { Platform, PlatformType } from '../platform';
 
 /**
  * Matches a domain between slashes that has no other unescaped slash.

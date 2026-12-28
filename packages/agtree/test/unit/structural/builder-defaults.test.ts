@@ -4,13 +4,13 @@ import { CssInjectionAstBuilder } from '../../../src/ast-builder/cosmetic/css-in
 import { JsInjectionAstBuilder } from '../../../src/ast-builder/cosmetic/js-injection';
 import { ScriptletInjectionAstBuilder } from '../../../src/ast-builder/cosmetic/scriptlet-injection';
 import { NetworkRuleAstBuilder } from '../../../src/ast-builder/network/network-rule';
-import { ProductCode } from '../../../src/compatibility-tables/platform';
 import { CosmeticRuleType, NetworkRuleType } from '../../../src/nodes';
 import { RuleClassifier } from '../../../src/structural/classifier';
 import { createParserContext, initParserContext } from '../../../src/structural/context';
 import { parseCommonCosmeticHeader } from '../../../src/structural/cosmetic/cosmetic-common';
 import { StructuralRuleParser } from '../../../src/structural/rule';
 import { Tokenizer } from '../../../src/tokenizer/tokenizer';
+import { ProductCode } from '../../../src/vocabulary/product-codes';
 
 const tokenizer = new Tokenizer(1024);
 const ctx = createParserContext();

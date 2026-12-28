@@ -9,8 +9,19 @@
  */
 
 import type { CapacityRegion, GrowableRegion } from '../errors/capacity-overflow-error';
-import { REGION_DOMAINS, REGION_MODIFIERS, REGION_SCRIPTLET_BODY } from '../errors/capacity-overflow-error';
-import { MAX_DOMAIN_CAPACITY, MAX_MODIFIER_CAPACITY, MAX_SCRIPTLET_BODY_CAPACITY } from '../limits';
+import {
+    CapacityOverflowError,
+    REGION_DOMAINS,
+    REGION_MODIFIERS,
+    REGION_SCRIPTLET_BODY,
+    REGION_TOKENS,
+} from '../errors/capacity-overflow-error';
+import {
+    MAX_DOMAIN_CAPACITY,
+    MAX_MODIFIER_CAPACITY,
+    MAX_SCRIPTLET_BODY_CAPACITY,
+    MAX_TOKEN_CAPACITY,
+} from '../limits';
 import { RegexLiteralFinder, skipRegexFlags } from '../shared/regex-pattern';
 import { TokenType } from '../tokenizer/token-types';
 import type { Tokenizer } from '../tokenizer/tokenizer';
@@ -65,6 +76,16 @@ export const CTX_STATUS_HARD_CAP = 2;
  */
 export const DATA_HEADER_SIZE = EH_UBO_MODS_DATA_SLOTS
     + Math.max(NR_MODIFIER_RECORDS_OFFSET, CR_MODIFIER_RECORDS_OFFSET);
+
+/**
+ * Hard cap of every region.
+ */
+const HARD_CAPS: Readonly<Record<CapacityRegion, number>> = {
+    [REGION_TOKENS]: MAX_TOKEN_CAPACITY,
+    [REGION_MODIFIERS]: MAX_MODIFIER_CAPACITY,
+    [REGION_DOMAINS]: MAX_DOMAIN_CAPACITY,
+    [REGION_SCRIPTLET_BODY]: MAX_SCRIPTLET_BODY_CAPACITY,
+};
 
 /**
  * Default initial number of tokens per rule.
@@ -281,15 +302,13 @@ export function growCtxRegion(
     const oldMaxScriptlet = ctx.maxScriptletBody;
 
     let oldCapacity = oldMaxScriptlet;
-    let hardCap = MAX_SCRIPTLET_BODY_CAPACITY;
     if (region === REGION_MODIFIERS) {
         oldCapacity = oldMaxMods;
-        hardCap = MAX_MODIFIER_CAPACITY;
     } else if (region === REGION_DOMAINS) {
         oldCapacity = oldMaxDomains;
-        hardCap = MAX_DOMAIN_CAPACITY;
     }
 
+    const hardCap = HARD_CAPS[region];
     if (needed > hardCap) {
         return false;
     }
@@ -431,6 +450,31 @@ export function initParserContext(
 }
 
 /**
+ * Throws if the last structural parse ran out of capacity. The context is ready for the next rule after that.
+ *
+ * @param ctx Parser context.
+ *
+ * @throws CapacityOverflowError if a region would exceed its hard cap.
+ * @throws Error if a buffer that may not grow is full.
+ */
+export function throwOnOverflow(ctx: ParserContext): void {
+    const { status, overflowRegion } = ctx;
+    if (status === CTX_STATUS_OK) {
+        return;
+    }
+
+    ctx.status = CTX_STATUS_OK;
+    ctx.overflowRegion = undefined;
+
+    if (status === CTX_STATUS_HARD_CAP) {
+        const region = overflowRegion ?? REGION_TOKENS;
+        throw new CapacityOverflowError(region, HARD_CAPS[region] + 1, HARD_CAPS[region]);
+    }
+
+    throw new Error('Parser data buffer overflow: rule too large for current capacity');
+}
+
+/**
  * Returns the source-string start index of a token.
  * Token `i` starts where token `i-1` ended. Token 0 starts at `sourceStart`.
  *
@@ -441,6 +485,22 @@ export function initParserContext(
  */
 export function tokenStart(ctx: ParserContext, ti: number): number {
     return ti === 0 ? ctx.sourceStart : ctx.ends[ti - 1];
+}
+
+/**
+ * Finds the token that starts at a source offset.
+ *
+ * @param ctx Parser context.
+ * @param ti Token index where the search starts.
+ * @param offset Source offset where a token starts, or the end of the last token.
+ *
+ * @returns Token index, or the number of the tokens for the end of the last one.
+ */
+export function findTokenAt(ctx: ParserContext, ti: number, offset: number): number {
+    while (tokenStart(ctx, ti) < offset) {
+        ti += 1;
+    }
+    return ti;
 }
 
 /**
@@ -614,6 +674,10 @@ export function scriptletBodyDataOffset(ctx: ParserContext): number {
  * begins in `ctx.data`. This is the data offset passed to
  * {@link SelectorListParser.parse} when invoked from a cosmetic body
  * parser (e.g. ADG/uBO HTML filtering).
+ *
+ * Only the record of an HTML filtering rule uses the region. The builder of CSS
+ * injection rules writes the selectors and declarations there, so that it does
+ * not change the record of its rule.
  *
  * The region occupies the last {@link SL_MIN_DATA_SLOTS} slots of the buffer,
  * regardless of whether the rule carries an AdGuard `[$…]` modifier list.

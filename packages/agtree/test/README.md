@@ -314,6 +314,7 @@ fixes or reintroduces its defect.
 | Suite | Checks |
 | --- | --- |
 | `state/capacity.test.ts` | Small capacities against the default ones, with and without growth. |
+| `state/record-purity.test.ts` | Building a rule twice: the record stays the same, and so does the node. |
 | `state/reuse.test.ts` | Order of the inputs, poisoning inputs and re-entrancy with a reused parser. |
 | `memory/retention.test.ts` | Weak references and independent heap snapshots of retained text. |
 | `equivalence/dialects.test.ts` | Results that depend on the accepted dialects, and those that do not. |

@@ -5,34 +5,8 @@
  * calls for optimal performance.
  */
 
-import { ProductCode } from '../compatibility-tables/platform';
 import { AdblockSyntaxError } from '../errors/adblock-syntax-error';
-import {
-    CapacityOverflowError,
-    REGION_DOMAINS,
-    REGION_MODIFIERS,
-    REGION_SCRIPTLET_BODY,
-    REGION_TOKENS,
-} from '../errors/capacity-overflow-error';
-import type { CapacityRegion } from '../errors/capacity-overflow-error';
-import {
-    MAX_DOMAIN_CAPACITY,
-    MAX_MODIFIER_CAPACITY,
-    MAX_SCRIPTLET_BODY_CAPACITY,
-    MAX_TOKEN_CAPACITY,
-} from '../limits';
-import {
-    type AnyRule,
-    type CssInjectionRule,
-    type ElementHidingRule,
-    type EmptyRule,
-    type HtmlFilteringRule,
-    type JsInjectionRule,
-    NodeType,
-    type RawRule,
-    RuleCategory,
-    type ScriptletInjectionRule,
-} from '../nodes';
+import { type AnyRule } from '../nodes';
 import type { ParseOptions } from '../options/parse-options';
 import { findLineEnd } from '../shared/lines/find-line-end';
 import { firstLineStart } from '../shared/lines/first-line-start';
@@ -40,76 +14,25 @@ import { skipLineBreak } from '../shared/lines/skip-line-break';
 import { findRuleEnd, findRuleStart, isBlankLine } from '../shared/rule-range';
 import {
     createParserContext,
-    CTX_STATUS_HARD_CAP,
-    CTX_STATUS_OK,
-    CTX_STATUS_OVERFLOW,
     initParserContext,
     resetCtxData,
+    throwOnOverflow,
     updateTokenArrays,
 } from '../structural/context';
 import type { ParserContext } from '../structural/context';
-import {
-    CR_FLAG_BODY_ADG_SCRIPTLET,
-    CR_FLAG_BODY_UBO_CSS_INJECTION,
-    CR_FLAG_BODY_UBO_SCRIPTLET,
-    CR_FLAGS_OFFSET,
-    CR_SEP_KIND_ABP_SNIPPET,
-    CR_SEP_KIND_ADG_CSS_INJECTION,
-    CR_SEP_KIND_ADG_HTML_FILTERING,
-    CR_SEP_KIND_ADG_JS,
-    CR_SEP_KIND_MASK,
-    CR_SEP_KIND_SHIFT,
-    CR_SEP_KIND_UBO_HTML_FILTERING,
-    DEFAULT_DOMAIN_CAPACITY,
-    DEFAULT_MODIFIER_CAPACITY,
-} from '../structural/cosmetic/constants';
+import { DEFAULT_DOMAIN_CAPACITY, DEFAULT_MODIFIER_CAPACITY } from '../structural/cosmetic/constants';
 import { isHostRuleCandidate } from '../structural/network/host-candidate';
 import { PlainNetworkRuleFastPath } from '../structural/network/plain-network-rule';
 import { RuleKind, StructuralRuleParser } from '../structural/rule';
 import { Tokenizer } from '../tokenizer/tokenizer';
-import { SYNTAX_ALL, SYNTAX_UNKNOWN } from '../vocabulary/syntax-flags';
 
 import type { ParserCapacity } from './capacity';
-import { CommentAstBuilder } from './comment/comment';
-import { CssInjectionAstBuilder } from './cosmetic/css-injection';
-import { ElementHidingAstBuilder } from './cosmetic/element-hiding';
-import { HtmlFilteringAstBuilder } from './cosmetic/html-filtering';
-import { JsInjectionAstBuilder } from './cosmetic/js-injection';
-import { ScriptletInjectionAstBuilder } from './cosmetic/scriptlet-injection';
-import { UboCssInjectionAstBuilder } from './cosmetic/ubo-css-injection';
-import { HostRuleAstBuilder } from './network/host-rule';
-import { NetworkRuleAstBuilder } from './network/network-rule';
+import { RuleAstBuilder } from './rule';
 
 /**
  * Initial number of tokens that the buffers hold. They grow for a longer rule.
  */
 const DEFAULT_TOKEN_CAPACITY = 1024;
-
-/**
- * Error message emitted when the data buffer overflows after a successful tokenizer pass.
- */
-const ERR_DATA_BUFFER_OVERFLOW = 'Parser data buffer overflow: rule too large for current capacity';
-
-/**
- * Get the hard cap for a given capacity region.
- *
- * @param region The overflow region.
- *
- * @returns The corresponding hard cap constant.
- */
-function hardCapForRegion(region: CapacityRegion): number {
-    switch (region) {
-        case REGION_TOKENS: return MAX_TOKEN_CAPACITY;
-        case REGION_MODIFIERS: return MAX_MODIFIER_CAPACITY;
-        case REGION_DOMAINS: return MAX_DOMAIN_CAPACITY;
-        case REGION_SCRIPTLET_BODY: return MAX_SCRIPTLET_BODY_CAPACITY;
-        default: {
-            // Exhaustiveness guard: TypeScript will error here if CapacityRegion gains a new member.
-            const unhandled: never = region;
-            throw new Error(`Unhandled capacity region: ${unhandled}`);
-        }
-    }
-}
 
 /**
  * Creates the error for a rule with a line break in it.
@@ -121,39 +44,6 @@ function hardCapForRegion(region: CapacityRegion): number {
  */
 function createLineBreakError(source: string, offset: number): AdblockSyntaxError {
     return new AdblockSyntaxError('A rule cannot contain a line break', offset, skipLineBreak(source, offset));
-}
-
-/**
- * Creates a RawRule node for a rule that was intentionally skipped
- * by the `ignoreCosmetic` or `ignoreNetwork` option.
- *
- * @param source Rule source text.
- * @param kind The rule kind detected before parsing was skipped.
- * @param options Parse options (for location).
- * @param start Source start offset (default 0).
- * @param end Source end offset (default source.length).
- *
- * @returns RawRule AST node.
- */
-function createIgnoredRule(
-    source: string,
-    kind: typeof RuleCategory.Network | typeof RuleCategory.Cosmetic,
-    options?: ParseOptions,
-    start = 0,
-    end = source.length,
-): RawRule {
-    const result: RawRule = {
-        type: NodeType.RawRule,
-        category: RuleCategory.Raw,
-        syntax: SYNTAX_UNKNOWN,
-        raw: source.slice(start, end),
-        kind,
-    };
-    if (options?.isLocIncluded) {
-        result.start = start;
-        result.end = end;
-    }
-    return result;
 }
 
 /**
@@ -288,10 +178,13 @@ export class RuleParserPipeline {
         const start = findRuleStart(source, 0, source.length);
         if (start === source.length) {
             this.loadBlank(source);
-            return RuleParserPipeline.createEmptyRule(source, options);
+            return RuleAstBuilder.buildEmpty(firstLineStart(source), source.length, options);
         }
 
-        return this.buildAst(source, this.loadRule(source, start, options), options);
+        const kind = this.loadRule(source, start, options);
+        // Only a text that does not start with its rule can have a byte order mark
+        const lineStart = start === 0 ? 0 : firstLineStart(source);
+        return RuleAstBuilder.build(this.ctx, kind, lineStart, source.length, options);
     }
 
     /**
@@ -332,14 +225,21 @@ export class RuleParserPipeline {
      *
      * @param source Rule source string (must match the `parseStructural` input).
      * @param kind Rule kind returned by `parseStructural`.
-     * @param options Parsing options.
+     * @param options Parsing options. `isLocIncluded`, `parseCssSelectorList` and
+     *   `parseCssDeclarationList` can differ from the options of `parseStructural`.
+     *   `ignoreNetwork` and `ignoreCosmetic` can be `true` only here, and
+     *   `parseHtmlFilteringRuleBodies` can be `true` only in `parseStructural`. The
+     *   other way round, the structural parser has not written the data that this
+     *   method reads, so the node has parts of an older rule, or it has an empty
+     *   body. All other options must be the same.
      * @param knownHostCandidate Optional pre-computed host-candidate flag from
      *   the preceding `parseStructural` result. When omitted, the host-candidate
      *   gate is re-run on the shared context.
      *
      * @returns Parsed rule AST node.
      *
-     * @throws For unsupported cosmetic rule types.
+     * @throws Error for a scriptlet rule of a syntax that the options disable.
+     *   `parseStructural` does not report the scriptlets of uBlock Origin.
      */
     public parseFromCurrentCtx(
         source: string,
@@ -348,33 +248,17 @@ export class RuleParserPipeline {
         knownHostCandidate?: boolean,
     ): AnyRule {
         if (isBlankLine(source)) {
-            return RuleParserPipeline.createEmptyRule(source, options);
+            return RuleAstBuilder.buildEmpty(firstLineStart(source), source.length, options);
         }
 
-        return this.buildAst(source, kind, options, knownHostCandidate);
-    }
-
-    /**
-     * Creates an `EmptyRule` node for empty or whitespace-only input.
-     *
-     * @param source Rule source string.
-     * @param options Parsing options.
-     *
-     * @returns EmptyRule AST node.
-     */
-    private static createEmptyRule(source: string, options?: ParseOptions): EmptyRule {
-        const result: EmptyRule = {
-            type: NodeType.EmptyRule,
-            category: RuleCategory.Empty,
-            syntax: SYNTAX_ALL,
-        };
-
-        if (options?.isLocIncluded) {
-            result.start = firstLineStart(source);
-            result.end = source.length;
-        }
-
-        return result;
+        return RuleAstBuilder.build(
+            this.ctx,
+            kind,
+            firstLineStart(source),
+            source.length,
+            options,
+            knownHostCandidate,
+        );
     }
 
     /**
@@ -430,172 +314,9 @@ export class RuleParserPipeline {
 
         initParserContext(this.ctx, source, this.tokenizer, start);
         const kind = StructuralRuleParser.parse(this.ctx, 0, this.ctx.tokenCount, 0, options);
-        this.surfaceStructuralOverflow();
+        throwOnOverflow(this.ctx);
 
         return kind;
-    }
-
-    /**
-     * Throws on structural overflow and resets the context status.
-     *
-     * @throws CapacityOverflowError on hard-cap overflow.
-     * @throws Error on data-buffer overflow.
-     */
-    private surfaceStructuralOverflow(): void {
-        if (this.ctx.status === CTX_STATUS_HARD_CAP) {
-            const { overflowRegion } = this.ctx;
-            this.ctx.status = CTX_STATUS_OK;
-            this.ctx.overflowRegion = undefined;
-            const region = overflowRegion ?? REGION_TOKENS;
-            throw new CapacityOverflowError(region, hardCapForRegion(region) + 1, hardCapForRegion(region));
-        }
-        if (this.ctx.status === CTX_STATUS_OVERFLOW) {
-            this.ctx.status = CTX_STATUS_OK;
-            throw new Error(ERR_DATA_BUFFER_OVERFLOW);
-        }
-    }
-
-    /**
-     * Builds an AST node from the structural data already loaded in `this.ctx`.
-     *
-     * @param source Rule source string.
-     * @param kind Rule kind (from the preceding structural parse).
-     * @param options Parsing options.
-     * @param knownHostCandidate Optional pre-computed host-candidate flag.
-     *   Avoids re-running the host-candidate gate when the caller already has
-     *   the classification result.
-     *
-     * @returns Parsed rule AST node.
-     */
-    private buildAst(
-        source: string,
-        kind: RuleKind,
-        options?: ParseOptions,
-        knownHostCandidate?: boolean,
-    ): AnyRule {
-        let result: AnyRule;
-
-        switch (kind) {
-            case RuleKind.Comment:
-                result = CommentAstBuilder.parse(source, this.ctx.data, 0, options);
-                break;
-
-            case RuleKind.Network:
-                if (options?.ignoreNetwork) {
-                    return createIgnoredRule(source, RuleCategory.Network, options, firstLineStart(source));
-                }
-                result = (options?.parseHostRules && (knownHostCandidate ?? isHostRuleCandidate(this.ctx))
-                    ? HostRuleAstBuilder.parse(source, options)
-                    : null) ?? NetworkRuleAstBuilder.parse(source, this.ctx.data, 0, options);
-                break;
-
-            case RuleKind.Cosmetic: {
-                if (options?.ignoreCosmetic) {
-                    return createIgnoredRule(source, RuleCategory.Cosmetic, options, firstLineStart(source));
-                }
-                const { data, maxMods, maxDomains } = this.ctx;
-                result = RuleParserPipeline.dispatchCosmetic(source, data, 0, maxMods, maxDomains, options, this.ctx);
-                break;
-            }
-
-            default:
-                throw new Error(`Unknown rule kind: ${kind}`);
-        }
-
-        if (options?.isLocIncluded) {
-            // The whole source without a byte order mark
-            result.start = firstLineStart(source);
-            result.end = source.length;
-        }
-
-        return result;
-    }
-
-    /**
-     * Dispatch cosmetic rules to the correct AST builder based on integer
-     * flags in the data buffer. No string operations — all dispatch
-     * decisions use bit flags from `data[CR_FLAGS_OFFSET]`.
-     *
-     * @param source Source string.
-     * @param data Parsed data buffer.
-     * @param dataOffset Offset within `data` where the cosmetic rule header starts.
-     * @param maxMods Number of modifier records that `data` can hold.
-     * @param maxDomains Number of domain records that `data` can hold.
-     * @param options Parse options.
-     * @param ctx Optional parser context forwarded to builders that can
-     *   perform direct token-based sub-parsing without re-tokenization.
-     *
-     * @returns Parsed cosmetic rule AST node.
-     */
-    // eslint-disable-next-line no-bitwise
-    private static dispatchCosmetic(
-        source: string,
-        data: Int32Array,
-        dataOffset: number,
-        maxMods: number,
-        maxDomains: number,
-        options?: ParseOptions,
-        ctx?: ParserContext,
-    ): ElementHidingRule | CssInjectionRule | ScriptletInjectionRule | JsInjectionRule | HtmlFilteringRule {
-        // Read flags set by the parser — all dispatch is integer-only
-        // eslint-disable-next-line no-bitwise
-        const flags = data[dataOffset + CR_FLAGS_OFFSET];
-        // eslint-disable-next-line no-bitwise
-        const sepKind = (flags >>> CR_SEP_KIND_SHIFT) & CR_SEP_KIND_MASK;
-
-        // #%# / #@%# — ADG scriptlet or JS injection
-        if (sepKind === CR_SEP_KIND_ADG_JS) {
-            // eslint-disable-next-line no-bitwise
-            if (flags & CR_FLAG_BODY_ADG_SCRIPTLET) {
-                // eslint-disable-next-line max-len
-                return ScriptletInjectionAstBuilder.parse(source, data, dataOffset, maxMods, maxDomains, ProductCode.Adg, options);
-            }
-            return JsInjectionAstBuilder.parse(source, data, dataOffset, maxMods, options);
-        }
-
-        // #$# / #@$# / #$?# / #@$?# — ADG CSS injection (body contains CSS block)
-        if (sepKind === CR_SEP_KIND_ADG_CSS_INJECTION) {
-            return CssInjectionAstBuilder.parse(source, data, dataOffset, maxMods, maxDomains, options, ctx);
-        }
-
-        // $$ / $@$ — ADG HTML filtering
-        if (sepKind === CR_SEP_KIND_ADG_HTML_FILTERING) {
-            return HtmlFilteringAstBuilder.parse(source, data, dataOffset, maxMods, options);
-        }
-
-        // ## / #@# with ^ prefix — uBO HTML filtering
-        if (sepKind === CR_SEP_KIND_UBO_HTML_FILTERING) {
-            return HtmlFilteringAstBuilder.parse(source, data, dataOffset, maxMods, options);
-        }
-
-        // #$# / #@$# — ABP snippet injection
-        if (sepKind === CR_SEP_KIND_ABP_SNIPPET) {
-            if (options?.parseAbpSpecificRules === false) {
-                throw new Error('ABP snippet rules are disabled by parseAbpSpecificRules option');
-            }
-            // eslint-disable-next-line max-len
-            return ScriptletInjectionAstBuilder.parse(source, data, dataOffset, maxMods, maxDomains, ProductCode.Abp, options);
-        }
-
-        // ## / #@# / #?# / #@?# — element hiding or uBO scriptlet
-        // (sepKind === CR_SEP_KIND_ELEMENT_HIDING, which is 0 / default)
-        // eslint-disable-next-line no-bitwise
-        if (flags & CR_FLAG_BODY_UBO_SCRIPTLET) {
-            if (options?.parseUboSpecificRules === false) {
-                throw new Error('uBO scriptlet rules are disabled by parseUboSpecificRules option');
-            }
-            // eslint-disable-next-line max-len
-            return ScriptletInjectionAstBuilder.parse(source, data, dataOffset, maxMods, maxDomains, ProductCode.Ubo, options);
-        }
-
-        // ## / #@# / #?# / #@?# with :style() or :remove() body — uBO CSS injection
-        // eslint-disable-next-line no-bitwise
-        if (flags & CR_FLAG_BODY_UBO_CSS_INJECTION) {
-            return UboCssInjectionAstBuilder.parse(source, data, dataOffset, maxMods, maxDomains, options);
-        }
-
-        // Default: element hiding
-        return ElementHidingAstBuilder.parse(source, data, dataOffset, maxMods, options);
     }
 
     /**
@@ -631,65 +352,14 @@ export class RuleParserPipeline {
             options,
         );
 
-        // Surface structural overflow loudly (see RuleParserPipeline.parse).
-        if (ctx.status === CTX_STATUS_HARD_CAP) {
-            const { overflowRegion } = ctx;
-            ctx.status = CTX_STATUS_OK;
-            ctx.overflowRegion = undefined;
-            const region = overflowRegion ?? REGION_TOKENS;
-            throw new CapacityOverflowError(region, hardCapForRegion(region) + 1, hardCapForRegion(region));
-        }
-        if (ctx.status === CTX_STATUS_OVERFLOW) {
-            ctx.status = CTX_STATUS_OK;
-            throw new Error(ERR_DATA_BUFFER_OVERFLOW);
-        }
+        throwOnOverflow(ctx);
 
-        const ruleStart = startTi > 0 ? ctx.ends[startTi - 1] : ctx.sourceStart;
-        const ruleEnd = endTi > 0 ? ctx.ends[endTi - 1] : ctx.sourceStart;
+        const start = startTi > 0 ? ctx.ends[startTi - 1] : ctx.sourceStart;
+        // `ignoreNetwork` also skips an empty range
+        const end = endTi > 0 ? ctx.ends[endTi - 1] : ctx.sourceStart;
+        const isHostCandidate = options?.parseHostRules && isHostRuleCandidate(ctx, startTi, endTi);
 
-        if (kind === RuleKind.Network && options?.ignoreNetwork) {
-            return createIgnoredRule(ctx.source, RuleCategory.Network, options, ruleStart, ruleEnd);
-        }
-        if (kind === RuleKind.Cosmetic && options?.ignoreCosmetic) {
-            return createIgnoredRule(ctx.source, RuleCategory.Cosmetic, options, ruleStart, ruleEnd);
-        }
-
-        switch (kind) {
-            case RuleKind.Comment: {
-                const result = CommentAstBuilder.parse(ctx.source, ctx.data, dataOffset, options);
-                if (options?.isLocIncluded) {
-                    result.start = ruleStart;
-                    result.end = ruleEnd;
-                }
-                return result;
-            }
-
-            case RuleKind.Network: {
-                const hostRule = options?.parseHostRules && isHostRuleCandidate(ctx, startTi, endTi)
-                    ? HostRuleAstBuilder.parse(ctx.source, options, ruleStart, ruleEnd)
-                    : null;
-                const result = hostRule ?? NetworkRuleAstBuilder.parse(ctx.source, ctx.data, dataOffset, options);
-                if (options?.isLocIncluded) {
-                    result.start = ruleStart;
-                    result.end = ruleEnd;
-                }
-                return result;
-            }
-
-            case RuleKind.Cosmetic: {
-                const { source: src, maxMods, maxDomains } = ctx;
-                // eslint-disable-next-line max-len
-                const result = RuleParserPipeline.dispatchCosmetic(src, ctx.data, dataOffset, maxMods, maxDomains, options, ctx);
-                if (options?.isLocIncluded) {
-                    result.start = ruleStart;
-                    result.end = ruleEnd;
-                }
-                return result;
-            }
-
-            default:
-                throw new Error(`Unknown rule kind: ${kind}`);
-        }
+        return RuleAstBuilder.build(ctx, kind, start, end, options, isHostCandidate, dataOffset);
     }
 }
 

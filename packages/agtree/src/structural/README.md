@@ -68,10 +68,10 @@ or when a fixed limit is reached even with growth enabled, such as
 parser also sets `ctx.overflowRegion` so the error names the region that
 overflowed.
 
-The translation happens in `src/ast-builder/rule-parser.ts`
-(`surfaceStructuralOverflow`), `src/cursor/filter-list-scanner.ts`
-(`checkCtxStatus`), and `src/parser/fragments.ts`: status `2` becomes a
+The parsers of rules and lists call `throwOnOverflow` of
+`src/structural/context.ts` after the structural parse: status `2` becomes a
 `CapacityOverflowError`, status `1` becomes a plain `Error`.
+`src/parser/fragments.ts` does the same for its lists.
 `src/structural/rule.ts` itself does not inspect `ctx.status`.
 
 Parsers MUST set `ctx.status = 1` (or `2` for a hard cap) on overflow rather

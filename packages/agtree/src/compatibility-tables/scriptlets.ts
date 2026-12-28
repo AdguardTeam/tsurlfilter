@@ -6,6 +6,7 @@
 import { RuleParserPipeline } from '../ast-builder/rule-parser';
 import { CosmeticRuleType, type Parameter, type ScriptletInjectionRuleBody } from '../nodes';
 import { getErrorMessage } from '../shared/error';
+import { ProductCode } from '../vocabulary/product-codes';
 import {
     hasProduct,
     SYNTAX_ABP,
@@ -14,12 +15,7 @@ import {
 } from '../vocabulary/syntax-flags';
 
 import { CompatibilityTableBase } from './base';
-import {
-    type Platform,
-    Platform as PlatformClass,
-    PRODUCT_PLATFORMS,
-    ProductCode,
-} from './platform';
+import { type Platform, Platform as PlatformClass, PRODUCT_PLATFORMS } from './platform';
 import { type ScriptletDataSchema } from './schemas';
 import { scriptletsCompatibilityTableData } from './scriptlets-compatibility-table-data';
 import { ValidationContext } from './validators/types';

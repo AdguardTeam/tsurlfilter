@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { RuleParserPipeline } from '../../../src/ast-builder/rule-parser';
+import type { ParseOptions } from '../../../src/options/parse-options';
 import * as parserApi from '../../../src/parser';
 import {
     CosmeticRuleDataReader,
@@ -146,6 +147,43 @@ describe('RuleParserPipeline.parseStructural()', () => {
 
         expect(ctx.status).toBe(CTX_STATUS_OK);
         expect(fromContext).toEqual(pipeline.parse(rule));
+    });
+
+    test.each<ParseOptions>([
+        { isLocIncluded: true },
+        { parseCssSelectorList: true },
+        { parseCssDeclarationList: true },
+        { ignoreNetwork: true },
+        { ignoreCosmetic: true },
+    ])('needs %o only in parseFromCurrentCtx()', (options) => {
+        const rules = ['||a.com^$script', '##.a:matches-path(/x) b', '##.a:style(top: 0)', '#$#.a { top: 0 }'];
+        for (const rule of rules) {
+            const { kind } = pipeline.parseStructural(rule);
+
+            expect(pipeline.parseFromCurrentCtx(rule, kind, options), rule)
+                .toEqual(new RuleParserPipeline().parse(rule, options));
+        }
+    });
+
+    test.each([
+        '$$div[a="b"]',
+        '##^script:has-text(a)',
+    ])('needs parseHtmlFilteringRuleBodies in both methods: %s', (rule) => {
+        const withBody = { parseHtmlFilteringRuleBodies: true };
+        const { kind } = pipeline.parseStructural(rule, withBody);
+
+        expect(pipeline.parseFromCurrentCtx(rule, kind, withBody))
+            .toEqual(new RuleParserPipeline().parse(rule, withBody));
+        expect(pipeline.parseFromCurrentCtx(rule, kind)).toEqual(new RuleParserPipeline().parse(rule));
+    });
+
+    test.each([
+        ['example.com#$#log a', { parseAbpSpecificRules: false }, 'ABP snippet rules are disabled'],
+        ['example.com##+js(a)', { parseUboSpecificRules: false }, 'uBO scriptlet rules are disabled'],
+    ])('uses the options of parseFromCurrentCtx() for %s', (rule, options, message) => {
+        const { kind } = pipeline.parseStructural(rule);
+
+        expect(() => pipeline.parseFromCurrentCtx(rule, kind, options)).toThrow(message);
     });
 });
 

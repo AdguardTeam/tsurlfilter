@@ -22,15 +22,20 @@ import {
     CHAR_QUOTE,
     CHAR_SEMICOLON,
     CHAR_SLASH,
+    CHAR_SPACE,
+    CHAR_TAB,
 } from './char-codes';
 import {
     COLON,
     CSS_IMPORTANT,
     EMPTY,
+    ESCAPE_CHARACTER,
     EXCLAMATION_MARK,
     SPACE,
 } from './constants';
 import { findCssCommentEnd, isCssCommentClosed } from './css-comment';
+import { countBackslashesBefore } from './quotes';
+import { findRuleEnd } from './rule-range';
 
 /**
  * A declaration of a declaration list.
@@ -74,6 +79,67 @@ export const TRUE_VALUE = 'true';
  * The word after the `!` of an `!important`.
  */
 const IMPORTANT = 'important';
+
+/**
+ * Checks for a character that is whitespace in CSS.
+ *
+ * @param code Character code.
+ *
+ * @returns Whether it is whitespace.
+ */
+export function isWhitespace(code: number): boolean {
+    return code === CHAR_SPACE
+        || code === CHAR_TAB
+        || code === CHAR_LINE_FEED
+        || code === CHAR_FORM_FEED
+        || code === CHAR_CARRIAGE_RETURN;
+}
+
+/**
+ * Removes the whitespace around a CSS text. Unlike `String.trim()`, it keeps a space after a backslash and
+ * characters that are not whitespace in CSS, e.g. a no-break space: they belong to a name.
+ *
+ * @param text CSS text.
+ *
+ * @returns Text without the whitespace around it.
+ */
+export function trimCssText(text: string): string {
+    let start = 0;
+    while (start < text.length && isWhitespace(text.charCodeAt(start))) {
+        start += 1;
+    }
+
+    let end = text.length;
+    while (end > start && isWhitespace(text.charCodeAt(end - 1))) {
+        end -= 1;
+    }
+
+    // After an odd number of backslashes, the last one escapes the next character
+    return text.slice(start, countBackslashesBefore(text, end, start) % 2 === 0 ? end : end + 1);
+}
+
+/**
+ * Writes a space that belongs to the last name of a selector as an escape, e.g. `.ad\20` for `.ad\ `. The end of
+ * a rule cannot have this space, because the parser removes the whitespace around a rule.
+ *
+ * @param selector Text of the selector.
+ *
+ * @returns Selector that can stand at the end of a rule.
+ */
+export function escapeLastSpace(selector: string): string {
+    const last = selector.length - 1;
+    if (findRuleEnd(selector, last, selector.length) > last) {
+        return selector;
+    }
+
+    const code = selector.charCodeAt(last);
+    const isEscaped = countBackslashesBefore(selector, last, 0) % 2 === 1;
+    if (!isEscaped && isWhitespace(code)) {
+        return selector;
+    }
+
+    return `${selector.slice(0, isEscaped ? last - 1 : last)}${ESCAPE_CHARACTER}${code.toString(16)}`;
+}
 
 /**
  * Finds the end of a CSS string. As in CSS, an unescaped line break ends it too.
@@ -126,7 +192,7 @@ export function isUnquotedUrlStart(text: string, start: number, parenOffset: num
     }
 
     let i = parenOffset + 1;
-    while (i < end && text[i].trim() === EMPTY) {
+    while (i < end && isWhitespace(text.charCodeAt(i))) {
         i += 1;
     }
 
@@ -275,7 +341,7 @@ export class CssScanner {
  */
 function joinCommentParts(parts: string[]): string {
     return parts
-        .map((part) => part.trim())
+        .map(trimCssText)
         .filter((part) => part !== EMPTY)
         .join(SPACE);
 }
@@ -337,8 +403,8 @@ export function splitCssDeclarations(text: string): CssDeclarationText[] {
 export function splitCssDeclaration(declaration: string): [name: string, value?: string] {
     const colon = declaration.indexOf(COLON);
     return colon === -1
-        ? [declaration.trim()]
-        : [declaration.slice(0, colon).trim(), declaration.slice(colon + 1).trim()];
+        ? [trimCssText(declaration)]
+        : [trimCssText(declaration.slice(0, colon)), trimCssText(declaration.slice(colon + 1))];
 }
 
 /**
@@ -361,8 +427,8 @@ export function isDebugDeclaration(declaration: string): boolean {
  */
 function splitImportant(value: string): [value: string, isImportant: boolean] {
     const mark = value.lastIndexOf(EXCLAMATION_MARK);
-    return mark !== -1 && value.slice(mark + 1).trimStart().toLowerCase() === IMPORTANT
-        ? [value.slice(0, mark).trimEnd(), true]
+    return mark !== -1 && trimCssText(value.slice(mark + 1)).toLowerCase() === IMPORTANT
+        ? [trimCssText(value.slice(0, mark)), true]
         : [value, false];
 }
 

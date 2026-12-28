@@ -10,7 +10,6 @@
  * integer offsets and uses source.slice() for final Value node strings.
  */
 
-import { ProductCode, type SpecificProductCode } from '../../compatibility-tables/platform';
 import {
     CosmeticRuleType,
     ListNodeType,
@@ -46,6 +45,7 @@ import {
     DOMAIN_RECORD_STRIDE,
 } from '../../structural/cosmetic/constants';
 import { NO_VALUE } from '../../structural/network/constants';
+import { ProductCode, type SpecificProductCode } from '../../vocabulary/product-codes';
 import {
     SYNTAX_ABP,
     SYNTAX_ADG,

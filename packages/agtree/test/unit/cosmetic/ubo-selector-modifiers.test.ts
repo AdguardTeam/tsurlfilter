@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { RuleConverter } from '../../../src/converter';
+import { RuleGenerator } from '../../../src/generator';
 import { CosmeticRuleType, NodeType } from '../../../src/nodes';
 import { DialectConfiguration } from '../../cases/_schema';
 import { listSourceRanges, parseAst } from '../../helpers/parse';
@@ -26,6 +28,10 @@ describe('uBO selector modifiers of element hiding rules', () => {
             '.ad',
             ['matches-path=/page', 'matches-media=(min-width: 1024px)'],
         ],
+        // An escaped space and a no-break space belong to the name
+        ['##.ad\\ :matches-path(/a)', '.ad\\ ', ['matches-path=/a']],
+        ['##.ad\\\\ :matches-path(/a)', '.ad\\\\', ['matches-path=/a']],
+        ['##.ad\u00a0:matches-path(/a)', '.ad\u00a0', ['matches-path=/a']],
         ['example.com##div:has-text(advertisement)', 'div:has-text(advertisement)', undefined],
         ['example.com##div:matches-css(display: block)', 'div:matches-css(display: block)', undefined],
     ])('lifts the modifiers of %s out of the selector', (input, selector, modifiers) => {
@@ -79,6 +85,20 @@ describe('uBO selector modifiers of element hiding rules', () => {
         ],
     ])('rejects %s', (input, message) => {
         expect(() => parseAst(input)).toThrow(message);
+    });
+
+    // The parser removes the whitespace at the end of a rule
+    it.each([
+        ['##.ad\\ :matches-path(/a)', '##:matches-path(/a) .ad\\20', '[$path=/a]##.ad\\20'],
+        ['##.ad\\\t:matches-path(/a)', '##:matches-path(/a) .ad\\9', '[$path=/a]##.ad\\9'],
+        ['##.ad\u00a0:matches-path(/a)', '##:matches-path(/a) .ad\\a0', '[$path=/a]##.ad\\a0'],
+        ['##.ad\\\\ :matches-path(/a)', '##:matches-path(/a) .ad\\\\', '[$path=/a]##.ad\\\\'],
+    ])('writes the space at the end of the selector as an escape: %j', (input, generated, converted) => {
+        const rule = parseAst(input);
+
+        expect(RuleGenerator.generate(rule)).toBe(generated);
+        expect(RuleGenerator.generate(parseAst(generated))).toBe(generated);
+        expect(RuleConverter.convertToAdg(rule).result.map(RuleGenerator.generate)).toEqual([converted]);
     });
 
     it('rejects a modifier when uBO rules are disabled', () => {

@@ -5,7 +5,8 @@
 import { type MethodList } from '../../nodes';
 import { parseMethodList } from '../../parser/fragments';
 import { getErrorMessage } from '../../shared/error';
-import { type Platform, PlatformType, ProductCode } from '../platform';
+import { ProductCode } from '../../vocabulary/product-codes';
+import { type Platform, PlatformType } from '../platform';
 
 import { ValueIssueId } from './messages';
 import { type ValidationContext, type Validator } from './types';

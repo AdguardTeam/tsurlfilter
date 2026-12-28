@@ -147,7 +147,6 @@ const MISUSE_CASES: MisuseCase[] = [
     {
         name: 'cosmetic reader after AST materialization',
         contract: MisuseContract.MustReturn,
-        known: KnownIssue.V6Architecture,
         verify: (value) => value === 2,
         run: () => {
             const parser = new RuleParserPipeline();

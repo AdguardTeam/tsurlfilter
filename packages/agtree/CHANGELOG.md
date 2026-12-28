@@ -832,6 +832,8 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - The conversion to uBlock Origin ignores `[min-length="0"]` and `[wildcard="*"]`,
   because every element matches them, e.g. `$$div[wildcard="*"]` converts to
   `##^div`. A rule with nothing else, e.g. `$$[wildcard="*"]`, is a conversion error.
+- The selector of a rule with uBlock Origin modifiers keeps an escaped space at
+  its end, e.g. `##.ad\ :remove()`.
 
 ### Security
 

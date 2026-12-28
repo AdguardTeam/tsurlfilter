@@ -8,6 +8,7 @@ import {
     SPACE,
     UBO_HTML_MASK,
 } from '../../shared/constants';
+import { escapeLastSpace } from '../../shared/css-text';
 import { SYNTAX_ABP, SYNTAX_ADG, SYNTAX_UBO } from '../../vocabulary/syntax-flags';
 import { UboPseudoName } from '../../vocabulary/ubo-selector-common';
 import { BaseGenerator } from '../base-generator';
@@ -44,7 +45,7 @@ export class CosmeticRuleBodyGenerator extends BaseGenerator {
 
         switch (node.type) {
             case CosmeticRuleType.ElementHidingRule:
-                result = node.body.selectorList.value;
+                result = escapeLastSpace(node.body.selectorList.value);
                 break;
 
             case CosmeticRuleType.CssInjectionRule:

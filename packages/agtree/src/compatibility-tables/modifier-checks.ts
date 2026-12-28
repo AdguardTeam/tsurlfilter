@@ -13,8 +13,9 @@ import {
 } from '../shared/constants';
 import { UNESCAPED_COMMA } from '../shared/unescaped-comma';
 import { VALIDATION_ERROR_PREFIX } from '../validator/constants';
+import { ProductCode } from '../vocabulary/product-codes';
 
-import { Platform, PlatformType, ProductCode } from './platform';
+import { Platform, PlatformType } from './platform';
 
 /**
  * Matches an unescaped `$`.

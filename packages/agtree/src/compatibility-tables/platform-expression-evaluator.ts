@@ -2,7 +2,9 @@
  * @file Platform expression evaluator with support for negation and wildcards.
  */
 
-import { Platform, type SpecificPlatformType, type SpecificProductCode } from './platform';
+import { type SpecificProductCode } from '../vocabulary/product-codes';
+
+import { Platform, type SpecificPlatformType } from './platform';
 
 /**
  * Platform separator, e.g. 'adg_os_any|adg_safari_any' means any AdGuard OS platform and

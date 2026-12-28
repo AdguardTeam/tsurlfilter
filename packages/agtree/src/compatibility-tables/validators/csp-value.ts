@@ -4,7 +4,8 @@
 
 import { SEMICOLON, SPACE } from '../../shared/constants';
 import { QuoteUtils } from '../../shared/quotes';
-import { type Platform, PlatformType, ProductCode } from '../platform';
+import { ProductCode } from '../../vocabulary/product-codes';
+import { type Platform, PlatformType } from '../platform';
 
 import { ValueIssueId } from './messages';
 import { type ValidationContext, type Validator } from './types';

@@ -3,24 +3,6 @@
     "entries": [
         {
             "rule": "L2",
-            "file": "src/ast-builder/cosmetic/scriptlet-injection.ts",
-            "detail": "ast-builder -> compatibility-tables (src/compatibility-tables/platform.ts)",
-            "issue": "v6-architecture"
-        },
-        {
-            "rule": "L2",
-            "file": "src/ast-builder/cosmetic/ubo-css-injection.ts",
-            "detail": "ast-builder -> walker (src/walker/index.ts)",
-            "issue": "v6-architecture"
-        },
-        {
-            "rule": "L2",
-            "file": "src/ast-builder/rule-parser.ts",
-            "detail": "parser -> compatibility-tables (src/compatibility-tables/platform.ts)",
-            "issue": "v6-architecture"
-        },
-        {
-            "rule": "L2",
             "file": "src/compatibility-tables/base.ts",
             "detail": "compatibility-tables -> validator (src/compatibility-tables/validators/types.ts)",
             "issue": "v6-architecture"
@@ -93,21 +75,9 @@
         },
         {
             "rule": "L2",
-            "file": "src/parser/filter-list-parser.ts",
-            "detail": "parser -> compatibility-tables (src/compatibility-tables/platform.ts)",
-            "issue": "v6-architecture"
-        },
-        {
-            "rule": "L2",
             "file": "src/utils/index.ts",
             "detail": "utils -> structural (src/structural/network/regex-value-regions.ts)",
             "issue": "public-api"
-        },
-        {
-            "rule": "L4",
-            "file": "ast-builder",
-            "detail": "directory cycle edge: ast-builder -> compatibility-tables",
-            "issue": "v6-architecture"
         },
         {
             "rule": "L4",
@@ -119,18 +89,6 @@
             "rule": "L4",
             "file": "compat",
             "detail": "directory cycle edge: compat -> ast-builder",
-            "issue": "v6-architecture"
-        },
-        {
-            "rule": "L4",
-            "file": "compatibility-tables",
-            "detail": "directory cycle edge: compatibility-tables -> ast-builder",
-            "issue": "v6-architecture"
-        },
-        {
-            "rule": "L4",
-            "file": "compatibility-tables",
-            "detail": "directory cycle edge: compatibility-tables -> parser",
             "issue": "v6-architecture"
         },
         {
@@ -149,12 +107,6 @@
             "rule": "L4",
             "file": "parser",
             "detail": "directory cycle edge: parser -> compat",
-            "issue": "v6-architecture"
-        },
-        {
-            "rule": "L4",
-            "file": "parser",
-            "detail": "directory cycle edge: parser -> compatibility-tables",
             "issue": "v6-architecture"
         },
         {
@@ -204,18 +156,6 @@
             "file": "src/structural/comment/index.ts",
             "detail": "export * from './types'",
             "issue": "public-api"
-        },
-        {
-            "rule": "L6",
-            "file": "src/ast-builder/comment/hint.ts",
-            "detail": "module-level plBuf = new Int32Array",
-            "issue": "v6-architecture"
-        },
-        {
-            "rule": "L6",
-            "file": "src/ast-builder/comment/hint.ts",
-            "detail": "module-level plTokenizer = new Tokenizer",
-            "issue": "v6-architecture"
         },
         {
             "rule": "L6",

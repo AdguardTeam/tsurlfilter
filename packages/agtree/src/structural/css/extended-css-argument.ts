@@ -10,6 +10,7 @@
  * scan of repeated literals would not be linear.
  */
 
+import { isWhitespace } from '../../shared/css-text';
 import { isExtendedCssPseudoClass, isXpathPseudoClass } from '../../vocabulary/raw-argument-pseudo-classes';
 import { type ParserContext, tokenStart } from '../context';
 
@@ -82,21 +83,6 @@ interface ScannerCache {
 }
 
 const scannerCaches = new WeakMap<ParserContext, ScannerCache>();
-
-/**
- * Tests whether a code point is CSS whitespace.
- *
- * @param code Code point.
- *
- * @returns Whether the code point is whitespace.
- */
-function isWhitespace(code: number | undefined): boolean {
-    return code === CodePoint.Space
-        || code === CodePoint.Tab
-        || code === CodePoint.LineFeed
-        || code === CodePoint.FormFeed
-        || code === CodePoint.CarriageReturn;
-}
 
 /**
  * Tests whether a code point can occur in a CSS identifier.

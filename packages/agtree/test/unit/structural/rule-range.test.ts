@@ -10,6 +10,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { RuleParserPipeline } from '../../../src/ast-builder/rule-parser';
+import { NodeType } from '../../../src/nodes';
 import { createParserContext, initParserContext } from '../../../src/structural/context';
 import { poison } from '../../../src/testing';
 import { Tokenizer } from '../../../src/tokenizer/tokenizer';
@@ -172,6 +173,25 @@ describe('RuleParserPipeline.parseRange — cosmetic rules', () => {
 });
 
 describe('RuleParserPipeline.parseRange — network rules', () => {
+    test.each([
+        [0, 2],
+        [2, 4],
+        [6, 16],
+    ])('gives a raw rule without text for an ignored empty range: token %i, offset %i', (ti, offset) => {
+        const source = '  ||example.com^';
+        const tokenizer = new Tokenizer(TOKEN_CAPACITY);
+        tokenizer.tokenizeRange(source, 2, source.length, true);
+        const ctx = createParserContext(TOKEN_CAPACITY, 64);
+        initParserContext(ctx, source, tokenizer, 2);
+
+        expect(ctx.tokenCount).toBe(6);
+        expect(new RuleParserPipeline().parseRange(ctx, ti, ti, 0, {
+            ignoreNetwork: true, isLocIncluded: true,
+        })).toMatchObject({
+            type: NodeType.RawRule, raw: '', start: offset, end: offset,
+        });
+    });
+
     test.each([
         '||example.com^',
         '@@||example.com^$script,domain=a.com',

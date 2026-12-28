@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import { AdblockSyntaxError } from '../../../src/errors/adblock-syntax-error';
 import { SelectorListCapacityError } from '../../../src/errors/selector-list-capacity-error';
+import { findTokenAt } from '../../../src/structural/context';
 import {
     CHILD_FIELD_0,
     CHILD_FIELD_7,
@@ -113,6 +114,65 @@ describe('selector list records', () => {
             SelectorListParser.complexSourceStart(data, 0, index),
             SelectorListParser.complexSourceEnd(data, 0, index),
         ])).toEqual([[0, 3], [5, 9]]);
+    });
+});
+
+describe('selector list with excluded ranges', () => {
+    /**
+     * Parses a selector list without every `:x` in its text.
+     *
+     * @param source Selector list source.
+     *
+     * @returns Source ranges of the complex selectors and of their children.
+     */
+    const parseWithoutX = (source: string): [complex: string[], childKinds: ChildKind[]] => {
+        const ctx = createTokenizedContext(source);
+        const excluded = [...source.matchAll(/:x/g)].flatMap(({ index }) => [
+            findTokenAt(ctx, 0, index),
+            findTokenAt(ctx, 0, index + 2),
+        ]);
+        SelectorListParser.parse(
+            ctx,
+            0,
+            ctx.tokenCount,
+            0,
+            DEFAULT_MAX_COMPLEX,
+            DEFAULT_MAX_CHILDREN,
+            false,
+            excluded,
+        );
+        const { data } = ctx;
+        const complex = Array.from({ length: SelectorListParser.complexCount(data, 0) }, (_, index) => source.slice(
+            SelectorListParser.complexSourceStart(data, 0, index),
+            SelectorListParser.complexSourceEnd(data, 0, index),
+        ));
+        const childCount = complex.reduce(
+            (sum, _, index) => sum + SelectorListParser.childCountInComplex(data, 0, index),
+            0,
+        );
+        return [complex, Array.from({ length: childCount }, (_, index) => (
+            SelectorListParser.childKind(data, 0, DEFAULT_MAX_COMPLEX, index)
+        ))];
+    };
+
+    test.each<[string, string[], ChildKind[]]>([
+        [':x.a', ['.a'], [ChildKind.ClassSelector]],
+        ['.a:x', ['.a'], [ChildKind.ClassSelector]],
+        ['.a:x:x.b', ['.a:x:x.b'], [ChildKind.ClassSelector, ChildKind.ClassSelector]],
+        // Only the given ranges are left out
+        ['.a:x:y', ['.a:x:y'], [ChildKind.ClassSelector, ChildKind.PseudoClassSelector]],
+        [
+            '.a :x .b',
+            ['.a :x .b'],
+            [ChildKind.ClassSelector, ChildKind.SelectorCombinator, ChildKind.ClassSelector],
+        ],
+        ['.a , :x .b', ['.a', '.b'], [ChildKind.ClassSelector, ChildKind.ClassSelector]],
+    ])('leaves the ranges out of %s', (source, complex, childKinds) => {
+        expect(parseWithoutX(source)).toEqual([complex, childKinds]);
+    });
+
+    test.each([':x', ' :x ', '.a,:x', '.a >:x'])('rejects %j, which has nothing around the range', (source) => {
+        expect(() => parseWithoutX(source)).toThrow(AdblockSyntaxError);
     });
 });
 

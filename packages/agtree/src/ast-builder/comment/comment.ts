@@ -9,6 +9,7 @@
 import type { AnyCommentRule } from '../../nodes';
 import type { ParseOptions } from '../../options/parse-options';
 import { CommentKind } from '../../structural/comment/types';
+import type { ParserContext } from '../../structural/context';
 
 import { AgentCommentAstBuilder } from './agent';
 import { HintCommentAstBuilder } from './hint';
@@ -24,21 +25,20 @@ import { SimpleCommentAstBuilder } from './simple';
  */
 export class CommentAstBuilder {
     /**
-     * Builds a comment-rule AST node from parsed buffer data.
+     * Builds a comment-rule AST node from the record and the tokens of the rule.
      *
-     * @param source Original source string.
-     * @param data Buffer written by `CommentParser.parse`.
-     * @param dataOffset Offset within `data` where the comment header starts.
+     * @param ctx Parser context, after `CommentParser.parse`.
+     * @param dataOffset Offset within `ctx.data` where the comment header starts.
      * @param options Parse options.
      *
      * @returns The appropriate comment-rule AST node.
      */
     public static parse(
-        source: string,
-        data: Int32Array,
+        ctx: ParserContext,
         dataOffset = 0,
         options: ParseOptions = {},
     ): AnyCommentRule {
+        const { source, data } = ctx;
         const kind = data[dataOffset];
 
         switch (kind) {
@@ -46,7 +46,7 @@ export class CommentAstBuilder {
                 return PreprocessorCommentAstBuilder.parse(source, data, dataOffset, options);
 
             case CommentKind.Hint:
-                return HintCommentAstBuilder.parse(source, data, dataOffset, options);
+                return HintCommentAstBuilder.parse(ctx, dataOffset, options);
 
             case CommentKind.Metadata:
                 return MetadataCommentAstBuilder.parse(source, data, dataOffset, options);

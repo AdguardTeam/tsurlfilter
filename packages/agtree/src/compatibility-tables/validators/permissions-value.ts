@@ -11,7 +11,8 @@ import {
     WILDCARD,
 } from '../../shared/constants';
 import { QuoteType, QuoteUtils } from '../../shared/quotes';
-import { type Platform, ProductCode } from '../platform';
+import { ProductCode } from '../../vocabulary/product-codes';
+import { type Platform } from '../platform';
 
 import { PermissionsProblem, ValueIssueId } from './messages';
 import { type ValidationContext, type Validator } from './types';

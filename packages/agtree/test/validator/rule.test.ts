@@ -11,13 +11,14 @@ import {
 import { RuleParserPipeline } from '../../src/ast-builder/rule-parser';
 import { Platform, scriptletsCompatibilityTable } from '../../src/compatibility-tables';
 import { modifiersCompatibilityTable } from '../../src/compatibility-tables/modifiers';
-import { PlatformSpecific, PlatformType, ProductCode } from '../../src/compatibility-tables/platform';
+import { PlatformSpecific, PlatformType } from '../../src/compatibility-tables/platform';
 import { type ModifierDataSchema } from '../../src/compatibility-tables/schemas';
 import { ValidationContext } from '../../src/compatibility-tables/validators/types';
 import { RuleConverter } from '../../src/converter';
 import { type ScriptletInjectionRule } from '../../src/nodes';
 import { RuleValidator } from '../../src/validator';
 import { RULE_VALIDATION_MESSAGE, VALIDATION_ERROR_PREFIX } from '../../src/validator/constants';
+import { ProductCode } from '../../src/vocabulary/product-codes';
 
 const parser = new RuleParserPipeline();
 

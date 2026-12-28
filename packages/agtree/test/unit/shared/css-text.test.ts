@@ -1,12 +1,14 @@
 import { describe, expect, test } from 'vitest';
 
 import {
+    escapeLastSpace,
     formatCssDeclaration,
     isDebugDeclaration,
     isRemovalDeclaration,
     isUnquotedUrlStart,
     splitCssDeclaration,
     splitCssDeclarations,
+    trimCssText,
 } from '../../../src/shared/css-text';
 
 /**
@@ -17,6 +19,53 @@ import {
  * @returns Texts without comments.
  */
 const split = (text: string): string[] => splitCssDeclarations(text).map((declaration) => declaration.text);
+
+describe('trimCssText', () => {
+    test.each([
+        ['', ''],
+        [' ', ''],
+        ['.a', '.a'],
+        [' \t\n\f\r.a \t\n\f\r', '.a'],
+        ['.a > .b ', '.a > .b'],
+        // An escaped space belongs to the name
+        ['.a\\ ', '.a\\ '],
+        ['.a\\  ', '.a\\ '],
+        ['.a\\\\ ', '.a\\\\'],
+        ['.a\\\\\\ ', '.a\\\\\\ '],
+        [' \\ ', '\\ '],
+        ['.a\\', '.a\\'],
+        // Not whitespace in CSS
+        ['\u00a0.a\u00a0 ', '\u00a0.a\u00a0'],
+        ['\v.a\ufeff', '\v.a\ufeff'],
+    ])('trims %j', (text, expected) => {
+        expect(trimCssText(text)).toBe(expected);
+    });
+});
+
+describe('escapeLastSpace', () => {
+    test.each([
+        ['', ''],
+        ['.a', '.a'],
+        ['.a\\', '.a\\'],
+        ['.a\\ ', '.a\\20'],
+        ['.a\\\t', '.a\\9'],
+        ['.a b\\\\\\ ', '.a b\\\\\\20'],
+        ['.a\\  ', '.a\\  '],
+        // Not a part of a name
+        ['.a ', '.a '],
+        ['.a\\\\ ', '.a\\\\ '],
+        [' ', ' '],
+        // The parser removes these characters too, but they are not whitespace in CSS
+        ['.a\u00a0', '.a\\a0'],
+        ['.a\\\u00a0', '.a\\a0'],
+        ['\u3000', '\\3000'],
+        // Not at the end
+        ['.a\\ b', '.a\\ b'],
+        ['.a\u00a0b', '.a\u00a0b'],
+    ])('writes the last character of %j', (text, expected) => {
+        expect(escapeLastSpace(text)).toBe(expected);
+    });
+});
 
 describe('splitCssDeclarations', () => {
     test.each([
@@ -50,6 +99,10 @@ describe('splitCssDeclarations', () => {
         ['/* x */ a /* x */ : /* x */ b/**/c /* x */; d: e', ['a : b c', 'd: e']],
         ['a: (b /* ); */ ); c: d', ['a: (b )', 'c: d']],
         ['a: b /* ; c: d', ['a: b']],
+        // An escaped space belongs to the value
+        ['a: b\\ ; c: d', ['a: b\\ ', 'c: d']],
+        ['a: b\\ /* x */c; d: e', ['a: b\\  c', 'd: e']],
+        ['a: b\u00a0; c: d', ['a: b\u00a0', 'c: d']],
         // An unclosed comment in brackets is text
         ['a: (/* b); c: d', ['a: (/* b)', 'c: d']],
         ['a: (/* b) /* c; d: e', ['a: (/* b)']],
@@ -83,6 +136,7 @@ describe('isUnquotedUrlStart', () => {
         ['url("a")', false],
         ["url('a')", false],
         ['url( \t"a")', false],
+        ['url(\u00a0"a")', true],
         ['curl(a)', false],
         ['1url(a)', false],
         ['_url(a)', false],
@@ -107,6 +161,9 @@ describe('declarations', () => {
         ['a:b', ['a', 'b']],
         [' a : b:c ', ['a', 'b:c']],
         [' a ', ['a']],
+        ['a\\ : b\\ ', ['a\\ ', 'b\\ ']],
+        ['a\\ ', ['a\\ ']],
+        ['\u00a0a:\u00a0b ', ['\u00a0a', '\u00a0b']],
     ])('splitCssDeclaration: %j', (text, expected) => {
         expect(splitCssDeclaration(text)).toEqual(expected);
     });
@@ -118,6 +175,8 @@ describe('declarations', () => {
         ['a: b !x', 'a: b !x'],
         ['a: "!" ! important', 'a: "!" !important'],
         ['a: important', 'a: important'],
+        ['a: b\\ !important', 'a: b\\  !important'],
+        ['a: b !\u00a0important', 'a: b !\u00a0important'],
     ])('formatCssDeclaration: %j', (text, expected) => {
         expect(formatCssDeclaration(text)).toBe(expected);
     });

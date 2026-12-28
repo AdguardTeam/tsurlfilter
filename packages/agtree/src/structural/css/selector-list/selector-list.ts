@@ -113,6 +113,8 @@ export class SelectorListParser implements StructuralParser {
      * @param maxChildren Maximum supported child records (default 64).
      * @param isAdg When `true`, treat two consecutive `Quote` tokens as an ADG `""` escape
      *   inside double-quoted attribute values.
+     * @param excluded Token ranges that do not belong to the selector list, e.g. a uBO modifier: the start and
+     *   the exclusive end of each range, in order. A range starts at a `:` outside of any brackets.
      *
      * @throws {AdblockSyntaxError} On any structural syntax error.
      */
@@ -124,6 +126,7 @@ export class SelectorListParser implements StructuralParser {
         maxComplex: number = DEFAULT_MAX_COMPLEX,
         maxChildren: number = DEFAULT_MAX_CHILDREN,
         isAdg = false,
+        excluded?: readonly number[],
     ): void {
         const {
             types,
@@ -160,11 +163,35 @@ export class SelectorListParser implements StructuralParser {
         while (ti < endTi) {
             const tt = types[ti];
 
+            if (excluded !== undefined && tt === TokenType.Colon) {
+                const nextTi = SelectorListParser.skipExcluded(excluded, ti);
+                if (nextTi !== ti) {
+                    ti = nextTi;
+                    if (lastChildKind === -1) {
+                        complexSourceStart = tokenStart(ctx, ti);
+                    }
+                    continue;
+                }
+            }
+
             // Whitespace: potential descendant combinator or formatting
             if (isCssWhitespace(tt)) {
                 const wsSrcStart = tokenStart(ctx, ti);
                 const wsSrcEnd = ends[ti];
                 ti += 1; // advance past whitespace token
+
+                if (excluded !== undefined) {
+                    // The text on both sides of an excluded range has one combinator between them
+                    while (ti < endTi) {
+                        const nextTi = isCssWhitespace(types[ti])
+                            ? ti + 1
+                            : SelectorListParser.skipExcluded(excluded, ti);
+                        if (nextTi === ti) {
+                            break;
+                        }
+                        ti = nextTi;
+                    }
+                }
 
                 if (ti >= endTi) {
                     // Trailing whitespace — ignore
@@ -487,6 +514,23 @@ export class SelectorListParser implements StructuralParser {
         // Write header
         ctx.data[dataOffset + SL_COUNT_OFFSET] = complexCount;
         ctx.data[dataOffset + SL_FLAGS_OFFSET] = 0;
+    }
+
+    /**
+     * Skips an excluded token range.
+     *
+     * @param excluded Excluded ranges, see {@link SelectorListParser.parse}.
+     * @param ti Token index.
+     *
+     * @returns End of the range that starts at the token, or the same index if no range starts there.
+     */
+    private static skipExcluded(excluded: readonly number[], ti: number): number {
+        for (let i = 0; i < excluded.length; i += 2) {
+            if (excluded[i] === ti) {
+                return excluded[i + 1];
+            }
+        }
+        return ti;
     }
 
     /**

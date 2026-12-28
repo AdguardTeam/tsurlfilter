@@ -733,7 +733,8 @@ export const OBSOLETE_MESSAGES: readonly ObsoleteMessage[] = [
  * Other messages of 5.x that disappear.
  */
 export const REMOVED_MESSAGES: readonly string[] = [
-    // No input gives it, because another check comes first
+    // `parse()` never gives it, because another check comes first. Only `parseFromCurrentCtx()` gives the one about
+    // ABP snippets, if `parseStructural()` had other options
     'Unknown preprocessor directive',
     'ABP snippet rules are disabled by parseAbpSpecificRules option',
     'CSS injection body is empty',

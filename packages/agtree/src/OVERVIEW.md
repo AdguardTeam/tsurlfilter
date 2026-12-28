@@ -239,6 +239,15 @@ StructuralRuleParser.parse(ctx, startTi?, endTi?, dataOffset?)
         │                        HintCommentParser
         │                        MetadataCommentParser
         │                        AgentCommentParser
+        ├── Cosmetic: parseCommonCosmeticHeader() reads the part before the body.
+        │     The separator and the body select the parser of the body:
+        │           ElementHidingParser     (also uBO modifiers)
+        │           AdgCssInjectionParser
+        │           ScriptletBodyParser
+        │           AdgHtmlFilteringParser
+        │           UboHtmlFilteringParser
+        │           none                    (JS injection, and HTML filtering without
+        │                                    `parseHtmlFilteringRuleBodies`)
         └── NetworkRuleParser.parse(ctx, startTi?, endTi?, dataOffset?)
               └── ModifierListParser
                     └── ModifierParser  (×N)
@@ -271,18 +280,27 @@ The dispatcher mirrors the structural parser:
 
 ```text
 RuleParserPipeline.parse(source, options?)
-  ├── kind === Comment  →  CommentAstBuilder
-  │     └── dispatches on ctx.data[0] (CommentKind) to:
-  │           SimpleCommentAstBuilder
-  │           PreprocessorCommentAstBuilder
-  │             └── LogicalExpressionAstBuilder  (!#if)
-  │             └── ParameterListAstBuilder       (!#safari_cb_affinity)
-  │           HintCommentAstBuilder
-  │           MetadataCommentAstBuilder
-  │           AgentCommentAstBuilder
-  └── kind === Network  →  NetworkRuleAstBuilder
-        └── ModifierListAstBuilder
-              └── ModifierAstBuilder (×N)
+  └── RuleAstBuilder.build(ctx, kind, start, end, options?)
+        ├── kind === Comment  →  CommentAstBuilder
+        │     └── dispatches on ctx.data[0] (CommentKind) to:
+        │           SimpleCommentAstBuilder
+        │           PreprocessorCommentAstBuilder
+        │             └── LogicalExpressionAstBuilder  (!#if)
+        │             └── ParameterListAstBuilder       (!#safari_cb_affinity)
+        │           HintCommentAstBuilder
+        │           MetadataCommentAstBuilder
+        │           AgentCommentAstBuilder
+        ├── kind === Cosmetic  →  dispatches on the separator and the flags to:
+        │     ElementHidingAstBuilder
+        │     CssInjectionAstBuilder
+        │     UboCssInjectionAstBuilder
+        │     ScriptletInjectionAstBuilder
+        │     HtmlFilteringAstBuilder
+        │     JsInjectionAstBuilder
+        └── kind === Network  →  NetworkRuleAstBuilder
+              │                    (HostRuleAstBuilder with `parseHostRules`)
+              └── ModifierListAstBuilder
+                    └── ModifierAstBuilder (×N)
 ```
 
 ---
@@ -316,7 +334,7 @@ tokenizer.setSource(source);                    // stage 1: tokenize
 initParserContext(ctx, source, tokenizer);       // bind tokenizer output
 const kind = StructuralRuleParser.parse(ctx);  // stage 2: structural parse
 if (kind === RuleKind.Comment) {
-    const ast = CommentAstBuilder.parse(source, ctx.data, 0, options); // stage 3
+    const ast = CommentAstBuilder.parse(ctx, 0, options); // stage 3
 }
 ```
 
@@ -391,8 +409,9 @@ The three-stage pipeline has two consumer-facing tiers:
 |---|---|---|
 | Location | `src/ast-builder/rule-parser.ts`, `src/parser/filter-list-parser.ts` | `src/ast-builder/*/` (other files) |
 | Owns buffers | ✅ yes — `Tokenizer` + `ParserContext` | ❌ no — reads caller-provided buffers |
-| Entry point | `parse(source, options?)` | static methods: `parse(source, data, ...)` |
+| Entry point | `parse(source, options?)` | static methods: `parse(source, data, ...)` or `parse(ctx, ...)` |
 | Allocates | Yes — mostly in stage 3 (AST nodes, strings) | Yes — AST nodes, strings |
+| Selects the builder | With `RuleAstBuilder` (`src/ast-builder/rule.ts`), also for the rules of a list | — |
 | Also exposes | `parseRange(ctx, startTi, endTi, dataOffset, options?)` | — |
 | Example | `RuleParserPipeline`, `FilterListPipeline` | `NetworkRuleAstBuilder`, `CommentAstBuilder` |
 
@@ -480,11 +499,19 @@ NetworkRuleParser.parse(ctx);                             // full range
 NetworkRuleParser.parse(ctx, 3, 15, 0);                   // sub-range
 ```
 
-### AST builder `parse(source, data, dataOffset, ...)` signature
+### AST builder `parse()` signatures
 
 ```typescript
 // AST builder — reads ctx.data, allocates AST nodes
 const ast = NetworkRuleAstBuilder.parse(source, ctx.data, 0, options);
+
+// Most builders of cosmetic rules need the capacities too, because the records of
+// the domains and of the body stand after the reserved space for the modifiers
+const html = HtmlFilteringAstBuilder.parse(source, ctx.data, 0, ctx.maxMods, options);
+const css = CssInjectionAstBuilder.parse(source, ctx.data, 0, ctx.maxMods, ctx.maxDomains, options);
+
+// Some builders also need the tokens of the rule, so they take the whole context
+const comment = CommentAstBuilder.parse(ctx, 0, options);
 ```
 
 ---
@@ -652,6 +679,11 @@ export class FooAstBuilder {
     }
 }
 ```
+
+In `src/ast-builder/rule.ts`, add a `RuleKind.Foo` branch to
+`RuleAstBuilder.build()` that calls `FooAstBuilder.parse()`, and in
+`src/converter/converted-rule-parser.ts`, add the category of the new kind to
+`CATEGORY_BY_KIND`. Without them, `pnpm lint:types` reports an error there.
 
 ### Step 5: Create the pipeline parser
 

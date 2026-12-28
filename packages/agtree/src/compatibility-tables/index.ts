@@ -10,8 +10,10 @@ export { scriptletsCompatibilityTable } from './scriptlets';
 
 // Re-export Platform class and evaluator for convenience
 export { Platform } from './platform';
-export { ProductCode, PlatformType, PlatformSpecific } from './platform';
-export type { SpecificProductCode, SpecificPlatformType } from './platform';
+export { PlatformType, PlatformSpecific } from './platform';
+export { ProductCode } from '../vocabulary/product-codes';
+export type { SpecificPlatformType } from './platform';
+export type { SpecificProductCode } from '../vocabulary/product-codes';
 export { PlatformExpressionEvaluator } from './platform-expression-evaluator';
 
 // Re-export enums used in the data of Extended CSS pseudo-classes

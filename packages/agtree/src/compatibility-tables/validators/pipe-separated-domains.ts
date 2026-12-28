@@ -9,12 +9,8 @@ import { DomainUtils } from '../../shared/domain';
 import { getErrorMessage } from '../../shared/error';
 import { RegExpUtils } from '../../shared/regexp';
 import { APP_ESCAPED_CHARACTERS, RegExpSyntax } from '../../shared/regexp-syntax';
-import {
-    Platform,
-    PlatformSpecific,
-    PlatformType,
-    ProductCode,
-} from '../platform';
+import { ProductCode } from '../../vocabulary/product-codes';
+import { Platform, PlatformSpecific, PlatformType } from '../platform';
 import { hasManifestV3 } from '../utils/manifest-v3';
 
 import { DomainChecks } from './domain-checks';

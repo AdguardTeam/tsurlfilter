@@ -52,6 +52,12 @@ describe('removal declaration', () => {
         // Only the first `debug` counts
         ['remove: true; debug: true/**/; debug: true;', 'remove: true;'],
         ['remove: true; debug: true; debug: global/**/;', 'remove: true; debug: true; debug: global;'],
+        // An escaped space is a part of the value, also before the `;` and the `!important`
+        [String.raw`font-family: b\ ; remove: true !important`, String.raw`font-family: b\ ; remove: true`],
+        [
+            String.raw`font-family: b\ !important; remove: true/**/`,
+            String.raw`font-family: b\  !important; remove: true`,
+        ],
         ['remove: true; /* a */ debug/* b */: true;', 'remove: true; debug: true;'],
         ['remove: true; margin/* a */: 0; padding /* b */ : 0;', 'remove: true; margin: 0; padding: 0;'],
     ])('is written for Extended CSS: %s', (declarations, expected) => {
