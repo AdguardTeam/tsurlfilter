@@ -6,6 +6,7 @@ import { describe, expect, test } from 'vitest';
 
 import { parseModifier } from '../../src/ast-utils/parsing';
 import { Platform, PlatformExpressionEvaluator } from '../../src/compatibility-tables';
+import { ModifierChecks } from '../../src/compatibility-tables/modifier-checks';
 import { modifiersCompatibilityTable } from '../../src/compatibility-tables/modifiers';
 import { PlatformSpecific, PlatformType, ProductCode } from '../../src/compatibility-tables/platform';
 import { SpecificPlatform } from '../../src/compatibility-tables/platform-compat';
@@ -1914,6 +1915,41 @@ describe('characters of the modifier list in a value', () => {
     });
 });
 
+describe('characters of the modifier list in a value for DNS products', () => {
+    const HOME = Platform.AdgDnsHome;
+    const CLOUD = Platform.AdgDnsCloud;
+    const APPS = Platform.AdgDnsApps;
+    const ANY = Platform.AdgDnsAny;
+
+    test.each([
+        ['a,b', "','", [HOME, CLOUD, APPS, ANY]],
+        ['a$b', "'$'", [HOME, CLOUD, APPS, ANY]],
+        ['a$b,c$d', "'$', ','", [HOME, CLOUD, APPS, ANY]],
+        // The apps have no escapes
+        [String.raw`a\,b`, "','", [APPS, ANY]],
+        [String.raw`a\$b`, "'$'", [APPS, ANY]],
+        ['a', '', []],
+    ])('%s: %s on [%s]', (value, characters, expected) => {
+        const modifier = parseModifier(`cookie=${value}`);
+
+        for (const platform of [HOME, CLOUD, APPS, ANY]) {
+            const problems = expected.includes(platform) ? [{
+                message: `${VALIDATION_ERROR_PREFIX.DNS_LIST_CHARACTERS}: 'cookie': ${characters}`,
+                isWarning: false,
+            }] : [];
+
+            expect(ModifierChecks.checkListCharacters(modifier, platform)).toEqual(problems);
+        }
+    });
+
+    test('can be escaped in $client for all products, because the apps do not have it', () => {
+        for (const platform of [HOME, CLOUD, ANY]) {
+            expect(ModifierChecks.checkListCharacters(parseModifier(String.raw`client=a\,b\$c`), platform)).toEqual([]);
+            expect(ModifierChecks.checkListCharacters(parseModifier('client=a,b'), platform)).toHaveLength(1);
+        }
+    });
+});
+
 describe('several DNS products', () => {
     const HOME = Platform.AdgDnsHome;
     const CLOUD = Platform.AdgDnsCloud;
@@ -1930,6 +1966,18 @@ describe('several DNS products', () => {
         ['denyallow=example.com', [HOME, CLOUD, APPS], true],
         ['important', [HOME, CLOUD, APPS], true],
         ['third-party', [HOME, APPS], false],
+        // Only AdGuard Home has it
+        ['ctag=device_phone', [HOME, CLOUD, APPS], true],
+        ['ctag=device_car', [HOME, CLOUD, APPS], false],
+        ['ctag=device_phone', [CLOUD, APPS], false],
+        // AdGuard Home does not have it
+        ['respgeo=US', [HOME, CLOUD], true],
+        ['respgeo=USA', [HOME, CLOUD], false],
+        // Only the apps know the number of a type, and only AdGuard Home and AdGuard DNS know `SRV` records
+        ['dnstype=TYPE65', [APPS], true],
+        ['dnstype=TYPE65', [HOME, APPS], false],
+        ['dnsrewrite=NOERROR;SRV;1 2 3 example.com', [HOME, CLOUD], true],
+        ['dnsrewrite=NOERROR;SRV;1 2 3 example.com', [CLOUD, APPS], false],
     ])('%s on [%s] is valid: %s, in any order', (raw, platforms, expected) => {
         const modifier = parseModifier(raw);
 
@@ -1945,6 +1993,20 @@ describe('several DNS products', () => {
         'denyallow=a_b.com',
         'denyallow=xn--a.com',
         'domain=example.com',
+        'client=192.0.2.1',
+        'client=~',
+        String.raw`client=a\,b`,
+        'ctag=device_phone',
+        'ctag=device_car',
+        'dnsrewrite=NXDOMAIN',
+        'dnsrewrite=nxdomain',
+        'dnsrewrite=NOERROR;SRV;1 2 3 example.com',
+        'dnstype=A',
+        'dnstype=A|~A',
+        'dnstype=TYPE65',
+        'dnstype=RKEY',
+        'respgeo=US',
+        'respgeo=USA',
     ])('%s gives the same answer for all products as for `adg_dns_any`', (raw) => {
         const modifier = parseModifier(raw);
 
@@ -2143,10 +2205,17 @@ describe('agreement of the modifier validator and the compatibility table', () =
         Platform.AdgExtChrome,
         Platform.AdgCbSafari,
         Platform.AdgAny,
+        Platform.AdgDnsHome,
+        Platform.AdgDnsCloud,
+        Platform.AdgDnsApps,
+        Platform.AdgDnsAny,
         Platform.UboExtFirefox,
         Platform.AbpExtChrome,
+        Platform.Any,
     ])('every modifier for %s', (platform) => {
-        const names = [...modifiersCompatibilityTable.getAll(platform).keys()];
+        // `Platform.Any` does not contain the DNS products
+        const names = [Platform.Any, Platform.AdgDnsAny]
+            .flatMap((products) => [...modifiersCompatibilityTable.getAll(products).keys()]);
         const differences: string[] = [];
 
         for (const name of names.flatMap((known) => [known, known.toUpperCase(), `~${known}`])) {
@@ -2196,6 +2265,10 @@ describe('value validators', () => {
 
     test.each([
         ['csp_value', 'EMPTY_CSP_VALUE'],
+        ['pipe_separated_client_tags', 'EMPTY_DNS_LIST'],
+        ['pipe_separated_clients', 'EMPTY_DNS_LIST'],
+        ['pipe_separated_dns_types', 'EMPTY_DNS_LIST'],
+        ['pipe_separated_response_locations', 'EMPTY_DNS_LIST'],
         ['permissions_value', 'EMPTY_PERMISSIONS_VALUE'],
         ['pipe_separated_apps', 'EMPTY_APP_LIST'],
         ['pipe_separated_denyallow_domains', 'EMPTY_DOMAIN_LIST'],
@@ -2219,7 +2292,22 @@ describe('value validators', () => {
         ]);
     });
 
+    test('dns_rewrite_value reports an empty value for every product', () => {
+        for (const platform of [Platform.AdgDnsHome, Platform.AdgDnsCloud, Platform.AdgDnsApps, Platform.AdgDnsAny]) {
+            const context = new ValidationContext();
+            validate('dns_rewrite_value', '', context, platform);
+
+            expect(context.issues?.map(({ messageId, data }) => [messageId, data?.message]))
+                .toEqual([['INVALID_DNS_REWRITE', 'Wrong number of parts']]);
+        }
+    });
+
     test.each([
+        ['dns_rewrite_value', 'NOERROR;SRV;1 2 3 example.net', ['INVALID_DNS_REWRITE']],
+        ['pipe_separated_dns_types', 'A', []],
+        ['pipe_separated_dns_types', 'NOTYPE|A|~A', ['INVALID_DNS_LIST_VALUES', 'REPEATED_DNS_TYPES']],
+        ['pipe_separated_dns_types', 'TYPE65', ['INVALID_DNS_LIST_VALUES']],
+        ['pipe_separated_dns_types', 'RESINFO', ['INVALID_DNS_LIST_VALUES']],
         ['regexp', 'a', []],
         ['regexp', '/a/', []],
         ['regexp', '[', ['INVALID_REGEXP']],

@@ -5,11 +5,16 @@
 import { type Platform } from '../platform';
 
 import { CspValueValidator } from './csp-value';
+import { DnsRewriteValueValidator } from './dns-rewrite-value';
 import { PermissionsValueValidator } from './permissions-value';
 import { PipeSeparatedAppsValidator } from './pipe-separated-apps';
+import { PipeSeparatedClientTagsValidator } from './pipe-separated-client-tags';
+import { PipeSeparatedClientsValidator } from './pipe-separated-clients';
 import { PipeSeparatedDenyAllowDomainsValidator } from './pipe-separated-denyallow-domains';
+import { PipeSeparatedDnsTypesValidator } from './pipe-separated-dns-types';
 import { PipeSeparatedDomainsValidator } from './pipe-separated-domains';
 import { PipeSeparatedMethodsValidator } from './pipe-separated-methods';
+import { PipeSeparatedResponseLocationsValidator } from './pipe-separated-response-locations';
 import { PipeSeparatedStealthOptionsValidator } from './pipe-separated-stealth-options';
 import { ReferrerPolicyValueValidator } from './referrerpolicy-value';
 import { RegexpValidator } from './regexp';
@@ -33,6 +38,11 @@ const VALIDATORS: Validator[] = [
     PermissionsValueValidator,
     ReferrerPolicyValueValidator,
     PipeSeparatedStealthOptionsValidator,
+    PipeSeparatedClientsValidator,
+    PipeSeparatedClientTagsValidator,
+    PipeSeparatedDnsTypesValidator,
+    PipeSeparatedResponseLocationsValidator,
+    DnsRewriteValueValidator,
     RegexpValidator,
     UrlValidator,
     AppUrlTransformValidator,

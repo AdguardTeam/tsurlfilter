@@ -474,6 +474,458 @@ describe('DNS products', () => {
             .toEqual(['error: DNS filtering of AdGuard apps does not support the modifier']);
     });
 
+    describe('values of $dnstype', () => {
+        const INVALID = `${VALIDATION_ERROR_PREFIX.INVALID_LIST_VALUES}: 'dnstype'`;
+        const REPEATED = `${VALIDATION_ERROR_PREFIX.REPEATED_VALUES}: 'dnstype'`;
+
+        it.each<[string, string, Platform[]]>([
+            ['A', '', []],
+            ['aaaa|~Cname', '', []],
+            ['~HTTPS|~SVCB', '', []],
+            ['NSAP-PTR|TYPE', `${INVALID}: 'TYPE'`, ALL],
+            ['IPV6|A', `${INVALID}: 'IPV6'`, ALL],
+            ['~~A', `${INVALID}: '~~A'`, ALL],
+            ['A|IPV6|A', `${INVALID}: 'IPV6'`, ALL],
+            // Only AdGuard Home and AdGuard DNS know these types
+            ['RESINFO', `${INVALID}: 'RESINFO'`, [APPS, ANY]],
+            ['UNSPEC|~AMTRELAY', `${INVALID}: 'UNSPEC', '~AMTRELAY'`, [APPS, ANY]],
+            // Only the apps know these types, and read numbers
+            ['WKS', `${INVALID}: 'WKS'`, [HOME, CLOUD, ANY]],
+            ['~TYPE65', `${INVALID}: '~TYPE65'`, [HOME, CLOUD, ANY]],
+            ['type065', `${INVALID}: 'type065'`, [HOME, CLOUD, ANY]],
+            ['TYPE0', `${INVALID}: 'TYPE0'`, ALL],
+            ['TYPE65A', `${INVALID}: 'TYPE65A'`, ALL],
+            ['NTYPE65', `${INVALID}: 'NTYPE65'`, ALL],
+            // Only the apps ignore an empty item, and the spaces around an item
+            ['A||MX', `${INVALID}: ''`, [HOME, CLOUD, ANY]],
+            ['A| MX', `${INVALID}: ' MX'`, [HOME, CLOUD, ANY]],
+            // The apps drop a rule with the same type twice, but only next to each other if the kind is the same
+            ['A|a', `${REPEATED}: 'a'`, [APPS, ANY]],
+            ['~A|~A', `${REPEATED}: '~A'`, [APPS, ANY]],
+            ['A|~MX|A', `${REPEATED}: 'A'`, [APPS, ANY]],
+            ['A|MX|A', '', []],
+            ['A|MX|~A', `${REPEATED}: '~A'`, [APPS, ANY]],
+            ['~A|~MX|A', `${REPEATED}: 'A'`, [APPS, ANY]],
+        ])('%s: %s on [%s]', (value, message, expected) => {
+            for (const platform of ALL) {
+                expect([platform.toString(), validate(`||example.org^$dnstype=${value}`, platform)])
+                    .toEqual([platform.toString(), expected.includes(platform) ? [`error: ${message}`] : []]);
+            }
+        });
+
+        it.each([
+            ['TYPE65535', ''],
+            ['TYPE65536', `${INVALID}: 'TYPE65536'`],
+            ['AAAA|TYPE28', `${REPEATED}: 'TYPE28'`],
+            ['TYPE28|AAAA', `${REPEATED}: 'AAAA'`],
+            ['TYPE65|type00065', `${REPEATED}: 'type00065'`],
+            ['HTTPS|A|~TYPE65', `${REPEATED}: '~TYPE65'`],
+            ['TYPE1000|TYPE01000', `${REPEATED}: 'TYPE01000'`],
+            ['TYPE1000|TYPE1001', ''],
+            ['AAAA|A|TYPE28', ''],
+        ])('are compared by number in the apps: %s', (value, message) => {
+            expect(validate(`||example.org^$dnstype=${value}`, APPS)).toEqual(message ? [`error: ${message}`] : []);
+        });
+
+        it('have the right numbers', () => {
+            const types = `
+                A=1 NS=2 MD=3 MF=4 CNAME=5 SOA=6 MB=7 MG=8 MR=9 NULL=10 WKS=11 PTR=12 HINFO=13 MINFO=14 MX=15 TXT=16
+                RP=17 AFSDB=18 X25=19 ISDN=20 RT=21 NSAP=22 NSAP-PTR=23 SIG=24 KEY=25 PX=26 GPOS=27 AAAA=28 LOC=29
+                NXT=30 EID=31 NIMLOC=32 SRV=33 ATMA=34 NAPTR=35 KX=36 CERT=37 A6=38 DNAME=39 SINK=40 OPT=41 APL=42
+                DS=43 SSHFP=44 IPSECKEY=45 RRSIG=46 NSEC=47 DNSKEY=48 DHCID=49 NSEC3=50 NSEC3PARAM=51 TLSA=52
+                SMIMEA=53 HIP=55 TALINK=58 CDS=59 CDNSKEY=60 OPENPGPKEY=61 CSYNC=62 ZONEMD=63 SVCB=64 HTTPS=65 SPF=99
+                NID=104 L32=105 L64=106 LP=107 EUI48=108 EUI64=109 TKEY=249 TSIG=250 IXFR=251 AXFR=252 MAILB=253
+                MAILA=254 ANY=255 URI=256 CAA=257 DLV=32769
+            `.trim().split(/\s+/).map((type) => type.split('='));
+
+            expect(types).toHaveLength(79);
+
+            for (const [name, number] of types) {
+                expect(validate(`||example.org^$dnstype=${name}|TYPE${number}`, APPS))
+                    .toEqual([`error: ${REPEATED}: 'TYPE${number}'`]);
+            }
+        });
+
+        it.each<[string, string, Platform[]]>([
+            ['all products', `
+                A AAAA AFSDB ANY APL ATMA AXFR CAA CDNSKEY CDS CERT CNAME CSYNC DHCID DLV DNAME DNSKEY DS EID
+                EUI48 EUI64 GPOS HINFO HIP HTTPS IPSECKEY ISDN IXFR KEY KX L32 L64 LOC LP MAILA MAILB MB MD MF
+                MG MINFO MR MX NAPTR NID NIMLOC NS NSAP-PTR NSEC NSEC3 NSEC3PARAM NULL NXT OPENPGPKEY OPT PTR
+                PX RP RRSIG RT SIG SMIMEA SOA SPF SRV SSHFP SVCB TALINK TKEY TLSA TSIG TXT URI X25 ZONEMD
+            `, []],
+            [
+                'AdGuard Home and AdGuard DNS',
+                'AMTRELAY AVC GID NINFO NXNAME RESINFO RKEY TA UID UINFO UNSPEC',
+                [APPS, ANY],
+            ],
+            ['the apps', 'A6 NSAP SINK WKS', [HOME, CLOUD, ANY]],
+        ])('can be these types for %s: %s', (_products, types, expected) => {
+            for (const type of types.trim().split(/\s+/)) {
+                for (const platform of ALL) {
+                    expect([platform.toString(), validate(`||example.org^$dnstype=${type}`, platform)])
+                        .toEqual([
+                            platform.toString(),
+                            expected.includes(platform) ? [`error: ${INVALID}: '${type}'`] : [],
+                        ]);
+                }
+            }
+        });
+
+        it('are optional only in the exceptions of the apps', () => {
+            const required = [`error: ${VALIDATION_ERROR_PREFIX.VALUE_REQUIRED}: 'dnstype'`];
+
+            for (const platform of ALL) {
+                expect(validate('||example.org^$dnstype', platform)).toEqual(required);
+                expect(validate('@@||example.org^$dnstype', platform)).toEqual(platform === APPS ? [] : required);
+            }
+
+            expect(validate('||example.org^$dnstype=|', APPS))
+                .toEqual([`error: ${VALIDATION_ERROR_PREFIX.VALUE_INVALID}: 'dnstype'`]);
+        });
+    });
+
+    describe('values of $dnsrewrite', () => {
+        const PREFIXES = {
+            code: VALIDATION_ERROR_PREFIX.INVALID_DNS_RESPONSE_CODE,
+            parts: VALIDATION_ERROR_PREFIX.INVALID_DNS_REWRITE_PARTS,
+            record: VALIDATION_ERROR_PREFIX.INVALID_DNS_RECORD,
+            type: VALIDATION_ERROR_PREFIX.INVALID_DNS_RECORD_TYPE,
+        };
+        const SERVERS = [HOME, CLOUD, ANY];
+        const LABEL = 'a'.repeat(63);
+        const LONGEST_NAME = `${'a.'.repeat(126)}a`;
+
+        it.each<[string, Partial<Record<'servers' | 'apps', keyof typeof PREFIXES>>]>([
+            // A response code, an address or a host
+            ['NOERROR', {}],
+            ['NXDOMAIN', {}],
+            ['REFUSED', {}],
+            ['SERVFAIL', {}],
+            ['192.0.2.1', {}],
+            ['2001:db8::1', {}],
+            ['example.net', {}],
+            ['nxdomain', {}],
+            // Only the apps read the other codes without the other two parts, and ignore empty parts
+            ['FORMERR', { servers: 'code' }],
+            ['NOTIMPL', { servers: 'code' }],
+            ['NXDOMAIN;;', {}],
+            ['NXDOMAIN;', { servers: 'parts' }],
+            [';;', { servers: 'code' }],
+            // Not a code, so the apps read it as a host. The name of a type is not a host for them
+            ['EXAMPLE', { servers: 'code' }],
+            ['NOTIMP', { servers: 'code' }],
+            ['MX', { servers: 'code', apps: 'type' }],
+            ['mx', { apps: 'type' }],
+            ['srv', {}],
+            ['TYPE65', { apps: 'type' }],
+            ['TYPE2', {}],
+            // Hosts
+            ['example.net.', { servers: 'record' }],
+            ['.example.net', { servers: 'record', apps: 'record' }],
+            ['example..net', { servers: 'record' }],
+            ['example_1.net', { servers: 'record' }],
+            ['-example.net', { servers: 'record' }],
+            ['example-.net', { servers: 'record' }],
+            ['bücher.example', { apps: 'record' }],
+            // The limits count for the name in Punycode, e.g. `xn--9ca` for `é`
+            [`${'é'.repeat(57)}.example`, { apps: 'record' }],
+            [`${'é'.repeat(58)}.example`, { servers: 'record', apps: 'record' }],
+            [`${'é.'.repeat(30)}example`, { apps: 'record' }],
+            [`${'é.'.repeat(31)}example`, { servers: 'record', apps: 'record' }],
+            ['\u0080.example', { apps: 'record' }],
+            ['é/a.example', { servers: 'record', apps: 'record' }],
+            ['é:80.example', { servers: 'record', apps: 'record' }],
+            ['example.net/a', { servers: 'record', apps: 'record' }],
+            ['example.123', { servers: 'record' }],
+            ['192.0.2.256', { servers: 'record' }],
+            ['[2001:db8::1]', { servers: 'record', apps: 'record' }],
+            [`${LABEL}.net`, {}],
+            [`a${LABEL}.net`, { servers: 'record', apps: 'record' }],
+            [LONGEST_NAME, {}],
+            [`a${LONGEST_NAME}`, { servers: 'record' }],
+            [`aa${LONGEST_NAME}`, { servers: 'record' }],
+            [`aaa${LONGEST_NAME}`, { servers: 'record', apps: 'record' }],
+            // The number of parts
+            ['NOERROR;A', { servers: 'parts', apps: 'parts' }],
+            ['NOERROR;;192.0.2.1', { servers: 'type', apps: 'parts' }],
+            ['NOERROR;TXT;a;b', { apps: 'parts' }],
+            ['NOERROR;PTR;;', { servers: 'record', apps: 'parts' }],
+            // A part of spaces is not empty in the apps
+            ['NOERROR; ;192.0.2.1', { servers: 'type' }],
+            ['NOERROR; 192.0.2.1', { servers: 'parts', apps: 'parts' }],
+            // Codes
+            ['noerror;A;192.0.2.1', { apps: 'code' }],
+            ['NOERR;A;192.0.2.1', { servers: 'code', apps: 'code' }],
+            ['NOTIMP;A;192.0.2.1', { apps: 'code' }],
+            ['NOTIMPL;A;192.0.2.1', {}],
+            ['BADSIG;;', {}],
+            ['BADSIG;A;192.0.2.1', { apps: 'code' }],
+            // AdGuard Home and AdGuard DNS know this code only as `BADSIG`
+            ['BADVERS;;', { servers: 'code' }],
+            ['BADVERS;A;192.0.2.1', { servers: 'code', apps: 'code' }],
+            ['YXRRSET;A;192.0.2.1', {}],
+            // AdGuard Home and AdGuard DNS read a record only after `NOERROR`
+            ['REFUSED;NS;a b', { apps: 'type' }],
+            ['REFUSED;A;a', { apps: 'record' }],
+            // Only the apps read the number of a type
+            ['NOERROR;TYPE65;1 a.b', { servers: 'type' }],
+            ['NOERROR;type00001;192.0.2.1', { servers: 'type' }],
+            ['NOERROR;TYPE1;example.net', { servers: 'type', apps: 'record' }],
+            ['NOERROR;TYPE2;example.net', { servers: 'type', apps: 'type' }],
+            ['NOERROR;TYPE33;30 60 8080 example.net', { servers: 'type', apps: 'type' }],
+            // Records
+            ['NOERROR;;', {}],
+            ['NOERROR;PTR;a b.', { servers: 'record', apps: 'record' }],
+            ['NOERROR;a;192.0.2.1', {}],
+            ['NOERROR; A; 192.0.2.1', { servers: 'type' }],
+            ['NOERROR;A;192.0.2.1;', { servers: 'record' }],
+            ['NOERROR;A;2001:db8::1', { servers: 'record', apps: 'record' }],
+            ['NOERROR;AAAA;2001:db8::1', {}],
+            ['NOERROR;AAAA;192.0.2.1', { servers: 'record', apps: 'record' }],
+            ['NOERROR;CNAME;example.net', {}],
+            ['NOERROR;CNAME;example.net.', { servers: 'record' }],
+            ['NOERROR;CNAME;a b', { servers: 'record', apps: 'record' }],
+            ['NOERROR;CNAME;192.0.2.1', { servers: 'record', apps: 'record' }],
+            ['NOERROR;MX;32 example.mail', {}],
+            ['NOERROR;MX;32  example.mail', { servers: 'record' }],
+            ['NOERROR;MX;example.mail', { servers: 'record', apps: 'record' }],
+            ['NOERROR;MX;65535 example.mail', {}],
+            ['NOERROR;MX;65536 example.mail', { servers: 'record', apps: 'record' }],
+            ['NOERROR;MX;-1 example.mail', { servers: 'record', apps: 'record' }],
+            ['NOERROR;MX;32 a b', { servers: 'record', apps: 'record' }],
+            ['NOERROR;MX;32 .', { servers: 'record', apps: 'record' }],
+            ['NOERROR;MX;32 example.mail.', { servers: 'record', apps: 'record' }],
+            ['NOERROR;NS;example.net', { servers: 'type', apps: 'type' }],
+            ['NOERROR;TXT;hello world', {}],
+            ['NOERROR;TXT;', { apps: 'parts' }],
+            ['NOERROR;SRV;30 60 8080 example.net', { apps: 'type' }],
+            ['NOERROR;SRV;30 60 8080 .', { apps: 'type' }],
+            ['NOERROR;SRV;30 60 8080 a b', { apps: 'type' }],
+            ['NOERROR;SRV;30 60 8080', { servers: 'record', apps: 'type' }],
+            ['NOERROR;SRV;30 a 8080 example.net', { servers: 'record', apps: 'type' }],
+            ['NOERROR;SRV;30 60 65536 example.net', { servers: 'record', apps: 'type' }],
+            ['NOERROR;HTTPS;32 example.net alpn=h3', {}],
+            ['NOERROR;SVCB;32 example.net alpn=h2 port=443', {}],
+            ['NOERROR;SVCB;1 .', {}],
+            ['NOERROR;SVCB;a .', { servers: 'record', apps: 'record' }],
+            ['NOERROR;SVCB;1', { servers: 'record', apps: 'record' }],
+            // Parameters: AdGuard Home and AdGuard DNS need one `=`, and the apps know the names and check the values
+            ['NOERROR;SVCB;1 a.b alpn', { servers: 'record' }],
+            ['NOERROR;SVCB;1 a.b alpn=', { apps: 'record' }],
+            ['NOERROR;SVCB;1 a.b mandatory=', { apps: 'record' }],
+            ['NOERROR;SVCB;1 a.b mandatory=port', {}],
+            ['NOERROR;SVCB;1 a.b mandatory=key65000', {}],
+            ['NOERROR;SVCB;1 a.b mandatory=foo', { apps: 'record' }],
+            ['NOERROR;SVCB;1 a.b echconfig=', { apps: 'record' }],
+            ['NOERROR;SVCB;1 a.b echconfig=!!!', { apps: 'record' }],
+            ['NOERROR;SVCB;1 a.b echconfig=YWJj', {}],
+            ['NOERROR;SVCB;1 a.b echconfig=YWI', {}],
+            ['NOERROR;SVCB;1 a.b echconfig=YWJ', { apps: 'record' }],
+            ['NOERROR;SVCB;1 a.b echconfig=YQ', {}],
+            ['NOERROR;SVCB;1 a.b echconfig=YR', { apps: 'record' }],
+            ['NOERROR;SVCB;1 a.b echconfig=Y', { apps: 'record' }],
+            ['NOERROR;SVCB;1 a.b echconfig=YWI=', { servers: 'record' }],
+            ['NOERROR;SVCB;1 a.b echconfig=YWI==', { servers: 'record', apps: 'record' }],
+            ['NOERROR;SVCB;1 a.b echconfig=YQ==', { servers: 'record' }],
+            ['NOERROR;SVCB;1 a.b echconfig=YQ===', { servers: 'record', apps: 'record' }],
+            ['NOERROR;SVCB;1 a.b no-default-alpn', { servers: 'record' }],
+            ['NOERROR;SVCB;1 a.b no-default-alpn=1', { apps: 'record' }],
+            ['NOERROR;SVCB;1 a.b port ipv4hint ipv6hint', { servers: 'record' }],
+            ['NOERROR;SVCB;1 a.b port=a', { apps: 'record' }],
+            ['NOERROR;SVCB;1 a.b port="443"', {}],
+            ['NOERROR;SVCB;1 a.b port="443', { apps: 'record' }],
+            ['NOERROR;SVCB;1 a.b port="4"3"', { apps: 'record' }],
+            ['NOERROR;SVCB;1 a.b port=443"', { apps: 'record' }],
+            ['NOERROR;SVCB;1 a.b alpn="', { apps: 'record' }],
+            ['NOERROR;SVCB;1 a.b alpn=""', { apps: 'record' }],
+            ['NOERROR;SVCB;1 a.b alpn=a"b', {}],
+            ['NOERROR;SVCB;1 a.b alpn="a"b', { apps: 'record' }],
+            ['NOERROR;SVCB;1 a.b alpn="a"b"', { apps: 'record' }],
+            ['NOERROR;SVCB;1 a.b key7="', { apps: 'record' }],
+            ['NOERROR;SVCB;1 a.b ipv4hint=192.0.2.1 ipv6hint=2001:db8::1', {}],
+            ['NOERROR;SVCB;1 a.b ipv4hint=2001:db8::1', { apps: 'record' }],
+            ['NOERROR;SVCB;1 a.b ipv6hint=192.0.2.1', { apps: 'record' }],
+            ['NOERROR;SVCB;1 a.b ipv6hint=::ffff:192.0.2.1', { apps: 'record' }],
+            ['NOERROR;SVCB;1 a.b ipv6hint=fe80::1%eth0', { apps: 'record' }],
+            ['NOERROR;SVCB;1 a.b ipv6hint=abc', { apps: 'record' }],
+            ['NOERROR;SVCB;1 a.b ipv6hint=FE80::1', {}],
+            ['NOERROR;SVCB;1 a.b dohpath=/q', { apps: 'record' }],
+            // The number of a parameter, e.g. of `mandatory`, `alpn`, `no-default-alpn`, `port` and three others
+            ['NOERROR;SVCB;1 a.b key0=foo', { apps: 'record' }],
+            ['NOERROR;SVCB;1 a.b key1=', { apps: 'record' }],
+            ['NOERROR;SVCB;1 a.b key2=1', { apps: 'record' }],
+            ['NOERROR;SVCB;1 a.b key3=a', { apps: 'record' }],
+            ['NOERROR;SVCB;1 a.b key4=a', { apps: 'record' }],
+            ['NOERROR;SVCB;1 a.b key4=192.0.2.1 key5=YQ key6=::1', {}],
+            ['NOERROR;SVCB;1 a.b key5=!', { apps: 'record' }],
+            ['NOERROR;SVCB;1 a.b key6=a', { apps: 'record' }],
+            ['NOERROR;SVCB;1 a.b key7=', {}],
+            ['NOERROR;SVCB;1 a.b key1a=a', { apps: 'record' }],
+            ['NOERROR;SVCB;1 a.b akey1=a', { apps: 'record' }],
+            ['NOERROR;SVCB;1 a.b key000007=a', { apps: 'record' }],
+            ['NOERROR;SVCB;1 a.b key65535=a', {}],
+            ['NOERROR;SVCB;1 a.b key65536=a', { apps: 'record' }],
+            ['NOERROR;SVCB;1 a.b abc1=a', { apps: 'record' }],
+        ])('%s: %o', (value, { servers, apps }) => {
+            const getExpected = (problem: keyof typeof PREFIXES | undefined): string[] => (
+                problem ? [`error: ${PREFIXES[problem]}: 'dnsrewrite': '${value}'`] : []
+            );
+            const text = `||example.org^$dnsrewrite=${value}`;
+
+            expect([HOME, CLOUD, APPS, ANY].map((platform) => validate(text, platform))).toEqual([
+                getExpected(servers),
+                getExpected(servers),
+                getExpected(apps),
+                getExpected(servers ?? apps),
+            ]);
+        });
+
+        it.each<[string, string, Platform[]]>([
+            [
+                'all products',
+                'NOERROR FORMERR SERVFAIL NXDOMAIN NOTIMPL REFUSED YXDOMAIN YXRRSET NXRRSET NOTAUTH NOTZONE',
+                [],
+            ],
+            [
+                'AdGuard Home and AdGuard DNS',
+                'BADALG BADCOOKIE BADKEY BADMODE BADNAME BADSIG BADTIME BADTRUNC DSOTYPENI NOTIMP',
+                [APPS, ANY],
+            ],
+        ])('can have these response codes for %s: %s', (_products, codes, expected) => {
+            for (const value of codes.split(' ').map((code) => `${code};A;192.0.2.1`)) {
+                const error = `error: ${PREFIXES.code}: 'dnsrewrite': '${value}'`;
+
+                for (const platform of ALL) {
+                    expect(validate(`||example.org^$dnsrewrite=${value}`, platform))
+                        .toEqual(expected.includes(platform) ? [error] : []);
+                }
+            }
+        });
+
+        it('are optional', () => {
+            for (const platform of ALL) {
+                expect(validate('||example.org^$dnsrewrite', platform)).toEqual([]);
+                expect(validate('@@||example.org^$dnsrewrite', platform)).toEqual([]);
+            }
+        });
+
+        it('need a dot at the end of a PTR record only in the apps', () => {
+            const pattern = '||1.0.0.127.in-addr.arpa.^';
+            const withDot = `${pattern}$dnsrewrite=NOERROR;PTR;example.net.`;
+            const withoutDot = `${pattern}$dnsrewrite=NOERROR;PTR;example.net`;
+            const error = `error: ${PREFIXES.record}: 'dnsrewrite'`;
+
+            for (const platform of ALL) {
+                expect(validate(withDot, platform)).toEqual([]);
+                expect(validate(withoutDot, platform))
+                    .toEqual(SERVERS.includes(platform) && platform !== ANY
+                        ? []
+                        : [`${error}: 'NOERROR;PTR;example.net'`]);
+                expect(validate(`${pattern}$dnsrewrite=NOERROR;PTR;a b.`, platform))
+                    .toEqual([`${error}: 'NOERROR;PTR;a b.'`]);
+            }
+        });
+
+        it.each([
+            ['||1.0.0.127.in-addr.arpa.^', true],
+            ['|1.0.0.127.in-addr.arpa.|', true],
+            ['||1.0.8.b.d.0.1.0.0.2.ip6.arpa./', true],
+            // The domain in the documentation has no dot
+            ['||1.0.0.127.in-addr.arpa^', false],
+            ['1.0.0.127.in-addr.arpa.^', false],
+            ['||1.0.0.127.in-addr.arpa.', false],
+            ['||*.0.0.127.in-addr.arpa.^', false],
+            ['||in-addr.arpa.^', false],
+            ['||example.org^', false],
+            [String.raw`/\.in-addr\.arpa\.$/`, false],
+        ])('with a PTR record need the pattern of an address in the apps: %s', (pattern, isValid) => {
+            const error = `error: ${RULE_VALIDATION_MESSAGE.PTR_PATTERN}`;
+
+            for (const platform of ALL) {
+                for (const value of ['NOERROR;PTR;example.net.', 'NXDOMAIN;ptr;example.net.']) {
+                    expect(validate(`${pattern}$dnsrewrite=${value}`, platform))
+                        .toEqual(isValid || platform === HOME || platform === CLOUD ? [] : [error]);
+                }
+
+                expect(validate(`${pattern}$dnsrewrite=NOERROR;TXT;PTR`, platform)).toEqual([]);
+            }
+
+            expect(validate(`${pattern}$client=NOERROR;PTR;example.net.`, ANY)).toEqual([]);
+
+            // The apps ignore empty parts
+            for (const value of [
+                'NOERROR;TYPE12;example.net.',
+                ';NOERROR;PTR;example.net.',
+                'NOERROR;;PTR;example.net.',
+            ]) {
+                expect(validate(`${pattern}$dnsrewrite=${value}`, APPS)).toEqual(isValid ? [] : [error]);
+            }
+        });
+    });
+
+    describe('values of the modifiers for clients and locations', () => {
+        const INVALID = VALIDATION_ERROR_PREFIX.INVALID_LIST_VALUES;
+
+        it.each<[string, Platform[], string[]]>([
+            ['client=192.0.2.1|2001:db8::/32|~kids', [HOME, CLOUD], []],
+            [String.raw`client="Mary's\, John's\, and Boris's laptops"|~'a\|b'`, [HOME, CLOUD], []],
+            ['client=a||b', [HOME, CLOUD], []],
+            [String.raw`client=a\|~`, [HOME, CLOUD], []],
+            ['client=|', [HOME, CLOUD], [`${VALIDATION_ERROR_PREFIX.VALUE_INVALID}: 'client'`]],
+            ['client=~|a|\'\'|~""', [HOME, CLOUD], [`${INVALID}: 'client': '~', '''', '~""'`]],
+            [
+                'ctag=device_audio|device_camera|device_gameconsole|device_laptop|device_nas|device_other|device_pc'
+                    + '|~device_phone|~device_printer|~device_securityalarm|~device_tablet|~device_tv',
+                [HOME],
+                [],
+            ],
+            [
+                'ctag=os_android|os_ios|~os_linux|os_macos|os_other|~os_windows|user_admin|user_child|user_regular',
+                [HOME],
+                [],
+            ],
+            ['ctag=device_car|DEVICE_PC|~|', [HOME], [`${INVALID}: 'ctag': 'device_car', 'DEVICE_PC', '~', ''`]],
+            ['respgeo=US|~gb|--|AS--|~AS64496', [CLOUD], []],
+            ['respgeo=AS4294967295', [CLOUD], []],
+            ['respgeo=AS4294967296', [CLOUD], [`${INVALID}: 'respgeo': 'AS4294967296'`]],
+            [
+                'respgeo=USA|U|~~us|as64496|AS1a|-|',
+                [CLOUD],
+                [`${INVALID}: 'respgeo': 'USA', 'U', '~~us', 'as64496', 'AS1a', '-', ''`],
+            ],
+        ])('%s on [%s]: %s', (modifier, supported, errors) => {
+            for (const platform of ALL) {
+                const name = platform.toHumanReadable();
+
+                expect(validate(`||example.org^$${modifier}`, platform)).toEqual(
+                    supported.includes(platform) || platform === ANY
+                        ? errors.map((error) => `error: ${error}`)
+                        : [`error: ${name} does not support the modifier`],
+                );
+            }
+        });
+
+        it.each(['client', 'ctag', 'respgeo'])('are required for $%s', (name) => {
+            const messages = ALL.map((platform) => validate(`||example.org^$${name}`, platform)).flat();
+
+            expect(messages.filter((message) => message.includes(VALIDATION_ERROR_PREFIX.VALUE_REQUIRED)))
+                .toHaveLength(name === 'client' ? 3 : 2);
+        });
+    });
+
+    it.each(['client=a', 'ctag=user_child', 'dnsrewrite', 'dnstype=A', 'respgeo=US'])(
+        'have $%s, but the products for web traffic do not',
+        (modifier) => {
+            expect(validate(`||example.org^$${modifier}`, ANY)).toEqual([]);
+            expect(validate(`||example.org^$~${modifier}`, ANY)).not.toEqual([]);
+
+            for (const platform of [APP, Platform.AdgExtChrome, Platform.UboExtFirefox, Platform.AbpExtChrome]) {
+                expect(validate(`||example.org^$${modifier}`, platform))
+                    .toEqual([`error: ${platform.toHumanReadable()} does not support the modifier`]);
+            }
+        },
+    );
+
     it('accept host rules', () => {
         const rule = parser.parse('127.0.0.1 example.org', { parseHostRules: true });
 

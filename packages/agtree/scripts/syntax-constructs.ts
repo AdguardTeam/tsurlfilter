@@ -1420,8 +1420,7 @@ export const CONSTRUCTS: readonly Construct[] = [
         d: 'adg',
         resp: 'semantic',
         val: 'per-product compatibility tables',
-        disp: 'supported-defective',
-        gap: '`$permissions` rejects the `|` separator',
+        disp: 'supported-and-tested',
     },
     {
         id: 'RES-08',

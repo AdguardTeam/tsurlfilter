@@ -14,6 +14,7 @@ export enum ValueIssueId {
     EmptyAppList = 'EMPTY_APP_LIST',
     EmptyCspDirective = 'EMPTY_CSP_DIRECTIVE',
     EmptyCspValue = 'EMPTY_CSP_VALUE',
+    EmptyDnsList = 'EMPTY_DNS_LIST',
     EmptyDomainList = 'EMPTY_DOMAIN_LIST',
     EmptyMethodList = 'EMPTY_METHOD_LIST',
     EmptyPermissionsValue = 'EMPTY_PERMISSIONS_VALUE',
@@ -24,6 +25,8 @@ export enum ValueIssueId {
     ForbiddenCspDirective = 'FORBIDDEN_CSP_DIRECTIVE',
     InvalidAppListValues = 'INVALID_APP_LIST_VALUES',
     InvalidCspDirectives = 'INVALID_CSP_DIRECTIVES',
+    InvalidDnsListValues = 'INVALID_DNS_LIST_VALUES',
+    InvalidDnsRewrite = 'INVALID_DNS_REWRITE',
     InvalidDomainListValues = 'INVALID_DOMAIN_LIST_VALUES',
     InvalidMethodListValues = 'INVALID_METHOD_LIST_VALUES',
     InvalidPermissionsValue = 'INVALID_PERMISSIONS_VALUE',
@@ -40,7 +43,18 @@ export enum ValueIssueId {
     NegatedDomainValues = 'NEGATED_DOMAIN_VALUES',
     NegatedStealthOptionValues = 'NEGATED_STEALTH_OPTION_VALUES',
     NoCspDirectives = 'NO_CSP_DIRECTIVES',
+    RepeatedDnsTypes = 'REPEATED_DNS_TYPES',
     StealthOptionListParseError = 'STEALTH_OPTION_LIST_PARSE_ERROR',
+}
+
+/**
+ * Problems of the value of `$dnsrewrite`, in the `message` data of {@link ValueIssueId.InvalidDnsRewrite}.
+ */
+export enum DnsRewriteProblem {
+    InvalidRecord = 'Invalid record',
+    InvalidRecordType = 'Invalid record type',
+    InvalidResponseCode = 'Invalid response code',
+    WrongNumberOfParts = 'Wrong number of parts',
 }
 
 /**

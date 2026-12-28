@@ -139,7 +139,7 @@ class ModifiersCompatibilityTable extends CompatibilityTableBase<ModifierDataSch
         // which skips product-specific checks for multi-product platform sets:
         // only the modifier's existence is checked.
         if (platform.product === ProductCode.Any) {
-            if (!this.query(normalizedName, platform)) {
+            if (!this.has(normalizedName)) {
                 ctx.addErrorFromNode(
                     sprintf(VALIDATION_ERROR_PREFIX.NOT_SUPPORTED, platform.toHumanReadable()),
                     modifier,

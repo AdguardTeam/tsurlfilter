@@ -12,7 +12,11 @@ import { CHAR_DOT, CHAR_HYPHEN } from '../tokenizer/char-codes';
  */
 const IPV4_REGEX = /^(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?:\.(?!$)|$)){4}$/;
 
-const MAX_HOSTNAME_LENGTH = 253;
+/**
+ * Length of the longest hostname, without the dot at its end.
+ */
+export const MAX_HOSTNAME_LENGTH = 253;
+
 const MAX_LABEL_LENGTH = 63;
 const MIN_TOP_LEVEL_LABEL_LENGTH = 2;
 

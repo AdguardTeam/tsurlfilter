@@ -36751,8 +36751,8 @@
       "missingCoverage": null,
       "intentionalLimitation": null,
       "dialectDifferences": null,
-      "gap": "library-defect",
-      "disposition": "supported-defective",
+      "gap": null,
+      "disposition": "supported-and-tested",
       "notes": null,
       "sources": [
         {
@@ -36813,8 +36813,7 @@
         "doc-validation-087",
         "doc-conversion-011",
         "doc-conversion-030"
-      ],
-      "releaseNote": "product limitations (Safari converter, Mini for Android, MV3) does not yet match the pinned documentation. The correction is planned for AGTree v6."
+      ]
     },
     {
       "id": "RES-08",

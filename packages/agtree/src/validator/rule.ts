@@ -9,6 +9,7 @@ import { modifiersCompatibilityTable } from '../compatibility-tables/modifiers';
 import { Platform, PlatformType, ProductCode } from '../compatibility-tables/platform';
 import { scriptletsCompatibilityTable } from '../compatibility-tables/scriptlets';
 import { hasManifestV3 } from '../compatibility-tables/utils/manifest-v3';
+import { DnsRewriteChecks } from '../compatibility-tables/validators/dns-rewrite-value';
 import { DomainChecks } from '../compatibility-tables/validators/domain-checks';
 import { type ValidationContext } from '../compatibility-tables/validators/types';
 import {
@@ -110,6 +111,16 @@ const REQUEST_HEADER_PREFIX = 'request:';
  * Matches the patterns that start with `|`, but match any domain, e.g. `|https://`.
  */
 const ANY_DOMAIN_PATTERN = /^\|{1,2}(?:[a-z]+:\/\/)?[*^]?$/i;
+
+/**
+ * Name of the modifier that rewrites a DNS response.
+ */
+const DNSREWRITE_MODIFIER = 'dnsrewrite';
+
+/**
+ * Matches the pattern that the apps need for a `PTR` record, e.g. `||1.0.0.127.in-addr.arpa.^`.
+ */
+const REVERSED_ADDRESS_PATTERN = /^\|\|?[^*]*\.(?:in-addr|ip6)\.arpa\.[|^/]+$/;
 
 /**
  * Child combinator of CSS selectors.
@@ -372,6 +383,17 @@ export class RuleValidator {
                     modifier,
                 );
             }
+        }
+
+        // The DNS filtering of the apps accepts a `PTR` record only for a reversed address with a dot at its end
+        if (
+            includesDnsOfApps
+            && !REVERSED_ADDRESS_PATTERN.test(rule.pattern.value)
+            && modifiers.some(({ value }, index) => (
+                names[index] === DNSREWRITE_MODIFIER && DnsRewriteChecks.hasAppPtrRecord(value?.value ?? '')
+            ))
+        ) {
+            ctx.addErrorFromNode(RULE_VALIDATION_MESSAGE.PTR_PATTERN, rule.pattern);
         }
 
         // https://adguard.com/kb/general/ad-filtering/create-own-filters/#denyallow-modifier

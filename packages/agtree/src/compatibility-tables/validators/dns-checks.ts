@@ -2,14 +2,37 @@
  * @file Checks of the values that only the DNS products read.
  */
 
+import isIp from 'is-ip';
+
 import { ANY_TLD_SUFFIX, DOT, PIPE } from '../../utils/constants';
-import { isHostname } from '../../utils/hostname';
+import { isHostname, MAX_HOSTNAME_LENGTH } from '../../utils/hostname';
 import { Platform, PlatformSpecific } from '../platform';
 
 /**
  * Matches a domain with an `xn--` label that is too short for AdGuard Home and AdGuard DNS. It needs 8 characters.
  */
 const SHORT_XN_LABEL = /(?:^|\.)xn--[^.]{0,3}(?:\.|$)/;
+
+/**
+ * Matches a label of the name of a host in AdGuard Home and AdGuard DNS: letters, digits and `-`. They convert the
+ * characters that are not ASCII to Punycode.
+ */
+const HOST_LABEL = /^[a-z\d\u0080-\uffff](?:[a-z\d\u0080-\uffff-]{0,61}[a-z\d\u0080-\uffff])?$/i;
+
+/**
+ * Matches a character that is not ASCII.
+ */
+const NON_ASCII = /[\u0080-\uffff]/;
+
+/**
+ * Matches a label of the name of a host in the apps: ASCII letters, digits, `-` and `_`.
+ */
+const APP_HOST_LABEL = /^[\w-]{0,63}$/;
+
+/**
+ * Length of the longest name of a host in the apps.
+ */
+const MAX_APP_HOST_LENGTH = 255;
 
 /**
  * Checks of the values that only the DNS products read.
@@ -47,7 +70,7 @@ export class DnsChecks {
 
         if (DnsChecks.isApps(platform)) {
             // Only the apps ignore the dot at the end
-            return DnsChecks.isDnsName(domain.endsWith(DOT) ? domain.slice(0, -DOT.length) : domain);
+            return DnsChecks.isDnsName(DnsChecks.removeLastDot(domain));
         }
 
         if (domain.endsWith(ANY_TLD_SUFFIX)) {
@@ -60,14 +83,47 @@ export class DnsChecks {
     }
 
     /**
-     * Checks a name that can have a `_`, unlike the name of a host.
+     * Removes the dot at the end of a name.
      *
-     * @param name Name to check.
+     * @param name Name of a host.
      *
-     * @returns `true` if the name can exist in DNS, e.g. `_dmarc.example.com`, `false` otherwise.
+     * @returns Name without the dot.
      */
-    private static isDnsName(name: string): boolean {
-        return isHostname(name.replace(/_/g, 'a'));
+    public static removeLastDot(name: string): string {
+        return name.endsWith(DOT) ? name.slice(0, -DOT.length) : name;
+    }
+
+    /**
+     * Checks the name of a host that a rewritten response contains. It does not decode an `xn--` label. AdGuard Home
+     * and AdGuard DNS do, and drop a rule with a wrong one, e.g. `xn--zzzzzzzzz.com`.
+     *
+     * @param name Name to check, without a dot at its end.
+     * @param isApps Whether the apps read it, and not AdGuard Home or AdGuard DNS.
+     *
+     * @returns `true` if the name is valid, `false` otherwise. An IP address is not a name.
+     */
+    public static isHost(name: string, isApps: boolean): boolean {
+        const labels = name.split(DOT);
+        const [first] = labels;
+        const last = labels[labels.length - 1];
+
+        if (isApps) {
+            // They accept empty labels, but not at the ends
+            return name.length <= MAX_APP_HOST_LENGTH
+                && first !== ''
+                && last !== ''
+                && labels.every((label) => APP_HOST_LABEL.test(label))
+                && !isIp(name);
+        }
+
+        if (!labels.every((label) => HOST_LABEL.test(label)) || /^\d+$/.test(last)) {
+            return false;
+        }
+
+        const asciiName = DnsChecks.toPunycode(name);
+
+        return asciiName.length <= MAX_HOSTNAME_LENGTH
+            && asciiName.split(DOT).every((label) => HOST_LABEL.test(label));
     }
 
     /**
@@ -77,7 +133,38 @@ export class DnsChecks {
      *
      * @returns `true` for the DNS filtering of the apps, `false` for the other products and for all of them.
      */
-    private static isApps(platform: Platform): boolean {
+    public static isApps(platform: Platform): boolean {
         return platform.specific === PlatformSpecific.Apps;
+    }
+
+    /**
+     * Converts the name of a host to Punycode. `new URL()` also replaces some characters first, e.g. a full-width `ａ`
+     * with `a`, which AdGuard Home and AdGuard DNS do not do. This matters only for the length of such a name.
+     *
+     * @param name Name that has only letters, digits, `-` and dots.
+     *
+     * @returns Name in ASCII, or the same name if it is ASCII already or cannot be converted.
+     */
+    private static toPunycode(name: string): string {
+        if (!NON_ASCII.test(name)) {
+            return name;
+        }
+
+        try {
+            return new URL(`http://${name}`).hostname;
+        } catch {
+            return name;
+        }
+    }
+
+    /**
+     * Checks a name that can have a `_`, unlike the name of a host.
+     *
+     * @param name Name to check.
+     *
+     * @returns `true` if the name can exist in DNS, e.g. `_dmarc.example.com`, `false` otherwise.
+     */
+    private static isDnsName(name: string): boolean {
+        return isHostname(name.replace(/_/g, 'a'));
     }
 }

@@ -14,12 +14,27 @@ import {
 import { UNESCAPED_COMMA } from '../utils/unescaped-comma';
 import { VALIDATION_ERROR_PREFIX } from '../validator/constants';
 
-import { type Platform, PlatformType, ProductCode } from './platform';
+import { Platform, PlatformType, ProductCode } from './platform';
 
 /**
  * Matches an unescaped `$`.
  */
 const UNESCAPED_DOLLAR_SIGN = /(?<!\\)\$/g;
+
+/**
+ * Matches the characters of the modifier list that DNS filtering of AdGuard apps reads in a value. It has no escapes.
+ */
+const DNS_LIST_CHARACTERS = /[,$]/g;
+
+/**
+ * Matches the same characters for AdGuard Home and AdGuard DNS, if they are not escaped.
+ */
+const UNESCAPED_DNS_LIST_CHARACTERS = /(?<!\\)[,$]/g;
+
+/**
+ * Name of the modifier whose value can contain any character, and that DNS filtering of AdGuard apps does not have.
+ */
+const CLIENT_MODIFIER = 'client';
 
 /**
  * Matches a text after the last `$` of a rule that AdGuard apps always read as the modifiers.
@@ -148,7 +163,8 @@ export class ModifierChecks {
      * @param platform Platform to validate against.
      * @param isDollarSignAllowed Whether a `$` in the value is not a problem, because of the rest of the rule.
      *
-     * @returns Problems of the value. They are errors for AdGuard apps, and warnings for the other AdGuard platforms.
+     * @returns Problems of the value. They are errors for AdGuard apps and DNS products, and warnings for the other
+     * AdGuard platforms.
      */
     public static checkListCharacters(
         modifier: Modifier,
@@ -160,6 +176,11 @@ export class ModifierChecks {
         }
 
         const value = modifier.value?.value ?? '';
+
+        if (platform.isDns) {
+            return ModifierChecks.checkDnsListCharacters(modifier.name.value, value, platform);
+        }
+
         const messages: string[] = [];
 
         if (UNESCAPED_COMMA.test(value)) {
@@ -174,5 +195,25 @@ export class ModifierChecks {
             message: `${message}: '${modifier.name.value}'`,
             isWarning: platform.type !== PlatformType.Os,
         }));
+    }
+
+    /**
+     * Checks a modifier value for characters that DNS products read as a part of the modifier list.
+     *
+     * @param name Modifier name.
+     * @param value Modifier value.
+     * @param platform DNS product, or all of them.
+     *
+     * @returns An error, or nothing.
+     */
+    private static checkDnsListCharacters(name: string, value: string, platform: Platform): ModifierProblem[] {
+        const hasEscapes = !platform.matches(Platform.AdgDnsApps) || name === CLIENT_MODIFIER;
+        const pattern = hasEscapes ? UNESCAPED_DNS_LIST_CHARACTERS : DNS_LIST_CHARACTERS;
+        const characters = [...new Set(value.match(pattern))].map((character) => `'${character}'`);
+
+        return characters.length === 0 ? [] : [{
+            message: `${VALIDATION_ERROR_PREFIX.DNS_LIST_CHARACTERS}: '${name}': ${characters.join(', ')}`,
+            isWarning: false,
+        }];
     }
 }

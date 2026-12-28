@@ -1,4 +1,5 @@
 import { modifiersCompatibilityTableData } from '../../../src/compatibility-tables/modifiers-compatibility-table-data';
+import { Platform } from '../../../src/compatibility-tables/platform';
 import type { ModifierDataSchema } from '../../../src/compatibility-tables/schemas';
 import type { HybridCompatibilityTableRow } from '../../../src/compatibility-tables/types';
 
@@ -120,7 +121,13 @@ export class EngineAcceptanceGenerator {
         engineNames: readonly string[],
         table: EngineAcceptanceModifierTable = modifiersCompatibilityTableData,
     ): EngineAcceptanceCase[] {
-        const agTreeNames = [...table.rows.keys()].filter((name) => name !== '_');
+        // Without the modifiers that only the DNS products have. TSUrlFilter knows four of them, so these are in
+        // `engineNames`
+        const agTreeNames = [...table.rows]
+            .filter(([name, rows]) => name !== '_' && rows.some(({ flatMap }) => (
+                [...flatMap.keys()].some((platform) => !Platform.parse(platform).isDns)
+            )))
+            .map(([name]) => name);
         const names = [...new Set([
             ...engineNames.filter((name) => name !== '_'),
             ...agTreeNames,

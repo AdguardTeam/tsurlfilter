@@ -201,9 +201,13 @@ const validateForSpecificProduct = (
         return { valid: true };
     }
 
-    // The first platform is enough, because all are the same product. Only the DNS products do not read the values in
-    // the same way, so a value must be valid for each of them.
-    const results = (platforms[0].isDns ? platforms : platforms.slice(0, 1)).map((platform) => (
+    // The first platform is enough, because all are the same product. Only the DNS products do not have the same
+    // modifiers and do not read the values in the same way, so a value must be valid for each of them that has the
+    // modifier.
+    const dnsPlatforms = platforms.filter((platform) => (
+        platform.isDns && modifiersCompatibilityTable.supports(modifier.name.value, platform)
+    ));
+    const results = (dnsPlatforms.length > 0 ? dnsPlatforms : platforms.slice(0, 1)).map((platform) => (
         validateForPlatform(platform, modifier, isException, isDollarSignAllowed)
     ));
 
@@ -284,7 +288,7 @@ class ModifierValidator {
      * @returns Result of modifier validation.
      *
      * @note For single product: validates using first platform's compatibility data. For several DNS products, a
-     * value must be valid for each of them.
+     * value must be valid for each of them that has the modifier.
      * If multiple products are specified (e.g., [AdgAny, UboAny]) or the global
      * `Platform.Any` wildcard is used, validation is skipped and returns valid.
      */
