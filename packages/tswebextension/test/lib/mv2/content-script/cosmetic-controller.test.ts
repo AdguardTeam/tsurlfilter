@@ -63,6 +63,17 @@ const getCosmeticData = (rules: string[], areHitsStatsCollected: boolean): Conte
     };
 };
 
+// The controller cannot be stopped, and its `CssHitsCounter` and `ExtendedCss`
+// schedule a timer after every DOM change. A real timer could fire after jsdom
+// is torn down and fail the run with `document is not defined`.
+beforeEach(() => {
+    vi.useFakeTimers();
+});
+
+afterEach(() => {
+    vi.useRealTimers();
+});
+
 describe('invalid native CSS selectors are handled gracefully', () => {
     beforeEach(() => {
         document.body.innerHTML = `
@@ -110,9 +121,7 @@ describe('invalid native CSS selectors are handled gracefully', () => {
         cosmeticController.init();
 
         // Wait for the cosmetic controller to process
-        await new Promise((resolve) => {
-            setTimeout(resolve, 20);
-        });
+        await vi.advanceTimersByTimeAsync(20);
 
         const styleElements = document.head.querySelectorAll('style');
         const injectedStyles = Array.from(styleElements)
@@ -157,9 +166,7 @@ describe('some extended css rules are invalid', () => {
         expect(cosmeticController).toBeDefined();
 
         // Wait for the cosmetic controller to process (using a delay)
-        await new Promise((resolve) => {
-            setTimeout(resolve, 20);
-        });
+        await vi.advanceTimersByTimeAsync(20);
 
         const headerElement = document.getElementById('headerOff');
         if (!headerElement) {
@@ -185,9 +192,7 @@ describe('some extended css rules are invalid', () => {
         expect(cosmeticController).toBeDefined();
 
         // Wait for the cosmetic controller to process (using a delay)
-        await new Promise((resolve) => {
-            setTimeout(resolve, 20);
-        });
+        await vi.advanceTimersByTimeAsync(20);
 
         const headerElement = document.getElementById('headerOn');
         if (!headerElement) {
@@ -227,9 +232,7 @@ describe('uBO action pseudo-classes are applied by the content script', () => {
         expect(cosmeticController).toBeDefined();
 
         // Wait for the cosmetic controller to process (using a delay)
-        await new Promise((resolve) => {
-            setTimeout(resolve, 20);
-        });
+        await vi.advanceTimersByTimeAsync(20);
 
         const linkElement = document.getElementById('link');
         if (!linkElement) {
