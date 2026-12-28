@@ -23,9 +23,8 @@ import { PlainNetworkRuleFastPath } from '../../../src/parser/network/plain-netw
 import type { RuleParserOptions } from '../../../src/parser/options';
 import { RuleKind, StructuralRuleParser } from '../../../src/parser/rule';
 import { filterListScannerTestAccess, poison, ruleParserTestAccess } from '../../../src/testing';
+import { createTokenizedContext } from '../../helpers/tokenized-context';
 import { uniqueFixtureLines } from '../../state/fixtures';
-
-import { createTokenizedContext } from './tokenized-context';
 
 /**
  * Initial number of tokens in the tests with buffers that grow.

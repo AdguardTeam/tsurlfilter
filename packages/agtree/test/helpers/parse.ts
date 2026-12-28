@@ -75,6 +75,7 @@ import {
     CR_SEP_KIND_SHIFT,
     CR_SEP_KIND_UBO_HTML_FILTERING,
 } from '../../src/parser/cosmetic/constants';
+import { CssAtRuleParser } from '../../src/parser/css/atrule';
 import { DEFAULT_MAX_DECLARATIONS } from '../../src/parser/css/declaration-list/constants';
 import { DeclarationListParser } from '../../src/parser/css/declaration-list/declaration-list';
 import { CssRuleParser } from '../../src/parser/css/rule';
@@ -90,6 +91,8 @@ import { QuoteUtils } from '../../src/utils/quotes';
 import { type CursorSnapshot, fromAst } from '../cases/_facts';
 import { type CaseOptions, DialectConfiguration } from '../cases/_schema';
 import { DialectSets } from '../cases/dialects/_sets';
+
+import { createTokenizedContext } from './tokenized-context';
 
 /**
  * Scriptlet and hint parameter-list dialects.
@@ -661,10 +664,7 @@ export function parseModifierComponent(input: string, locations = false): Modifi
  * @returns Parsed modifier list.
  */
 export function parseModifierListComponent(input: string, locations = false): ModifierList {
-    const tokenizer = new Tokenizer(1024);
-    tokenizer.setSource(input, 0);
-    const ctx = createParserContext(1024);
-    initParserContext(ctx, input, tokenizer, 0);
+    const ctx = createTokenizedContext(input);
     ModifierListParser.parse(ctx, 0, NR_MODIFIER_RECORDS_OFFSET, 0);
     const result = ModifierListAstBuilder.parse(input, ctx.data, locations);
     if (!result) {
@@ -861,6 +861,19 @@ export function parseCssRuleFragment(input: string, options: CssRuleParseOptions
 }
 
 /**
+ * Reads a complete source as one CSS at-rule. No rule has such a node, so it builds none.
+ *
+ * @param input CSS at-rule source.
+ *
+ * @throws {AdblockSyntaxError} If the source is no at-rule.
+ */
+export function checkCssAtRuleFragment(input: string): void {
+    const ctx = createCssComponentContext(input);
+    ctx.data = new Int32Array(CssAtRuleParser.MIN_DATA_SLOTS);
+    CssAtRuleParser.parse(ctx, 0, ctx.tokenCount, 0);
+}
+
+/**
  * Parses a preprocessor logical expression component.
  *
  * @param input Component text.
@@ -869,10 +882,7 @@ export function parseCssRuleFragment(input: string, options: CssRuleParseOptions
  * @returns Parsed logical expression.
  */
 export function parseLogicalComponent(input: string, locations = false): AnyExpressionNode {
-    const tokenizer = new Tokenizer(1024);
-    tokenizer.setSource(input, 0);
-    const ctx = createParserContext(1024);
-    initParserContext(ctx, input, tokenizer, 0);
+    const ctx = createTokenizedContext(input);
     LogicalExpressionParser.parse(ctx, 0, ctx.tokenCount, ctx.data);
     return LogicalExpressionAstBuilder.parse(input, ctx.data, locations);
 }
@@ -891,10 +901,7 @@ export function parseParameterComponent(
     dialect: ParameterComponentDialect,
     locations = false,
 ): ParameterList {
-    const tokenizer = new Tokenizer(1024);
-    tokenizer.setSource(input, 0);
-    const ctx = createParserContext(1024);
-    initParserContext(ctx, input, tokenizer, 0);
+    const ctx = createTokenizedContext(input);
     const separator = dialect === ParameterComponentDialect.Abp ? TokenType.Whitespace : TokenType.Comma;
     ParameterListParser.parse(
         ctx,

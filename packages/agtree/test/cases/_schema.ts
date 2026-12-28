@@ -49,10 +49,12 @@ export enum ValidationPlatform {
     AdgCbAndroid = 'AdgCbAndroid',
     AdgCbIos = 'AdgCbIos',
     AdgCbSafari = 'AdgCbSafari',
+    AdgDnsApps = 'AdgDnsApps',
     UboAny = 'UboAny',
     UboExtChrome = 'UboExtChrome',
     UboExtFirefox = 'UboExtFirefox',
     AbpAny = 'AbpAny',
+    AbpExtChrome = 'AbpExtChrome',
 }
 
 /**

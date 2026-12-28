@@ -19,8 +19,7 @@ import {
     isSelectorListCapacityError,
     SELECTOR_LIST_MAX_COMPLEX_MESSAGE,
 } from '../../../src/parser/css/selector-list/selector-list';
-
-import { createTokenizedContext } from './tokenized-context';
+import { createTokenizedContext } from '../../helpers/tokenized-context';
 
 /**
  * Parses a selector list and returns its data buffer.

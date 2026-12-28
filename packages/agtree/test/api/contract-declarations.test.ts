@@ -1,7 +1,3 @@
-import { readdirSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -13,16 +9,12 @@ import {
     ROOT_SLICES,
 } from './contract-entries';
 import { ContractModel } from './contract-model';
+import { listModifierFiles } from './validator-v5';
 
 /**
  * Entries that have a contract file.
  */
 const ENTRIES = Object.keys(CONTRACT_FILES) as ContractEntry[];
-
-/**
- * Compatibility tables of the modifiers, one file for each modifier.
- */
-const MODIFIERS_DIRECTORY = fileURLToPath(new URL('../../src/compatibility-tables/modifiers', import.meta.url));
 
 /**
  * Values of the root entry that none of its parts exports.
@@ -194,9 +186,8 @@ describe('contract of 6.0.0', () => {
         const { Unknown: unknown, ...ids } = Object.fromEntries(
             model.getValueSet(ContractEntry.Vocabulary, 'ModifierId'),
         );
-        const names = readdirSync(MODIFIERS_DIRECTORY)
-            .filter((file) => file.endsWith('.yml'))
-            .map((file) => path.basename(file, '.yml').split('-'))
+        const names = listModifierFiles()
+            .map((name) => name.split('-'))
             .map((words) => words.map((word) => word[0].toUpperCase() + word.slice(1)).join(''));
 
         expect(Object.keys(ids).sort()).toEqual(names.sort());

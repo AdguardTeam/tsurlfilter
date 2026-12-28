@@ -1587,7 +1587,10 @@ export const RuleProblemCode: {
      * `$domain=/a/` with Manifest V3, and `$removeheader=request:x-id` together with `$header`.
      */
     readonly ForbiddenValue: 'ForbiddenValue';
-    /** Kind `Pattern`: the pattern does not fit a modifier of the rule. `$network` needs an IP address, for example. */
+    /**
+     * Kind `Pattern`: the pattern does not fit a modifier of the rule, or the product. For example, `$network` needs an
+     * IP address, and DNS filtering of the AdGuard apps drops a rule with a `$` in the pattern, also with `\$`.
+     */
     readonly PatternNotAllowed: 'PatternNotAllowed';
     readonly WhitespaceInPattern: 'WhitespaceInPattern';
     readonly InvalidDomain: 'InvalidDomain';

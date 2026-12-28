@@ -40,8 +40,7 @@ import {
 } from '../../../src/parser/network/constants';
 import { NetworkRuleParser } from '../../../src/parser/network/network-rule';
 import { TokenType } from '../../../src/tokenizer/token-types';
-
-import { createTokenizedContext } from './tokenized-context';
+import { createTokenizedContext } from '../../helpers/tokenized-context';
 
 describe('logical expression records', () => {
     /**
