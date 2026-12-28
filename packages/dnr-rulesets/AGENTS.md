@@ -57,7 +57,7 @@ packages/dnr-rulesets/
 - `pnpm build` — full build: clear dist, build assets, build lib + CLI
 - `pnpm build:assets` — download filters and convert to DNR rulesets
 - `pnpm build:lib` — bundle library and CLI via Rollup
-- `pnpm build:docs` — regenerate the "Included filter lists" section in README
+- `pnpm build:docs` — regenerate `FILTERS.md` with the included filter lists
 - `pnpm validate:assets` — validate built assets
 - `pnpm test` — run unit tests via Vitest
 - `pnpm test:smoke` — run smoke tests (ESM import + exports validation)
@@ -96,8 +96,8 @@ You MUST follow the following rules for EVERY task that you perform:
 - After completing the task you MUST verify that the code you've written
   follows the Code Guidelines in this file.
 
-- You MUST NOT modify auto-generated sections (e.g. "Included filter lists" in
-  `README.md`). Use `pnpm build:docs` to regenerate them instead.
+- You MUST NOT modify `FILTERS.md` (it is auto-generated). Use
+  `pnpm build:docs` to regenerate it instead.
 
 - When a new filter list is added to `dnr-rulesets`, you MUST bump at least
   the minor version of the package, not just the patch version. Filter list

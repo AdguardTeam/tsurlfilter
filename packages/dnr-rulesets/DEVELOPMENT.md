@@ -132,7 +132,7 @@ pnpm --filter @adguard/dnr-rulesets build:assets
 # Bundle library (ESM) + CLI (CJS) + type declarations
 pnpm --filter @adguard/dnr-rulesets build:lib
 
-# Regenerate the "Included filter lists" section in README.md
+# Regenerate FILTERS.md with the included filter lists
 pnpm --filter @adguard/dnr-rulesets build:docs
 
 # Validate built assets
@@ -172,8 +172,8 @@ Build output goes to `dist/`:
 The list of included filters is auto-generated. To update:
 
 1. Run `pnpm build:assets` to download the latest filters.
-2. Run `pnpm build:docs` to regenerate the README section.
-3. Do NOT manually edit the "Included filter lists" section in `README.md`.
+2. Run `pnpm build:docs` to regenerate `FILTERS.md`.
+3. Do NOT manually edit `FILTERS.md`.
 
 ### Debugging
 
