@@ -243,10 +243,13 @@ export { REMOVE_PROPERTY } from './utils/css-text';
 // Compatibility tables
 
 export {
+    ExtendedCssPseudoClassArgumentType,
+    ExtendedCssPseudoClassParentheses,
     Platform,
     PlatformExpressionEvaluator,
     ProductCode,
     ValidationContext,
+    extendedCssPseudoClassesCompatibilityTable,
     modifiersCompatibilityTable,
     redirectsCompatibilityTable,
     scriptletsCompatibilityTable,

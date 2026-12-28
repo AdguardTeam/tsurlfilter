@@ -31,7 +31,8 @@ Currently, the following categories are supported. Each category has its own com
 - [Rule modifiers][modifiers-table] ([Extended version][modifiers-table-extended], [DNS products][modifiers-table-dns])
 - [Redirect resources][redirects-table]
 - [Scriptlet resources][scriptlets-table]
-- (Extended) CSS pseudo-classes :construction:
+- [Extended CSS pseudo-classes][extended-css-pseudo-classes-table], i.e. pseudo-classes that at least one adblocker
+  handles itself, including actions such as `:remove()`
 
 Please note that certain things, such as syntax or rule categories, cannot be handled by the compatibility table.
 This is simply because they rarely change, and would also require a high level of abstraction, so it is much easier
@@ -44,6 +45,7 @@ modifiers or CSS selectors are used by all adblockers, but with different functi
 [modifiers-table-dns]: ./wiki/dns-modifiers-compatibility-table.md
 [redirects-table]: ./wiki/redirects-compatibility-table.md
 [scriptlets-table]: ./wiki/scriptlets-compatibility-table.md
+[extended-css-pseudo-classes-table]: ./wiki/extended-css-pseudo-classes-compatibility-table.md
 
 ## Supported adblockers and platforms
 
@@ -232,10 +234,11 @@ const optimized = PlatformExpressionEvaluator.optimize([
 
 ### Compatibility Tables API
 
-We export three compatibility table instances:
+We export four compatibility table instances:
 
 ```ts
 import {
+  extendedCssPseudoClassesCompatibilityTable,
   modifiersCompatibilityTable,
   redirectsCompatibilityTable,
   scriptletsCompatibilityTable,
@@ -291,12 +294,16 @@ them throws in strict mode and never affects later queries.
   accept the call when at least one variant is valid; issues are reported only when no variant is valid. Validation
   covers parameter counts, required parameters, variadic parameters, parameter patterns, and uBlock Origin key-value
   tokens. For uBlock Origin, a scriptlet name without the `.js` suffix resolves to the suffixed uBO entry.
+- **`extendedCssPseudoClassesCompatibilityTable`:** `validate(data, ctx, platform)` - Validate a `PseudoClassSelector`
+  node or a string such as `:upward(2)`. The method requires `platform` and collects issues in a `ValidationContext`.
+  For `Platform.Any`, it is enough that the pseudo-class is valid in one product. See
+  [what it checks](./extended-css-pseudo-classes/README.md#validation).
 
 ### Usage Examples
 
 The following examples demonstrate the compatibility tables API using `modifiersCompatibilityTable`. The core query
-methods work identically for `redirectsCompatibilityTable` and `scriptletsCompatibilityTable` - just replace the table
-instance and feature names. Validation methods have table-specific signatures; see Additional methods.
+methods work identically for the other tables - just replace the table instance and feature names. Validation methods
+have table-specific signatures; see Additional methods.
 
 #### Check if a feature exists
 

@@ -839,3 +839,11 @@ export class Platform {
      */
     static readonly Any = new Platform(ProductCode.Any);
 }
+
+/**
+ * One wildcard for each product, e.g. `adg_any`. It replaces {@link Platform.Any} where every product needs its own
+ * lookup.
+ */
+export const PRODUCT_PLATFORMS: readonly Platform[] = Object.freeze(
+    Array.from(getValidProductCodes(), (product) => new Platform(product)),
+);

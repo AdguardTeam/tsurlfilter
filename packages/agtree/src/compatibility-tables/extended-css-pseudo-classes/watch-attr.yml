@@ -1,0 +1,11 @@
+ubo_any:
+  name: watch-attr
+  aliases:
+    - watch-attrs
+  version_added: 1.21.0
+  description: |-
+    Applies the filter again if one of the listed attributes of the element changes. Without a list, all attributes
+    count. Experimental.
+  docs: https://github.com/gorhill/uBlock/wiki/Procedural-cosmetic-filters#subjectwatch-attrarg
+  argument_type: name_list
+  parentheses: optional

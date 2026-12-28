@@ -10,7 +10,7 @@
  * scan of repeated literals would not be linear.
  */
 
-import { isExtendedCssPseudoClass, isXpathPseudoClass } from '../../utils/extended-css-pseudo-classes';
+import { isExtendedCssPseudoClass, isXpathPseudoClass } from '../../utils/raw-argument-pseudo-classes';
 import { type ParserContext, tokenStart } from '../context';
 
 const enum CodePoint {

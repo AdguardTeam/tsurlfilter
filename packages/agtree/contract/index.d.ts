@@ -2019,7 +2019,9 @@ export class PositionProvider {
 /** A product, or a group in the meaning "at least one product of the group". */
 export type ProductQuery = ProductCode | ProductGroup;
 
-/** Common fields of the data of a modifier, a scriptlet and a redirect resource. `null` means that there is no data. */
+/**
+ * Common fields of the data of all tables. `null` means that there is no data.
+ */
 export interface CompatibilityData {
     readonly name: string;
     /** Other names with the same meaning in this product. */
@@ -2129,6 +2131,110 @@ export interface RedirectData extends CompatibilityData {
     readonly resourceTypes: readonly string[];
 }
 
+/**
+ * Kind of the argument of a pseudo-class.
+ */
+export const ExtendedCssPseudoClassArgumentType: {
+    /**
+     * CSS property and a pattern for its value: `:matches-css(display: block)`.
+     */
+    readonly CssProperty: 'css_property';
+    /**
+     * CSS declarations: `:style(color: red; margin: 0)`.
+     */
+    readonly DeclarationList: 'declaration_list';
+    /**
+     * Media query: `:matches-media((min-width: 800px))`.
+     */
+    readonly MediaQuery: 'media_query';
+    /**
+     * Names with a comma between them: `:watch-attr(id, class)`.
+     */
+    readonly NameList: 'name_list';
+    /**
+     * Name and an optional value: `:matches-attr("data-ad"="true")`.
+     */
+    readonly NameValue: 'name_value';
+    /**
+     * Number: `:nth-ancestor(2)`.
+     */
+    readonly Number: 'number';
+    /**
+     * Number or selector list: `:upward(2)`, `:upward(.ad)`.
+     */
+    readonly NumberOrSelectorList: 'number_or_selector_list';
+    /**
+     * Selector list: `:has(.ad, .banner)`.
+     */
+    readonly SelectorList: 'selector_list';
+    /**
+     * Text or regular expression: `:contains(Sponsored)`, `:contains(/^ads?$/i)`.
+     */
+    readonly Text: 'text';
+    /**
+     * XPath expression: `:xpath(//div[@id="ad"])`.
+     */
+    readonly Xpath: 'xpath';
+};
+export type ExtendedCssPseudoClassArgumentType =
+    typeof ExtendedCssPseudoClassArgumentType[keyof typeof ExtendedCssPseudoClassArgumentType];
+
+/**
+ * Whether a pseudo-class has parentheses.
+ */
+export const ExtendedCssPseudoClassParentheses: {
+    /**
+     * It must not have parentheses: `:empty-trimmed`.
+     */
+    readonly Forbidden: 'forbidden';
+    /**
+     * It can be written with or without them: `:others`, `:others()`.
+     */
+    readonly Optional: 'optional';
+    /**
+     * It needs them also without an argument: `:remove()`.
+     */
+    readonly Required: 'required';
+};
+export type ExtendedCssPseudoClassParentheses =
+    typeof ExtendedCssPseudoClassParentheses[keyof typeof ExtendedCssPseudoClassParentheses];
+
+/**
+ * Data of a pseudo-class that a product handles itself, or of `:has()`, `:is()` and `:not()`.
+ */
+export interface ExtendedCssPseudoClassData extends CompatibilityData {
+    /**
+     * Browsers know the name too, and the product can leave it to them. It is not about the aliases.
+     */
+    readonly native: boolean;
+    /**
+     * The product has its own implementation. If not, the argument cannot have extended pseudo-classes.
+     */
+    readonly extended: boolean;
+    /**
+     * It does something with the elements instead of selecting them: `:remove()`.
+     */
+    readonly action: boolean;
+    /**
+     * It can stand only at the end of the selector. Only an action can follow it.
+     */
+    readonly endOnly: boolean;
+    /**
+     * The product accepts it in HTML filtering rules. It is not about the aliases.
+     */
+    readonly htmlFiltering: boolean;
+    /**
+     * `null` when it has no argument.
+     */
+    readonly argumentType: ExtendedCssPseudoClassArgumentType | null;
+    /**
+     * Source of a regular expression for the argument. `null` means that the format is not checked. `argumentType`
+     * tells whether there can be an argument.
+     */
+    readonly argumentFormat: string | null;
+    readonly parentheses: ExtendedCssPseudoClassParentheses;
+}
+
 /** One table of compatibility data. A name can be any spelling, unless a method says otherwise. */
 export interface CompatibilityTable<T extends CompatibilityData> {
     /** Whether any product knows the name. */
@@ -2163,3 +2269,10 @@ export const scriptletsCompatibilityTable: CompatibilityTable<ScriptletData>;
 
 /** Redirect resources by product. The names are those of `isResourceName` in `./vocabulary`. */
 export const redirectsCompatibilityTable: RedirectsCompatibilityTable;
+
+/**
+ * Pseudo-classes by product, without the colon. The case of the name matters, except for products of AdGuard. It
+ * always matters in `has()` and `getAllVariants()`, which have no product: `has('Contains')` is `false`. A name that
+ * is not here can still be a pseudo-class of CSS: `:hover`.
+ */
+export const extendedCssPseudoClassesCompatibilityTable: CompatibilityTable<ExtendedCssPseudoClassData>;

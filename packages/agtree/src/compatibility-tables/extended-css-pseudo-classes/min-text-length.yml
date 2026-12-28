@@ -1,0 +1,12 @@
+ubo_ext_firefox: &ubo
+  name: min-text-length
+  version_added: 1.21.0
+  description: Selects elements whose text has at least the given number of characters.
+  docs: https://github.com/gorhill/uBlock/wiki/Procedural-cosmetic-filters#subjectmin-text-lengthn
+  html_filtering: true
+  argument_type: number
+  argument_format: '^\d+$'
+
+ubo_any|~ubo_ext_firefox:
+  <<: *ubo
+  html_filtering: false

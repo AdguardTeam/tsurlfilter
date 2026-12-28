@@ -108,6 +108,27 @@ export class ValidationContext {
     }
 
     /**
+     * Adds the issues of another context, e.g. of one that collected the issues of one product.
+     *
+     * @param other Context with the issues. Its locations already include its base offset.
+     */
+    public addIssues(other: ValidationContext): void {
+        for (const {
+            type,
+            messageId,
+            data,
+            start,
+            end,
+        } of other.issues ?? []) {
+            if (type === 'error') {
+                this.addError(messageId, data, start, end);
+            } else {
+                this.addWarning(messageId, data, start, end);
+            }
+        }
+    }
+
+    /**
      * Adds an error issue with location derived from a Node.
      *
      * @param messageId Message ID for the error.

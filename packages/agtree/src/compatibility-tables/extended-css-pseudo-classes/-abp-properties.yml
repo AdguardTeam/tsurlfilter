@@ -1,0 +1,7 @@
+abp_any:
+  name: "-abp-properties"
+  description: |-
+    Selects the elements of the CSS rules whose text matches the pattern or the regular expression. It compares the
+    style sheets of the page, not the computed style.
+  docs: https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Extended-CSS-selectors
+  argument_type: text

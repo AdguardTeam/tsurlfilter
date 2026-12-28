@@ -2,7 +2,7 @@
  * @file Mapping of legacy platform bitmasks.
  */
 
-import { Platform } from './platform';
+import { Platform, PRODUCT_PLATFORMS } from './platform';
 import { GenericPlatform, SpecificPlatform } from './platform-compat';
 
 /**
@@ -68,7 +68,7 @@ export class LegacyPlatformMapper {
             // Any product — query each product wildcard (the v5 trie has no
             // 'any' path for the single-platform `supports` lookup).
             case GenericPlatform.Any:
-                return [Platform.AdgAny, Platform.UboAny, Platform.AbpAny];
+                return [...PRODUCT_PLATFORMS];
 
             default:
                 return LegacyPlatformMapper.expand(bitmask);

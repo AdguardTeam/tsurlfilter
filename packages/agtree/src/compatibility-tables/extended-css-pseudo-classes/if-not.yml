@@ -1,0 +1,20 @@
+common:
+  name: if-not
+  description: |-
+    Selects elements that do not contain an element matching one of the selectors. The older form of `:not(:has())`.
+  argument_type: selector_list
+
+adg_os_any|adg_ext_any|adg_safari_any:
+  version_added: 1.0.10
+  version_removed: 2.0.22
+  docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#extended-css-if-not
+  removed: true
+  removal_message: Use `:not(:has())` instead.
+
+ubo_ext_firefox: &ubo
+  version_added: 1.11.0
+  html_filtering: true
+
+ubo_any|~ubo_ext_firefox:
+  <<: *ubo
+  html_filtering: false

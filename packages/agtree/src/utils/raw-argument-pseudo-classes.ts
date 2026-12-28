@@ -1,6 +1,6 @@
 /**
  * @file Names of Extended CSS pseudo-classes whose functional argument is
- * raw text rather than CSS selector syntax.
+ * raw text rather than CSS selector syntax. The compatibility table has all Extended CSS pseudo-classes.
  */
 
 import { SPECIAL_PSEUDO_CLASS_NAMES } from './special-pseudo-classes';

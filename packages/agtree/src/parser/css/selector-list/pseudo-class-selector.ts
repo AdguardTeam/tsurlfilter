@@ -18,7 +18,7 @@ import {
     isExtendedCssPseudoClass,
     isSpecialPseudoClass,
     isXpathPseudoClass,
-} from '../../../utils/extended-css-pseudo-classes';
+} from '../../../utils/raw-argument-pseudo-classes';
 import type { ParserContext } from '../../context';
 import { tokenStart } from '../../context';
 import { findExtendedCssCloseParenOffset, findNestedExtCssCloseParenOffset } from '../extended-css-argument';

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { isExtendedCssPseudoClass } from '../../src/utils/extended-css-pseudo-classes';
+import { isExtendedCssPseudoClass } from '../../src/utils/raw-argument-pseudo-classes';
 
 /**
  * Checks the whole string as a pseudo-class name.

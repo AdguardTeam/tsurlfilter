@@ -1,0 +1,37 @@
+common:
+  name: is
+  native: true
+  argument_type: selector_list
+
+adg_ext_firefox: &adg
+  version_added: 1.3.8
+  description: |-
+    Selects elements that match one of the selectors. A selector with an extended pseudo-class must not have
+    combinators.
+  docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#extended-css-is
+  html_filtering: true
+
+adg_os_any|adg_ext_any|~adg_ext_firefox|adg_safari_any:
+  <<: *adg
+  html_filtering: false
+
+adg_cb_android:
+  description: |-
+    Selects elements that match one of the selectors. The product has no Extended CSS, so only the implementation of
+    the browser works.
+  docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#extended-css-is
+  extended: false
+
+ubo_ext_firefox: &ubo
+  description: |-
+    Selects elements that match one of the selectors. The argument must not contain procedural operators.
+  extended: false
+  html_filtering: true
+
+ubo_any|~ubo_ext_firefox:
+  <<: *ubo
+  html_filtering: false
+
+abp_any:
+  description: Selects elements that match one of the selectors. The argument must not contain extended selectors.
+  extended: false

@@ -1,0 +1,5 @@
+ubo_any:
+  name: shadow
+  version_added: 1.57.0
+  description: Selects matching elements in the shadow root of the element. Experimental.
+  argument_type: selector_list

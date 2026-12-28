@@ -84,6 +84,10 @@ The format is based on [Keep a Changelog], and this project adheres to [Semantic
 - `modifiersCompatibilityTable.validate()` validates a modifier and its value, and
   checks whether it conflicts with the other modifiers of the rule. In
   `ruleModifierNames`, write a negated modifier with `~`, e.g. `~script`.
+- `extendedCssPseudoClassesCompatibilityTable` tells which Extended CSS
+  pseudo-classes AdGuard, uBlock Origin and Adblock Plus support, e.g.
+  `:contains()`, `:upward()` or `:remove()`, and which arguments they accept. Its
+  `validate()` checks a single pseudo-class.
 - `ValidationContext` and `ValidationIssue` are exported from the package
   for compatibility table validators.
 - The redirect compatibility table now includes the `freewheel-admanager` and

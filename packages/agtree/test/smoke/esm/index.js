@@ -1,4 +1,10 @@
-import { RuleParserPipeline, modifiersCompatibilityTable, Platform } from '@adguard/agtree';
+import {
+    ExtendedCssPseudoClassArgumentType,
+    extendedCssPseudoClassesCompatibilityTable,
+    modifiersCompatibilityTable,
+    Platform,
+    RuleParserPipeline,
+} from '@adguard/agtree';
 import { ok } from 'assert';
 import { existsSync } from 'fs';
 
@@ -11,6 +17,10 @@ const modifierData = modifiersCompatibilityTable.get('third-party', Platform.Adg
 
 ok(modifierData);
 ok(modifiersCompatibilityTable.supports('important', Platform.AdgDnsAny));
+
+const pseudoClassData = extendedCssPseudoClassesCompatibilityTable.get('contains', Platform.AdgExtChrome);
+
+ok(pseudoClassData?.argumentType === ExtendedCssPseudoClassArgumentType.Text);
 ok(!existsSync(new URL('../../../dist/testing', import.meta.url)));
 ok(!existsSync(new URL('../../../dist/types/testing', import.meta.url)));
 

@@ -1,6 +1,6 @@
 /**
  * @file Known CSS elements and attributes.
- * TODO: Implement a compatibility table for Extended CSS.
+ * TODO: Take the Extended CSS names from the compatibility table of Extended CSS pseudo-classes.
  */
 
 import { SpecialPseudoClass } from '../../utils/special-pseudo-classes';

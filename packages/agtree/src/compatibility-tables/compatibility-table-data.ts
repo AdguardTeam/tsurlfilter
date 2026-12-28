@@ -19,6 +19,8 @@ import { PlatformExpressionEvaluator } from './platform-expression-evaluator';
 import {
     type BaseCompatibilityDataSchema,
     baseFileSchema,
+    type ExtendedCssPseudoClassDataSchema,
+    extendedCssPseudoClassDataSchema,
     type ModifierDataSchema,
     modifierDataSchema,
     type RedirectDataSchema,
@@ -256,6 +258,20 @@ const getScriptletsCompatibilityTableData = (dir: string) => {
 };
 
 /**
+ * Gets compatibility table data for Extended CSS pseudo-classes.
+ *
+ * @param dir Directory to get the compatibility table data from.
+ *
+ * @returns Compatibility table data for Extended CSS pseudo-classes.
+ */
+const getExtendedCssPseudoClassesCompatibilityTableData = (dir: string) => {
+    return getCompatibilityTableData<ExtendedCssPseudoClassDataSchema>(
+        dir,
+        baseFileSchema(extendedCssPseudoClassDataSchema),
+    );
+};
+
+/**
  * Compatibility table data for scriptlets.
  */
 export const scriptletsCompatibilityTableData = getScriptletsCompatibilityTableData(
@@ -274,4 +290,11 @@ export const redirectsCompatibilityTableData = getRedirectsCompatibilityTableDat
  */
 export const modifiersCompatibilityTableData = getModifiersCompatibilityTableData(
     path.resolve(__dirname, './modifiers'),
+);
+
+/**
+ * Compatibility table data for Extended CSS pseudo-classes.
+ */
+export const extendedCssPseudoClassesCompatibilityTableData = getExtendedCssPseudoClassesCompatibilityTableData(
+    path.resolve(__dirname, './extended-css-pseudo-classes'),
 );

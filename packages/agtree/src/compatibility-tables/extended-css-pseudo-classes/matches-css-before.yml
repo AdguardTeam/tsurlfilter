@@ -1,0 +1,15 @@
+common:
+  name: matches-css-before
+  description: Selects elements by a computed style property of their `::before` pseudo-element.
+  argument_type: css_property
+
+adg_os_any|adg_ext_any|adg_safari_any:
+  docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#extended-css-matches-css
+  deprecated: true
+  deprecation_message: Use `:matches-css(before, ...)` instead.
+  argument_format: '^\s*[\w-]+\s*:\s*\S'
+
+ubo_any:
+  version_added: 1.10.2
+  docs: https://github.com/gorhill/uBlock/wiki/Procedural-cosmetic-filters#subjectmatches-css-beforearg
+  argument_format: '^\s*[\w-]+\s*:'

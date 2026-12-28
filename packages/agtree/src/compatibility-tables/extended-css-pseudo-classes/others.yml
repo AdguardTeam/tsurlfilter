@@ -1,0 +1,6 @@
+ubo_any:
+  name: others
+  version_added: 1.42.0
+  description: Selects all elements except the given ones, their ancestors and their descendants. Experimental.
+  docs: https://github.com/gorhill/uBlock/wiki/Procedural-cosmetic-filters#subjectothers
+  parentheses: optional

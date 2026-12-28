@@ -177,6 +177,29 @@
                 ],
                 "instance": []
             },
+            "ExtendedCssPseudoClassArgumentType": {
+                "kind": "object",
+                "keys": [
+                    "CssProperty",
+                    "DeclarationList",
+                    "MediaQuery",
+                    "NameList",
+                    "NameValue",
+                    "Number",
+                    "NumberOrSelectorList",
+                    "SelectorList",
+                    "Text",
+                    "Xpath"
+                ]
+            },
+            "ExtendedCssPseudoClassParentheses": {
+                "kind": "object",
+                "keys": [
+                    "Forbidden",
+                    "Optional",
+                    "Required"
+                ]
+            },
             "FilterListConversionResult": {
                 "kind": "class",
                 "static": [
@@ -716,6 +739,7 @@
                 "instance": [
                     "addError",
                     "addErrorFromNode",
+                    "addIssues",
                     "addWarning",
                     "addWarningFromNode"
                 ]
@@ -786,6 +810,13 @@
                     "parseHtmlFilteringRuleBodies",
                     "parseUboSpecificRules",
                     "tolerant"
+                ]
+            },
+            "extendedCssPseudoClassesCompatibilityTable": {
+                "kind": "object",
+                "keys": [
+                    "data",
+                    "nameTransformer"
                 ]
             },
             "getHumanReadableProductName": {
@@ -1801,6 +1832,8 @@
             "ExpressionOperatorNode": "interface",
             "ExpressionParenthesisNode": "interface",
             "ExpressionVariableNode": "interface",
+            "ExtendedCssPseudoClassArgumentType": "enum",
+            "ExtendedCssPseudoClassParentheses": "enum",
             "FilterList": "interface",
             "FilterListConversionError": "interface",
             "FilterListConversionResult": "class",
@@ -1917,6 +1950,7 @@
             "conversionSourceMapValidator": "const",
             "createEmptyConversionSourceMap": "function",
             "defaultParserOptions": "const",
+            "extendedCssPseudoClassesCompatibilityTable": "const",
             "getHumanReadableProductName": "const",
             "getModifierAliases": "function",
             "hasAllProducts": "function",

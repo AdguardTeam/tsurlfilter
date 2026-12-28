@@ -1,0 +1,6 @@
+ubo_any:
+  name: matches-media
+  version_added: 1.44.0
+  description: Selects elements only if the media query matches.
+  docs: https://github.com/gorhill/uBlock/wiki/Procedural-cosmetic-filters#subjectmatches-mediaarg
+  argument_type: media_query

@@ -1,0 +1,7 @@
+adg_os_any|adg_ext_any|adg_safari_any:
+  name: nth-ancestor
+  version_added: 1.2.0
+  description: Selects the ancestor at the given distance, from 1 to 255.
+  docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#extended-css-nth-ancestor
+  argument_type: number
+  argument_format: '^\s*0*(?:[1-9]\d?|1\d\d|2[0-4]\d|25[0-5])\s*$'

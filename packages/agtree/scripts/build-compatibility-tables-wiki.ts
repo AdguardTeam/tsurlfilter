@@ -11,6 +11,7 @@ import { markdownTable } from 'markdown-table';
 import * as prettier from 'prettier';
 
 import { type CompatibilityTableBase } from '../src/compatibility-tables/base';
+import { extendedCssPseudoClassesCompatibilityTable } from '../src/compatibility-tables/extended-css-pseudo-classes';
 import { modifiersCompatibilityTable } from '../src/compatibility-tables/modifiers';
 import { Platform } from '../src/compatibility-tables/platform';
 import { redirectsCompatibilityTable } from '../src/compatibility-tables/redirects';
@@ -74,17 +75,7 @@ const getFirstCompatibleEntity = <T extends BaseCompatibilityDataSchema>(
     // The feature is named after the first product's entry, so the name has to be
     // translated onto the other products' entries; translate() also supports
     // wildcard platforms
-    const result = table.translate(featureName, platform);
-
-    if (result) {
-        return {
-            name: result.name,
-            aliases: result.aliases,
-            docs: result.docs,
-        };
-    }
-
-    return { name: EMPTY, aliases: null, docs: null };
+    return table.translate(featureName, platform) ?? { name: EMPTY, aliases: null, docs: null };
 };
 
 /**
@@ -334,6 +325,12 @@ export const buildWiki = async (directory: string): Promise<void> => {
         'Scriptlets Compatibility Table',
         scriptletsCompatibilityTable,
         path.join(directory, 'scriptlets-compatibility-table.md'),
+    );
+
+    await writeMarkdownFile(
+        'Extended CSS Pseudo-Classes Compatibility Table',
+        extendedCssPseudoClassesCompatibilityTable,
+        path.join(directory, 'extended-css-pseudo-classes-compatibility-table.md'),
     );
 };
 

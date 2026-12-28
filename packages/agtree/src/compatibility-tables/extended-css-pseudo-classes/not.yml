@@ -1,0 +1,38 @@
+common:
+  name: not
+  native: true
+  argument_type: selector_list
+
+adg_ext_firefox: &adg
+  description: |-
+    Selects elements that match none of the selectors. `:upward()` and `:nth-ancestor()` do not work in the
+    argument.
+  docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#extended-css-not
+  html_filtering: true
+
+adg_os_any|adg_ext_any|~adg_ext_firefox|adg_safari_any:
+  <<: *adg
+  html_filtering: false
+
+adg_cb_android:
+  description: |-
+    Selects elements that match none of the selectors. The product has no Extended CSS, so only the implementation
+    of the browser works.
+  docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#extended-css-not
+  extended: false
+
+ubo_ext_firefox: &ubo
+  description: |-
+    Selects elements that match none of the selectors. Procedural operators work in the argument since version
+    1.18.0.
+  docs: https://github.com/gorhill/uBlock/wiki/Procedural-cosmetic-filters#subjectnotarg
+  html_filtering: true
+
+ubo_any|~ubo_ext_firefox:
+  <<: *ubo
+  html_filtering: false
+
+abp_any:
+  description: |-
+    Selects elements that match none of the selectors. Extended selectors work in the argument since version 3.13.
+  docs: https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Extended-CSS-selectors

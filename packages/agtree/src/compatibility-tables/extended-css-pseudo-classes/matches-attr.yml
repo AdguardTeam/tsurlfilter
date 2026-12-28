@@ -1,0 +1,13 @@
+common:
+  name: matches-attr
+  description: |-
+    Selects elements by the name and, optionally, the value of an attribute. Both can be regular expressions.
+  argument_type: name_value
+
+adg_os_any|adg_ext_any|adg_safari_any:
+  version_added: 1.2.15
+  docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#extended-css-matches-attr
+
+ubo_any:
+  version_added: 1.46.0
+  docs: https://github.com/gorhill/uBlock/wiki/Procedural-cosmetic-filters#subjectmatches-attrarg

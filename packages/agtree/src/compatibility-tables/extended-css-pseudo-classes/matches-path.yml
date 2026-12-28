@@ -1,0 +1,8 @@
+ubo_any:
+  name: matches-path
+  version_added: 1.38.0
+  description: |-
+    Selects elements only if the path and the query of the page address contain the given text or match the regular
+    expression.
+  docs: https://github.com/gorhill/uBlock/wiki/Procedural-cosmetic-filters#subjectmatches-patharg
+  argument_type: text

@@ -326,6 +326,24 @@
             "issue": "v6-architecture"
         },
         {
+            "current": "src/compatibility-tables/extended-css-pseudo-class-types.ts",
+            "target": "src/compatibility-tables/extended-css-pseudo-class-types.ts",
+            "action": "keep",
+            "issue": "v6-architecture"
+        },
+        {
+            "current": "src/compatibility-tables/extended-css-pseudo-classes-compatibility-table-data.ts",
+            "target": "src/compatibility-tables/extended-css-pseudo-classes-compatibility-table-data.ts",
+            "action": "keep",
+            "issue": "v6-architecture"
+        },
+        {
+            "current": "src/compatibility-tables/extended-css-pseudo-classes.ts",
+            "target": "src/compatibility-tables/extended-css-pseudo-classes.ts",
+            "action": "keep",
+            "issue": "v6-architecture"
+        },
+        {
             "current": "src/compatibility-tables/index.ts",
             "target": "src/compatibility-tables/index.ts",
             "action": "keep",
@@ -394,6 +412,12 @@
         {
             "current": "src/compatibility-tables/schemas/base.ts",
             "target": "src/compatibility-tables/schemas/base.ts",
+            "action": "keep",
+            "issue": "v6-architecture"
+        },
+        {
+            "current": "src/compatibility-tables/schemas/extended-css-pseudo-class.ts",
+            "target": "src/compatibility-tables/schemas/extended-css-pseudo-class.ts",
             "action": "keep",
             "issue": "v6-architecture"
         },
@@ -1610,7 +1634,7 @@
             "issue": "v6-architecture"
         },
         {
-            "current": "src/utils/extended-css-pseudo-classes.ts",
+            "current": "src/utils/raw-argument-pseudo-classes.ts",
             "target": "src/vocabulary/css-pseudo-classes.ts",
             "action": "merge",
             "issue": "v6-architecture"

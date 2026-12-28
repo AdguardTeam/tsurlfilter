@@ -11,8 +11,8 @@ import {
     EQUALS,
     OPEN_PARENTHESIS,
 } from '../../utils/constants';
-import { startsWithName } from '../../utils/extended-css-pseudo-classes';
 import { QuoteType } from '../../utils/quotes';
+import { startsWithName } from '../../utils/raw-argument-pseudo-classes';
 import { SpecialPseudoClass } from '../../utils/special-pseudo-classes';
 import { BaseConverter } from '../base-interfaces/base-converter';
 import { type ConversionResult, createConversionResult } from '../base-interfaces/conversion-result';

@@ -1,0 +1,40 @@
+common:
+  argument_type: text
+
+adg_os_any|adg_ext_firefox: &adg
+  name: contains
+  aliases:
+    - has-text
+    - "-abp-contains"
+  description: Selects elements whose text contains the given text or matches the regular expression.
+  docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#extended-css-contains
+  html_filtering: true
+
+adg_ext_any|~adg_ext_firefox|adg_safari_any:
+  <<: *adg
+  html_filtering: false
+
+ubo_ext_firefox: &ubo
+  name: has-text
+  aliases:
+    - contains
+    - "-abp-contains"
+  version_added: 1.11.0
+  description: |-
+    Selects elements whose text contains the given text or matches the regular expression. The alias `-abp-contains`
+    works only in filters with the `#?#` separator.
+  docs: https://github.com/gorhill/uBlock/wiki/Procedural-cosmetic-filters#subjecthas-textneedle
+  html_filtering: true
+
+ubo_any|~ubo_ext_firefox:
+  <<: *ubo
+  html_filtering: false
+
+abp_any:
+  name: has-text
+  aliases:
+    - "-abp-contains"
+  description: |-
+    Selects elements whose text contains the given text or matches the regular expression. The name `has-text` works
+    since version 3.13.
+  docs: https://help.adblockplus.org/adblock-plus-help-center/how-to-write-filters#Extended-CSS-selectors

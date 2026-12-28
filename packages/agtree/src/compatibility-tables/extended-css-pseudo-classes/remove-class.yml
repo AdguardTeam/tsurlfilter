@@ -1,0 +1,15 @@
+common:
+  name: remove-class
+  description: |-
+    Removes classes from the elements instead of hiding them. The argument is a name or a regular expression.
+  action: true
+  end_only: true
+  argument_type: text
+
+adg_os_any|adg_ext_any|adg_safari_any:
+  version_added: 2.3.0
+  docs: https://adguard.app/kb/general/ad-filtering/create-own-filters/#extended-css-remove-class
+
+ubo_any:
+  version_added: 1.46.0
+  docs: https://github.com/gorhill/uBlock/wiki/Static-filter-syntax#subjectremove-attrarg-subjectremove-classarg

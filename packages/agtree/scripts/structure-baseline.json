@@ -33,6 +33,12 @@
         },
         {
             "rule": "L2",
+            "file": "src/compatibility-tables/extended-css-pseudo-classes.ts",
+            "detail": "compatibility-tables -> validator (src/compatibility-tables/validators/types.ts)",
+            "issue": "v6-architecture"
+        },
+        {
+            "rule": "L2",
             "file": "src/compatibility-tables/index.ts",
             "detail": "compatibility-tables -> validator (src/compatibility-tables/validators/types.ts)",
             "issue": "v6-architecture"

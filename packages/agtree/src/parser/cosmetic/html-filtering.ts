@@ -14,7 +14,7 @@ import { isCssWhitespace } from '../../css/tokenizer/css-token-utils';
 import { AdblockSyntaxError } from '../../errors/adblock-syntax-error';
 import { TokenType } from '../../tokenizer/token-types';
 import { CLOSE_PARENTHESIS } from '../../utils/constants';
-import { isSpecialPseudoClass } from '../../utils/extended-css-pseudo-classes';
+import { isSpecialPseudoClass } from '../../utils/raw-argument-pseudo-classes';
 import type { ParserContext } from '../context';
 import { regionEquals, selectorListDataOffset, tokenStart } from '../context';
 import {

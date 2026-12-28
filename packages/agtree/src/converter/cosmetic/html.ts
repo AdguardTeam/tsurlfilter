@@ -48,7 +48,7 @@ import {
     SINGLE_QUOTE,
     SLASH,
 } from '../../utils/constants';
-import { isExtendedCssPseudoClass, startsWithName } from '../../utils/extended-css-pseudo-classes';
+import { isExtendedCssPseudoClass, startsWithName } from '../../utils/raw-argument-pseudo-classes';
 import { RegExpUtils } from '../../utils/regexp';
 import { AdgAttributeSelectors } from '../../utils/special-attributes';
 import { SPECIAL_PSEUDO_CLASS_NAMES, SpecialPseudoClass } from '../../utils/special-pseudo-classes';

@@ -12,7 +12,7 @@ import { UboPseudoName } from '../../common/ubo-selector-common';
 import { cssStringLength, isCssStringUnterminated } from '../../css/tokenizer/css-token-mapping';
 import { AdblockSyntaxError } from '../../errors/adblock-syntax-error';
 import { TokenType } from '../../tokenizer/token-types';
-import { isExtendedCssPseudoClass, isXpathPseudoClass } from '../../utils/extended-css-pseudo-classes';
+import { isExtendedCssPseudoClass, isXpathPseudoClass } from '../../utils/raw-argument-pseudo-classes';
 import type { ParserContext } from '../context';
 import { regionEquals, skipWs, tokenStart } from '../context';
 import { findRawArgumentEnd, UNCLOSED_RAW_ARGUMENT } from '../css/extended-css-argument';

@@ -238,6 +238,10 @@ const COMPATIBILITY_DATA_FILES: Record<string, {
      */
     varName: string;
 }> = {
+    'extended-css-pseudo-classes-compatibility-table-data.ts': {
+        getData: () => data.extendedCssPseudoClassesCompatibilityTableData,
+        varName: 'extendedCssPseudoClassesCompatibilityTableData',
+    },
     'modifiers-compatibility-table-data.ts': {
         getData: () => data.modifiersCompatibilityTableData,
         varName: 'modifiersCompatibilityTableData',

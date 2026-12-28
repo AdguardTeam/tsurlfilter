@@ -14,7 +14,12 @@ import {
 } from '../utils/syntax-flags';
 
 import { CompatibilityTableBase } from './base';
-import { type Platform, Platform as PlatformClass, ProductCode } from './platform';
+import {
+    type Platform,
+    Platform as PlatformClass,
+    PRODUCT_PLATFORMS,
+    ProductCode,
+} from './platform';
 import { type ScriptletDataSchema } from './schemas';
 import { scriptletsCompatibilityTableData } from './scriptlets-compatibility-table-data';
 import { ValidationContext } from './validators/types';
@@ -322,12 +327,6 @@ class ScriptletsCompatibilityTable extends CompatibilityTableBase<ScriptletDataS
             body = data;
         }
 
-        const productPlatforms = [
-            PlatformClass.AdgAny,
-            PlatformClass.UboAny,
-            PlatformClass.AbpAny,
-        ];
-
         for (const parameterList of body.children) {
             const nameNode = parameterList.children[0];
             const name = getParameterValue(nameNode);
@@ -352,7 +351,7 @@ class ScriptletsCompatibilityTable extends CompatibilityTableBase<ScriptletDataS
             let validated = false;
             let hasValidVariant = false;
             const failedContexts: ValidationContext[] = [];
-            for (const productPlatform of productPlatforms) {
+            for (const productPlatform of PRODUCT_PLATFORMS) {
                 const supported = this.queryForValidation(name, productPlatform);
                 if (!supported) {
                     continue;
@@ -374,13 +373,7 @@ class ScriptletsCompatibilityTable extends CompatibilityTableBase<ScriptletDataS
 
             if (!hasValidVariant) {
                 for (const variantCtx of failedContexts) {
-                    for (const issue of variantCtx.issues ?? []) {
-                        if (issue.type === 'error') {
-                            ctx.addError(issue.messageId, issue.data, issue.start, issue.end);
-                        } else {
-                            ctx.addWarning(issue.messageId, issue.data, issue.start, issue.end);
-                        }
-                    }
+                    ctx.addIssues(variantCtx);
                 }
             }
         }

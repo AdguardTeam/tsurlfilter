@@ -140,8 +140,11 @@ export const ROOT_SLICES: Readonly<Partial<Record<ContractEntry, readonly string
         'unescapeParameter',
     ],
     [ContractEntry.CompatibilityTables]: [
+        'ExtendedCssPseudoClassArgumentType',
+        'ExtendedCssPseudoClassParentheses',
         'ProductCode',
         'ProductGroup',
+        'extendedCssPseudoClassesCompatibilityTable',
         'modifiersCompatibilityTable',
         'productGroups',
         'productNames',

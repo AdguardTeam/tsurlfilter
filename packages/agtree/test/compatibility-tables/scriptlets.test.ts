@@ -565,6 +565,21 @@ describe('Scriptlets Compatibility Table', () => {
             }
         });
 
+        it('reports the issues of every product if none accepts the scriptlet', () => {
+            const rule = new RuleParserPipeline().parse("example.org#%#//scriptlet('set-cookie')");
+            if (rule.type !== CosmeticRuleType.ScriptletInjectionRule) {
+                throw new Error('Expected a scriptlet rule');
+            }
+            const ctx = new ValidationContext();
+            scriptletsCompatibilityTable.validate(rule.body, ctx, Platform.Any);
+
+            expect(ctx.valid).toBe(false);
+            expect(ctx.issues).toMatchObject([
+                { messageId: 'SCRIPTLET_MISSING_REQUIRED_PARAMETERS', data: { scriptlet: 'set-cookie' } },
+                { messageId: 'SCRIPTLET_MISSING_REQUIRED_PARAMETERS', data: { scriptlet: 'set-cookie.js' } },
+            ]);
+        });
+
         it('treats empty required parameter slots as missing', () => {
             const ctx = new ValidationContext();
             scriptletsCompatibilityTable.validate(

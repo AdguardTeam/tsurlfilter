@@ -111,14 +111,14 @@ export const baseRefineLogic = (data: zod.infer<typeof baseCompatibilityDataSche
     if (data.deprecated && !data.deprecation_message) {
         ctx.addIssue({
             code: zod.ZodIssueCode.custom,
-            message: 'deprecation_message is required for deprecated modifiers',
+            message: 'deprecation_message is required for deprecated entries',
         });
     }
 
     if (!data.deprecated && data.deprecation_message) {
         ctx.addIssue({
             code: zod.ZodIssueCode.custom,
-            message: 'deprecation_message is only allowed for deprecated modifiers',
+            message: 'deprecation_message is only allowed for deprecated entries',
         });
     }
 
